@@ -9,6 +9,7 @@ export class Piano {
     this.keys = world.keys;
     this.sound = sound;
     this.active = false;
+    this.octave = 0;             // 表示する音域。0 が真ん中のド付近
     this.state = new Map();      // midi -> {row, k, pos, held, dip}
     this.keys.forEach((row) => row.items.forEach((it, k) => this.state.set(it.midi, { row, k, pos: it.pos, held: 0, dip: 0 })));
     this.ray = new THREE.Raycaster();
@@ -44,8 +45,28 @@ export class Piano {
   keyboard(code, down) {
     const i = KEYS.indexOf(code);
     if (i < 0) return false;
-    if (down) this.press(code, 60 + i); else this.release(code);
+    if (down) this.press(code, 60 + 12 * this.octave + i); else this.release(code);
     return true;
+  }
+
+  /** 音域を動かす。端では止まる */
+  shift(d) { this.octave = Math.max(-4, Math.min(3, this.octave + d)); }
+
+  /** 鍵盤を見下ろすカメラ。鍵1つが大きく、かつ奥行きも画面に収まる幅を選ぶ */
+  view(camera, dt) {      // 遠くから望遠で見ると、端の鍵もまっすぐ並ぶ
+    const pitch = 1.225 / 52, half = 1.225 / 2;
+    const span = Math.max(13.5 * pitch, 0.152 * camera.aspect);
+    const mid = (this.octave * 7 + 0.5) * pitch + 0.012;      // 画面中央に来る位置(真ん中のド〜その上のド を基準)
+    const limit = Math.max(0, half - span / 2 + 0.01);
+    const goal = Math.max(-limit, Math.min(limit, mid + 3 * pitch));
+    this.pan = this.pan === undefined || dt === 0 ? goal : this.pan + (goal - this.pan) * (1 - Math.exp(-dt * 12));
+    const front = this.at.x + 0.035, top = 1.235, dist = 1.0, tilt = 0.95;
+    const ax = front + 0.108, z = this.at.z + this.pan;
+    camera.position.set(ax - Math.cos(tilt) * dist, top + Math.sin(tilt) * dist, z);
+    camera.rotation.set(-tilt, -Math.PI / 2, 0, 'YXZ');
+    camera.fov = 2 * Math.atan(span / 2 / dist / camera.aspect) * 180 / Math.PI;
+    camera.updateProjectionMatrix();
+    camera.updateMatrixWorld();
   }
 
   /** 画面上の位置(-1..1)にある鍵。無ければ null */

@@ -79,8 +79,8 @@ export class Input {
       return;
     }
     const k = p.touch ? LOOK_TOUCH : LOOK_MOUSE * 1.6;
-    // 指やドラッグは景色をつかんで動かす向き
-    this.on.look(-(e.clientX - p.x) * k, -(e.clientY - p.y) * k);
+    // なぞった方向を向く(右へなぞると右を向く)
+    this.on.look((e.clientX - p.x) * k, (e.clientY - p.y) * k);
     p.x = e.clientX; p.y = e.clientY;
   }
 

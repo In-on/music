@@ -20,9 +20,15 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 .touch { display: none; }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
-#act, #leave { pointer-events: auto; position: absolute; padding: 12px 20px; font-weight: 700; font-size: 16px; touch-action: manipulation; }
+#act, #play button { pointer-events: auto; padding: 12px 20px; font-weight: 700; font-size: 16px; touch-action: manipulation; }
+#act { position: absolute; }
 #act { left: 50%; bottom: max(13vh, 60px); transform: translateX(-50%); }
-#leave { top: max(18px, env(safe-area-inset-top)); right: max(18px, env(safe-area-inset-right)); }
+#play { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; }
+#play button { min-height: 44px; padding: 6px 18px; font-size: 15px; white-space: nowrap; }
+#play button:disabled { opacity: .4; cursor: default; }
+#leave { margin-left: 24px; background: var(--ink); }
+/* 縦持ちのまま演奏するとき: 中身を90度回して横長に使う */
+.turn #view, .turn #hud { inset: 0 auto auto 0; width: var(--long); height: var(--short); transform-origin: 0 0; transform: translateX(var(--short)) rotate(90deg); }
 #note { position: absolute; left: 50%; top: max(22px, env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: 70vw;
   padding: 7px 14px; border-radius: 6px; background: rgb(18 9 6 / .72); font-size: 14px; text-align: center; opacity: 0; transition: opacity .25s; }
 #note.on { opacity: 1; }

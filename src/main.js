@@ -22,12 +22,27 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
 // 重いときは描画の細かさを自動で下げる
 let scale = Math.min(devicePixelRatio, phone ? 1.6 : 2);
 const full = scale, minScale = Math.min(scale, 0.8);
+let playing = false;
+// 表示の大きさ。縦持ちのスマホで演奏するときは、幅と高さを入れ替えて中身を90度回す
+const view = { w: 1, h: 1, turned: false };
 function resize() {
+  view.turned = playing && phone && innerHeight > innerWidth;
+  view.w = view.turned ? innerHeight : innerWidth;
+  view.h = view.turned ? innerWidth : innerHeight;
+  const root = document.documentElement;
+  root.classList.toggle('turn', view.turned);
+  root.style.setProperty('--long', view.w + 'px');
+  root.style.setProperty('--short', view.h + 'px');
   renderer.setPixelRatio(scale);
-  renderer.setSize(innerWidth, innerHeight, false);
-  camera.aspect = innerWidth / innerHeight;
+  renderer.setSize(view.w, view.h, false);
+  camera.aspect = view.w / view.h;
   camera.fov = camera.aspect < 1 ? 76 : 62;
   camera.updateProjectionMatrix();
+}
+/** 画面に触れた位置を、表示の中の -1..1 の座標に直す */
+function toView(x, y) {
+  const [u, v] = view.turned ? [y, innerWidth - x] : [x, y];
+  return [(u / view.w) * 2 - 1, 1 - (v / view.h) * 2];
 }
 addEventListener('resize', resize);
 resize();
@@ -62,20 +77,28 @@ async function boot() {
   function sit() {
     piano.active = true;
     input.unlock();
-    const [x, y, z] = layout.piano.sit;
-    Object.assign(player.pos, { x, y: y - 1.65, z });
-    player.yaw = -Math.PI / 2;
-    player.pitch = -0.62;
-    $('leave').hidden = false;
-    note(phone ? '鍵盤に触れると音が鳴ります' : '鍵盤をクリック、または A〜K キーで演奏。Escで席を立ちます');
+    playing = true;
+    piano.octave = 0;
+    resize();
+    piano.view(camera, 0);
+    shift(0);
+    $('play').hidden = false;
+    note(phone ? (view.turned ? '横に持って、鍵盤に触れてください' : '鍵盤に触れると音が鳴ります') : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
+  }
+  function shift(d) {
+    piano.shift(d);
+    $('lower').disabled = piano.octave <= -4;
+    $('higher').disabled = piano.octave >= 3;
   }
   function stand() {
     if (!piano.active) return;
-    piano.active = false;
+    piano.active = playing = false;
     piano.releaseAll();
     player.teleport(...layout.piano.leave);
+    player.yaw = -Math.PI / 2;
     player.pitch = -0.1;
-    $('leave').hidden = true;
+    $('play').hidden = true;
+    resize();
   }
   function act() {
     if (target === 'door') { if (!door.toggle(player.pos)) note('扉から少し離れると閉められます'); }
@@ -83,21 +106,27 @@ async function boot() {
   }
 
   const input = new Input($('view'), $('stick'), {
-    look: (x, y) => player.look(x, y),
+    look: (x, y) => { if (!piano.active) player.look(x, y); },
     act,
     leave: stand,
     blur: () => piano.releaseAll(),
     playing: () => piano.active,
-    key: (code, down) => piano.active && piano.keyboard(code, down),
+    key: (code, down) => {
+      if (!piano.active) return false;
+      if (down && (code === 'ArrowLeft' || code === 'ArrowRight')) { shift(code === 'ArrowLeft' ? -1 : 1); return true; }
+      return piano.keyboard(code, down);
+    },
     touchKey: (id, x, y) => {
       if (!piano.active) return false;
-      const midi = x === null ? null : piano.pick((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, camera);
+      const midi = x === null ? null : piano.pick(...toView(x, y), camera);
       if (midi === null) piano.release(id); else piano.press(id, midi);
       return midi !== null;
     },
   });
   $('act').addEventListener('click', act);
   $('leave').addEventListener('click', stand);
+  $('lower').addEventListener('click', () => shift(-1));
+  $('higher').addEventListener('click', () => shift(1));
 
   function updateTarget() {
     const p = player.pos;
@@ -142,15 +171,15 @@ async function boot() {
     const dt = Math.min(ms / 1000, 0.05);
     if (started) {
       const a = piano.active ? { x: 0, z: 0 } : input.axes();
-      if (piano.active) player.eyeY = layout.piano.sit[1];
-      else player.update(dt, a.x, a.z, a.run);
+      if (!piano.active) player.update(dt, a.x, a.z, a.run);
       updateTarget();
       if (ms < 200) avg += (ms - avg) * 0.05;
       if (adapt) tune(dt);
     }
     door.update(dt);
     piano.update(dt);
-    player.apply(camera);
+    if (piano.active) piano.view(camera, dt);
+    else player.apply(camera);
     renderer.render(scene, camera);
   }
   // 準備完了の知らせが届かない環境があるので、待つのは最長5秒。間に合わなくても最初の描画で用意される
