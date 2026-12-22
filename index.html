@@ -6,7 +6,14 @@
 <meta name="theme-color" content="#1a0f0b">
 <title>音楽ホール</title>
 <meta name="claude:search" content="一人称視点で歩き回れる小さな3D音楽ホール。木の壁、赤い客席、グランドピアノのあるステージ、ロビーを見てまわり、扉を開けたりピアノを弾いたりできる。暖色の照明の写真風の見た目。3D concert hall walkthrough, first-person, three.js.">
-<link rel="stylesheet" href="/src/style.css">
+<link rel="stylesheet" href="./src/style.css">
+<!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/"
+} }
+</script>
 </head>
 <body>
 <canvas id="view"></canvas>
@@ -34,6 +41,6 @@
     <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
   </dl>
 </div>
-<script type="module" src="/src/main.js"></script>
+<script type="module" src="./src/main.js"></script>
 </body>
 </html>

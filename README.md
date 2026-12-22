@@ -16,7 +16,8 @@ Windowsのファイアウォールに聞かれたら「プライベート ネッ
 
 ### 公開する
 
-`npm run build` でできる `dist` フォルダーを、そのまま静的サイトのサーバーに置く。
+GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだけで公開される。ビルドは不要。
+ほかのサーバーに置くときは、`npm run build` でできる `dist` フォルダーを使う。
 
 ## 操作
 
