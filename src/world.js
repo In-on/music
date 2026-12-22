@@ -1,0 +1,92 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
+import { Materials, cell, glass } from './materials.js';
+
+const BASE = import.meta.env.BASE_URL + 'assets/';
+const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby'];
+const SEAT_GRID = 13, KEY_GRID = 10;
+
+/** モデルと焼き込んだ光を読み込んで scene に組み立てる */
+export async function loadWorld(renderer, scene, { quality, onProgress }) {
+  const mgr = new THREE.LoadingManager();
+  mgr.onProgress = (_, done, total) => onProgress(done / Math.max(total, 45));
+  const failed = [];
+  mgr.onError = (u) => failed.push(u);
+  const json = (u) => fetch(BASE + u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
+
+  const gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr), hl = new HDRLoader(mgr);
+  const [layout, tops, envHall, envLobby, ...files] = await Promise.all([
+    json('layout.json'), json('light/lightmaps.json'),
+    hl.loadAsync(BASE + 'light/env_hall.hdr'), hl.loadAsync(BASE + 'light/env_lobby.hdr'),
+    ...GLB.map((n) => gl.loadAsync(`${BASE}models/${n}.glb`)),
+  ]);
+
+  const pm = new THREE.PMREMGenerator(renderer);
+  const toEnv = (t) => { const r = pm.fromEquirectangular(t).texture; t.dispose(); return r; };
+  const env = { hall: toEnv(envHall), lobby: toEnv(envLobby) };
+  pm.dispose();
+
+  const textures = [];
+  const mats = new Materials({
+    env, tops, quality,
+    aniso: Math.min(quality === 'hi' ? 8 : 4, renderer.capabilities.getMaxAnisotropy()),
+    tex: (u) => {
+      let t;
+      textures.push(new Promise((res) => { t = tl.load(BASE + u, res, undefined, res); }));
+      t.flipY = false;
+      return t;
+    },
+  });
+
+  const world = { layout, doors: [] };
+  const byName = {};
+  files.forEach((f, i) => {
+    const group = GLB[i];
+    for (const node of [...f.scene.children]) {
+      byName[node.name] = node;
+      if (group === 'seat' || node.name.startsWith('key_')) continue;
+      node.traverse((o) => {
+        if (o.isMesh) o.material = o.material.name === 'glass' ? glass() : mats.get(o.material.name, group);
+      });
+      scene.add(node);
+    }
+  });
+
+  // 同じ形の物(客席・鍵盤)はまとめて描く
+  const instances = (name, group, grid, items) => {
+    const meshes = [];
+    byName[name].traverse((o) => { if (o.isMesh) meshes.push(o); });
+    return meshes.map((src) => {
+      const geo = src.geometry.clone();
+      const off = new Float32Array(items.length * 2);
+      const im = new THREE.InstancedMesh(geo, mats.get(src.material.name, group, grid), items.length);
+      const m = new THREE.Matrix4();
+      items.forEach(({ i, pos }, k) => {
+        off.set(cell(i, grid), k * 2);
+        im.setMatrixAt(k, m.makeTranslation(...pos));
+      });
+      geo.setAttribute('lmOffset', new THREE.InstancedBufferAttribute(off, 2));
+      im.computeBoundingSphere();
+      scene.add(im);
+      return im;
+    });
+  };
+  const n = layout.seats.length;
+  instances('seat', 'seat', SEAT_GRID, layout.seats.map((pos, i) => ({ i, pos })));
+  instances('seat_end', 'seat', SEAT_GRID, layout.seatEnds.map((pos, i) => ({ i: n + i, pos })));
+  world.keys = [0, 1].map((black) => {
+    const items = layout.keys.map((k, i) => ({ i, midi: k[0], black: k[1], pos: k.slice(2) })).filter((k) => k.black === black);
+    return { mesh: instances(black ? 'key_black' : 'key_white', 'keys', KEY_GRID, items)[0], items };
+  });
+
+  for (const [name, side] of [['door_L', -1], ['door_R', 1]]) {
+    const node = byName[name];
+    node.position.set(side * layout.door.halfWidth, 0, layout.door.z);
+    world.doors.push({ node, side });
+  }
+
+  await Promise.all(textures);
+  if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));
+  return world;
+}

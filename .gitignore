@@ -1,0 +1,4 @@
+node_modules/
+dist/
+blender/work/
+__pycache__/

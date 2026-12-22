@@ -1,0 +1,54 @@
+# 音楽ホール
+
+ブラウザの中を一人称で歩ける小さな音楽ホール。モデルと光はBlender、表示と操作はThree.js。
+
+## 起動(Windows)
+
+1. [Node.js](https://nodejs.org/) のLTS版を入れる(初回だけ)
+2. `start.bat` をダブルクリック。初回は部品のダウンロードに少しかかり、終わるとブラウザが開く
+
+コマンドで起動する場合は、このフォルダーで `npm install` のあと `npm run dev`。
+
+### スマートフォンで試す
+
+PCと同じWi-Fiにつなぎ、`start.bat` の黒い画面に出る `Network: http://192.168.…:5180/` をスマホで開く。
+Windowsのファイアウォールに聞かれたら「プライベート ネットワーク」だけ許可する。
+
+### 公開する
+
+`npm run build` でできる `dist` フォルダーを、そのまま静的サイトのサーバーに置く。
+
+## 操作
+
+| | PC | スマートフォン |
+|---|---|---|
+| 移動 | WASD / 矢印 | 左側をドラッグ |
+| 走る | Shift | 大きく倒す |
+| 視点 | マウス | 右側をスワイプ |
+| 扉・ピアノ | E | 右下のボタン |
+| 演奏 | 鍵盤をクリック、A〜K(黒鍵は W E T Y U) | 鍵盤に触れる |
+| 席を立つ | Esc | 「席を立つ」 |
+
+## 構成
+
+- `blender/layout.py` 寸法と配置。モデルと当たり判定の両方のもと
+- `blender/textures.py` 木目や布のテクスチャを計算で作る
+- `blender/kit.py` `blender/build.py` モデルを作り、用途別のGLBに書き出す
+- `blender/materials.py` `scene.py` `bake.py` 材質、照明、光の焼き込み
+- `blender/preview.py` Blender側での試し描き
+- `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
+- `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏)
+
+## 変更するとき
+
+モデルや照明を変えたら、Blender 5.3で作り直す。
+
+    powershell -ExecutionPolicy Bypass -File blender\build.ps1
+
+配置を変えずに一部だけ焼き直すなら `-Only stage,piano`。物を動かすと周りの影も変わるので、そのときは全部焼き直す。
+光は焼き込みなので、照明の切り替えを足すときは、消灯時などの光をもう1組焼いて切り替える。
+
+- `npm test` 歩行と当たり判定のテスト
+- `http://localhost:5180/?debug=box` 当たり判定の箱を表示
+- `?q=lo` / `?q=hi` 画質を固定

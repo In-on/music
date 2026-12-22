@@ -1,0 +1,20 @@
+{
+  "name": "music-hall",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "phone": "vite --host",
+    "build": "vite build",
+    "preview": "vite preview --host",
+    "test": "node tests/walk.mjs",
+    "layout": "python blender/layout.py"
+  },
+  "dependencies": {
+    "three": "^0.188.0"
+  },
+  "devDependencies": {
+    "vite": "^8.4.5"
+  }
+}

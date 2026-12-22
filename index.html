@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#1a0f0b">
+<title>音楽ホール</title>
+<link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="stick"><i></i></div>
+  <button id="act" hidden></button>
+  <button id="leave" hidden>席を立つ</button>
+  <p id="note" role="status"></p>
+</div>
+
+<div id="start">
+  <h1>音楽ホール</h1>
+  <button id="go" disabled>読み込み中 0%</button>
+  <dl class="pc">
+    <div><dt>W A S D</dt><dd>歩く</dd></div>
+    <div><dt>マウス</dt><dd>見まわす</dd></div>
+    <div><dt>Shift</dt><dd>走る</dd></div>
+    <div><dt>E</dt><dd>扉・ピアノ</dd></div>
+    <div><dt>Esc</dt><dd>マウスを戻す</dd></div>
+  </dl>
+  <dl class="touch">
+    <div><dt>左側をドラッグ</dt><dd>歩く(大きく倒すと走る)</dd></div>
+    <div><dt>右側をスワイプ</dt><dd>見まわす</dd></div>
+    <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
+  </dl>
+</div>
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

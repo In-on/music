@@ -1,0 +1,174 @@
+import * as THREE from 'three';
+import { Door } from './door.js';
+import { Input } from './input.js';
+import { Piano } from './piano.js';
+import { Player } from './player.js';
+import { PianoSound } from './sound.js';
+import { loadWorld } from './world.js';
+
+const $ = (id) => document.getElementById(id);
+const query = new URLSearchParams(location.search);
+const phone = matchMedia('(pointer: coarse)').matches;
+const quality = query.get('q') ?? (phone ? 'lo' : 'hi');
+const EXPOSURE = 1.4;
+
+const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = EXPOSURE;
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0605);
+const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
+
+// 重いときは描画の細かさを自動で下げる
+let scale = Math.min(devicePixelRatio, phone ? 1.6 : 2);
+const full = scale, minScale = Math.min(scale, 0.8);
+function resize() {
+  renderer.setPixelRatio(scale);
+  renderer.setSize(innerWidth, innerHeight, false);
+  camera.aspect = innerWidth / innerHeight;
+  camera.fov = camera.aspect < 1 ? 76 : 62;
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+let noteTimer;
+function note(text) {
+  $('note').textContent = text;
+  $('note').classList.add('on');
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => $('note').classList.remove('on'), 3200);
+}
+
+$('view').addEventListener('webglcontextlost', () => {
+  $('start').hidden = false;
+  $('go').disabled = true;
+  $('go').textContent = '表示が止まりました。ページを再読み込みしてください';
+});
+
+async function boot() {
+  const world = await loadWorld(renderer, scene, {
+    quality,
+    onProgress: (f) => { $('go').textContent = `読み込み中 ${Math.min(99, Math.round(f * 100))}%`; },
+  });
+  const { layout } = world;
+  const boxes = layout.colliders;
+  const player = new Player(boxes, layout.spawn);
+  const door = new Door(world, boxes);
+  const sound = new PianoSound();
+  const piano = new Piano(world, sound);
+  let target = null;
+
+  function sit() {
+    piano.active = true;
+    input.unlock();
+    const [x, y, z] = layout.piano.sit;
+    Object.assign(player.pos, { x, y: y - 1.65, z });
+    player.yaw = -Math.PI / 2;
+    player.pitch = -0.62;
+    $('leave').hidden = false;
+    note(phone ? '鍵盤に触れると音が鳴ります' : '鍵盤をクリック、または A〜K キーで演奏。Escで席を立ちます');
+  }
+  function stand() {
+    if (!piano.active) return;
+    piano.active = false;
+    piano.releaseAll();
+    player.teleport(...layout.piano.leave);
+    player.pitch = -0.1;
+    $('leave').hidden = true;
+  }
+  function act() {
+    if (target === 'door') { if (!door.toggle(player.pos)) note('扉から少し離れると閉められます'); }
+    else if (target === 'piano') sit();
+  }
+
+  const input = new Input($('view'), $('stick'), {
+    look: (x, y) => player.look(x, y),
+    act,
+    leave: stand,
+    blur: () => piano.releaseAll(),
+    playing: () => piano.active,
+    key: (code, down) => piano.active && piano.keyboard(code, down),
+    touchKey: (id, x, y) => {
+      if (!piano.active) return false;
+      const midi = x === null ? null : piano.pick((x / innerWidth) * 2 - 1, 1 - (y / innerHeight) * 2, camera);
+      if (midi === null) piano.release(id); else piano.press(id, midi);
+      return midi !== null;
+    },
+  });
+  $('act').addEventListener('click', act);
+  $('leave').addEventListener('click', stand);
+
+  function updateTarget() {
+    const p = player.pos;
+    const facing = (x, z) => -Math.sin(player.yaw) * (x - p.x) - Math.cos(player.yaw) * (z - p.z) > 0;
+    target = null;
+    if (!piano.active) {
+      if (piano.near(p) && facing(layout.piano.x + 0.4, layout.piano.z)) target = 'piano';
+      else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
+    }
+    const label = target === 'piano' ? 'ピアノを弾く' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
+    const text = label && (phone ? label : `E　${label}`);
+    if ($('act').textContent !== text) $('act').textContent = text;
+    $('act').hidden = !label;
+  }
+
+  if (query.has('debug')) {     // 当たり判定の箱を表示
+    const mat = new THREE.MeshBasicMaterial({ color: 0x44ddff, wireframe: true });
+    for (const b of boxes) {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0), mat);
+      m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
+      scene.add(m);
+    }
+    window.hall = { player, door, piano, sound, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    mat.visible = query.get('debug') === 'box';
+  }
+
+  let last = performance.now(), avg = 16, slow = 0, before = 0, started = false;
+  let adapt = true;
+  // 遅い状態が続いたら細かさを下げる。下げても速くならなければ、画面側の上限(省電力の30fpsなど)なので元に戻す
+  function tune(dt) {
+    slow = avg > 24 ? slow + dt : 0;
+    if (slow < 2) return;
+    slow = 0;
+    if (before && avg > before * 0.9) { scale = Math.min(full, scale / 0.8); adapt = false; }
+    else if (scale > minScale) { before = avg; scale = Math.max(minScale, scale * 0.8); }
+    else adapt = false;
+    resize();
+  }
+  function step(now) {
+    const ms = now - last;
+    last = now;
+    const dt = Math.min(ms / 1000, 0.05);
+    if (started) {
+      const a = piano.active ? { x: 0, z: 0 } : input.axes();
+      if (piano.active) player.eyeY = layout.piano.sit[1];
+      else player.update(dt, a.x, a.z, a.run);
+      updateTarget();
+      if (ms < 200) avg += (ms - avg) * 0.05;
+      if (adapt) tune(dt);
+    }
+    door.update(dt);
+    piano.update(dt);
+    player.apply(camera);
+    renderer.render(scene, camera);
+  }
+  // 準備完了の知らせが届かない環境があるので、待つのは最長5秒。間に合わなくても最初の描画で用意される
+  await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 5000))]);
+  renderer.setAnimationLoop(step);
+
+  $('go').textContent = 'ホールに入る';
+  $('go').disabled = false;
+  $('go').addEventListener('click', () => {
+    started = input.enabled = true;
+    sound.start();
+    $('start').hidden = true;
+    $('hud').hidden = false;
+    if (!phone) input.lock();
+  });
+}
+
+boot().catch((e) => {
+  console.error(e);
+  $('go').textContent = '読み込めませんでした。再読み込みしてください';
+});
