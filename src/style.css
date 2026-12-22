@@ -32,6 +32,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #note { position: absolute; left: 50%; top: max(22px, env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: 70vw;
   padding: 7px 14px; border-radius: 6px; background: rgb(18 9 6 / .72); font-size: 14px; text-align: center; opacity: 0; transition: opacity .25s; }
 #note.on { opacity: 1; }
+#play:not([hidden]) ~ #note { top: 64px; }
 #stick { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid rgb(246 233 218 / .45); background: rgb(18 9 6 / .25); opacity: 0; transition: opacity .15s; }
 #stick.on { opacity: 1; }
 #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgb(246 233 218 / .7); }
