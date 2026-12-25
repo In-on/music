@@ -34,6 +34,14 @@ for (let a = 0; a < 24; a++) {
 }
 console.log('OK   24方向に走っても外に出ない');
 
+p = walk(L.spawn, L.spawnYaw, 3.2);
+ok('舞台裏からまっすぐ歩くとステージに出る', p.x > -3.9 && p.y === 0.5, p);
+for (let a = 0; a < 24; a++) {
+  const q = walk(L.spawn, (a / 24) * Math.PI * 2, 8, true);
+  assert(q.x > -9.6 && q.x < 5.9 && q.z > -11.9 && (q.x < -4 ? q.z < -7.5 || q.x > -5.9 : q.z > -8.4), '舞台裏の壁抜け ' + a + JSON.stringify(q));
+}
+console.log('OK   舞台裏の24方向に走っても外に出ない');
+
 door.closed.forEach((b) => { b.off = true; });
 door.open.forEach((b) => { b.off = false; });
 p = walk([0, 0, 7.9], S, 2);

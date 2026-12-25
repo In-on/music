@@ -19,6 +19,8 @@ patch('envmap_physical_pars_fragment', 'vec3 getIBLRadiance(', `
   vec3 boxProject( vec3 dir ) {
     #ifdef ENV_LOBBY
       const vec3 lo = vec3( -3.6, 0.0, 9.2 ), hi = vec3( 3.6, 3.1, 13.2 ), at = vec3( 0.0, 1.6, 11.2 );
+    #elif defined( ENV_BACK )
+      const vec3 lo = vec3( -9.6, 0.5, -11.9 ), hi = vec3( -4.15, 3.7, -7.5 ), at = vec3( -6.9, 2.1, -9.7 );
     #else
       const vec3 lo = vec3( -6.0, 0.0, -8.6 ), hi = vec3( 6.0, 6.0, 9.0 ), at = vec3( 0.0, 2.0, -3.6 );
     #endif
@@ -60,6 +62,11 @@ const SPEC = {
   pot_white: { c: [0.74, 0.71, 0.66], r: 0.35 },
   soil: { c: [0.035, 0.022, 0.014], r: 1 },
   leaf: { tex: ['leaf', 0, 0], c: [1.5, 1.5, 1.3], r: 0.45, two: true },
+  wall_dark: { tex: [0, 'plaster', 0], c: [0.105, 0.075, 0.066], r: 0.8, n: 0.7 },
+  mirror: { c: [0.86, 0.87, 0.87], r: 0.03, m: 1 },
+  rope: { tex: ['fabric', 'fabric', 0], c: [0.5, 0.4, 0.27], r: 0.95, n: 1 },
+  cloth_navy: { tex: ['fabric', 'fabric', 0], c: [0.03, 0.05, 0.13], r: 0.85, n: 0.8 },
+  cloth_cream: { tex: ['fabric', 'fabric', 0], c: [0.66, 0.58, 0.46], r: 0.85, n: 0.8 },
   shade: { c: [0.8, 0.7, 0.6], r: 0.8, e: [2.6, 1.75, 1.0] },
   cove: { c: [0.8, 0.7, 0.6], r: 0.8, e: [2.6, 1.8, 1.08] },
   lamp: { c: [0.8, 0.8, 0.8], r: 0.5, e: [4.5, 3.6, 2.6] },
@@ -115,10 +122,10 @@ export class Materials {
     if (s.e) m.emissive.setRGB(...s.e);
     m.lightMap = this.light(group);
     m.lightMapIntensity = Math.PI * this.tops[group] * (name === 'leaf' ? 1.8 : 1);   // 葉は裏からも光が透ける
-    const lobby = group === 'lobby';
-    m.envMap = lobby ? this.env.lobby : this.env.hall;
+    m.envMap = this.env[group] ?? this.env.hall;
     if (name === 'piano') m.envMapIntensity = 0.8;     // 映り込みに本体の影が入らない分を抑える
-    if (lobby) m.defines.ENV_LOBBY = '';
+    if (group === 'lobby') m.defines.ENV_LOBBY = '';
+    if (group === 'backstage') m.defines.ENV_BACK = '';
     if (grid) {
       m.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader

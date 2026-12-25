@@ -42,7 +42,21 @@ PIANO = (-0.95, 7.05)       # 鍵盤の手前端の中央。胴は+x方向へ伸
 BENCH = (-1.42, 7.05)
 PIANO_LEN = 2.1
 
-STAGE_PLANTS = [(-3.45, 7.75), (3.45, 7.75)]
+# 舞台裏: 客席から見て左の袖の奥。床はステージと同じ高さ
+BACK_X = (-9.6, -4.15)
+BACK_Y = (7.5, 11.9)
+BACK_H = 3.7          # 天井の高さ(ホールの床から)
+WING_Y = (7.5, 8.36)  # ステージへの出入口
+WING_H = 2.65         # 出入口の上端(ホールの床から)
+VANITY = [(-4.15, 9.75), (-4.15, 10.85)]
+RACK = (-7.95, 7.92)
+CASES = (-6.05, 7.85)
+SOFA = (-7.75, 11.42)
+STANDS = [(-6.25, 11.35), (-5.6, 11.45)]
+SPOT = (-9.05, 11.35)
+BACK_SPAWN = (-7.6, 10.35)
+
+STAGE_PLANTS = [(-5.5, 7.0), (3.45, 7.75)]      # 左は出入口をふさがないよう、客席の床に置く
 SPEAKERS = [(-2.85, 8.0), (2.85, 8.0)]
 LOBBY_PLANTS = [(-2.1, -9.85), (2.1, -9.85), (-3.0, -12.6), (3.0, -12.6)]
 
@@ -70,18 +84,34 @@ def colliders():
         c.append(dict(x0=x0, x1=x1, z0=-y1, z1=-y0, y0=z0, y1=z1, tag=tag))
 
     f = 0.12
-    box(-7, -HALL_X + f, -9.2, 9.2, 0, 6, 'wall')
+    box(-7, -HALL_X + f, -9.2, WING_Y[0], 0, 6, 'wall')
     box(HALL_X - f, 7, -9.2, 9.2, 0, 6, 'wall')
     for s in (-1, 1):
         a, b = sorted((s * DOOR_W, s * 7))
         box(a, b, -HALL_Y - WALL_T, -HALL_Y + .08, 0, 6, 'wall')
-        a, b = sorted((s * STAGE_X, s * 7))
-        box(a, b, PROSC_Y, 9.2, 0, 6, 'wall')
+        if s > 0:
+            box(STAGE_X, 7, PROSC_Y, 9.2, 0, 6, 'wall')
         for i in range(STEP_N):
             top = STAGE_H * (STEP_N - i) / (STEP_N + 1)
             a, b = sorted((s * (STAGE_X + i * STEP_D), s * (STAGE_X + (i + 1) * STEP_D)))
             box(a, b, *STAIR_Y, 0, top, 'step')
-    box(-7, 7, CURTAIN_Y - .28, 9.3, 0, 6, 'wall')
+    box(-STAGE_X, 7, CURTAIN_Y - .22, 9.3, 0, 6, 'wall')
+    # 舞台裏
+    (bx0, bx1), (by0, by1) = BACK_X, BACK_Y
+    box(bx0 - 1, -STAGE_X, PROSC_Y, WING_Y[0], 0, 6, 'wall')
+    box(bx1, -STAGE_X, WING_Y[1], by1 + 1, 0, 6, 'wall')
+    box(bx0 - 1, bx0 + .06, by0 - .1, by1 + 1, 0, 6, 'wall')
+    box(bx0 - 1, -STAGE_X, by1 - .06, by1 + 1, 0, 6, 'wall')
+    box(bx0 - 1, -STAGE_X, by0, by1 + 1, 0, STAGE_H, 'stage')
+    for x, y in VANITY:
+        box(x - .5, x, y - .55, y + .55, 0, 2.6, 'vanity')
+        box(x - .92, x - .56, y - .18, y + .18, 0, 1.0, 'stool')
+    box(RACK[0] - 1.0, RACK[0] + 1.0, RACK[1] - .4, RACK[1] + .28, 0, 2.3, 'rack')
+    box(CASES[0] - .45, CASES[0] + .45, CASES[1] - .33, CASES[1] + .33, 0, 1.8, 'case')
+    box(SOFA[0] - .85, SOFA[0] + .85, SOFA[1] - .42, SOFA[1] + .48, 0, 1.4, 'sofa')
+    for x, y in STANDS:
+        box(x - .2, x + .2, y - .2, y + .2, 0, 1.7, 'stand')
+    box(SPOT[0] - .3, SPOT[0] + .3, SPOT[1] - .3, SPOT[1] + .3, 0, 2.5, 'spot')
     n = 20
     for i in range(n):
         x0 = -STAGE_X + 2 * STAGE_X * i / n
@@ -145,7 +175,8 @@ def data():
         door=dict(z=HALL_Y + WALL_T / 2, halfWidth=DOOR_W),
         piano=dict(x=x, z=-y, sit=[BENCH[0] + .08, STAGE_H + 1.18, -BENCH[1]],
                    leave=[BENCH[0] - .6, STAGE_H, -BENCH[1]]),
-        spawn=[0, 0, 7.9],
+        spawn=[BACK_SPAWN[0], STAGE_H, -BACK_SPAWN[1]],
+        spawnYaw=round(math.atan2(BACK_SPAWN[0] - BACK_X[1], WING_Y[1] - .1 - BACK_SPAWN[1]), 4),
         hall=dict(x=HALL_X, y=HALL_H, z=HALL_Y),
         lobby=dict(x=LOBBY_X, y=LOBBY_H, z0=-LOBBY_Y[1], z1=-LOBBY_Y[0]),
     )

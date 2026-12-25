@@ -17,11 +17,11 @@ from kit import select
 from scene import ASSETS, WORK, load
 
 OUT = os.path.join(ASSETS, 'light')
-SIZE = dict(hall=4096, stage=2048, curtain=1024, rails=512, lights=1024, piano=1024, plants=1024, door=1024, lobby=2048, seat=2048, keys=512)
+SIZE = dict(hall=4096, stage=2048, curtain=1024, rails=512, lights=1024, piano=1024, plants=1024, door=1024, lobby=2048, backstage=2048, seat=2048, keys=512)
 OBJ = dict(door=['door_L', 'door_R'])
 GRID = dict(seat=13, keys=10)       # 同じ形を並べる物は1個ごとに升目を割り当てる
 TOP = 2.2
-STRIPS = ('hall', 'lobby', 'stage')
+STRIPS = ('hall', 'lobby', 'stage', 'backstage')
 SAMPLES = int(os.environ.get('SPP', 128))
 
 
@@ -227,7 +227,7 @@ def env():
     cam.data.panorama_type = 'EQUIRECTANGULAR'
     cam.rotation_euler = Vector((1, 0, 0)).to_track_quat('-Z', 'Y').to_euler()
     sc.render.image_settings.file_format = 'HDR'
-    for name, pos, w in (('hall', (0, 3.6, 2.0), 1024), ('lobby', (0, -11.2, 1.6), 512)):
+    for name, pos, w in (('hall', (0, 3.6, 2.0), 1024), ('lobby', (0, -11.2, 1.6), 512), ('backstage', (-6.9, 9.7, 2.1), 768)):
         cam.location = pos
         sc.render.resolution_x, sc.render.resolution_y = w, w // 2
         sc.render.filepath = os.path.join(OUT, f'env_{name}.hdr')

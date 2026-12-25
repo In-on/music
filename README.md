@@ -1,6 +1,6 @@
 # 音楽ホール
 
-ブラウザの中を一人称で歩ける小さな音楽ホール。モデルと光はBlender、表示と操作はThree.js。
+ブラウザの中を一人称で歩ける小さな音楽ホール。舞台裏から始まり、出入口を抜けるとステージに出る。モデルと光はBlender、表示と操作はThree.js。
 
 ## 起動(Windows)
 
@@ -33,6 +33,8 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 | 音域を変える | ← →、右上の歯車 | 右上の歯車 |
 | 席を立つ | Esc | 「席を立つ」 |
 
+スマートフォンはいつも横画面。対応機種では全画面にして横向きに固定し、できない機種(iPhoneなど)では縦に持っている間、中身を90度回して表示する。
+
 ## 構成
 
 - `blender/layout.py` 寸法と配置。モデルと当たり判定の両方のもと
@@ -42,7 +44,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `blender/preview.py` Blender側での試し描き
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
-- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏)
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`guide.js` `songs.js` 曲の練習、`sparkle.js` ボタンのキラキラ)
 
 ## 変更するとき
 

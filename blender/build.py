@@ -56,11 +56,11 @@ def hall():
     b.box(-X - t, X + t, -Y - t, Y + t, H, H + t, 'ceiling', bevel=0)
     for s in (-1, 1):
         a, c = sorted((s * X, s * (X + t)))
-        b.box(a, c, -Y - t, Y + t, 0, H, 'plaster', bevel=0)
+        b.box(a, c, -Y - t, Y + t if s > 0 else L.WING_Y[0] - .04, 0, H, 'plaster', bevel=0)
         a, c = sorted((s * L.DOOR_W, s * X))
         b.box(a, c, -Y - t, -Y, 0, H, 'plaster', bevel=0)
     b.box(-L.DOOR_W, L.DOOR_W, -Y - t, -Y, L.DOOR_H, H, 'plaster', bevel=0)
-    b.box(-X, X, Y, Y + t, 0, H, 'plaster', bevel=0)
+    b.box(-L.STAGE_X, X, Y, Y + t, 0, H, 'plaster', bevel=0)
     # 客席のカーペット
     b.box(-4.62, 4.62, -7.0, 4.0, 0, .012, 'carpet', bevel=.005, seg=1)
 
@@ -122,7 +122,12 @@ def hall():
     # 舞台袖の壁
     for s in (-1, 1):
         a, c = sorted((s * L.STAGE_X, s * X))
-        b.box(a, c, L.PROSC_Y, Y, 0, H, 'plaster', bevel=.0)
+        if s > 0:
+            b.box(a, c, L.PROSC_Y, Y, 0, H, 'plaster', bevel=.0)
+        else:       # 左の袖は薄い壁だけにして、奥の舞台裏へ出入口を開ける
+            b.box(-X, -L.STAGE_X, L.PROSC_Y, L.WING_Y[0] - .04, 0, H, 'plaster', bevel=0)
+            b.box(-L.STAGE_X - .06, -L.STAGE_X, L.WING_Y[1], Y + t, 0, H, 'plaster', bevel=0)
+            b.box(-L.STAGE_X - .06, -L.STAGE_X, L.WING_Y[0] - .04, L.WING_Y[1], L.WING_H, H, 'plaster', bevel=0)
         a, c = sorted((s * 4.0, s * 4.42))
         b.box(a, c, L.PROSC_Y - .1, L.PROSC_Y + .02, 0, H - .16, 'plaster', bevel=.014)
         a, c = sorted((s * 4.46, s * 5.88))
@@ -131,7 +136,11 @@ def hall():
         b.box(a, c, L.PROSC_Y - .08, L.PROSC_Y + .02, 0, .1, 'wood_dark', bevel=.01, grain='x')
         # 舞台側面の木の化粧板
         a, c = sorted((s * (L.STAGE_X - .03), s * (L.STAGE_X + .01)))
-        b.box(a, c, L.PROSC_Y + .06, L.CURTAIN_Y - .05, L.STAGE_H, 5.32, 'wood', bevel=.006)
+        if s > 0:
+            b.box(a, c, L.PROSC_Y + .06, L.CURTAIN_Y - .05, L.STAGE_H, 5.32, 'wood', bevel=.006)
+        else:
+            b.box(a, c, L.WING_Y[1], L.CURTAIN_Y - .05, L.STAGE_H, 5.32, 'wood', bevel=.006)
+            b.box(a, c, L.PROSC_Y + .06, L.WING_Y[1], L.WING_H, 5.32, 'wood', bevel=.006)
     b.box(-4.02, 4.02, L.PROSC_Y - .06, L.PROSC_Y + .3, 5.3, H, 'plaster', bevel=.012)
     b.box(-4.02, 4.02, L.PROSC_Y - .085, L.PROSC_Y + .1, 5.28, 5.36, 'wood_dark', bevel=.01, grain='x')
 
@@ -477,7 +486,7 @@ def plant(b, x, y, z, white, h, seed):
 def plants():
     b = Builder('plants')
     for i, (x, y) in enumerate(L.STAGE_PLANTS):
-        plant(b, x, y, L.STAGE_H, False, 1.45, 3 + i)
+        plant(b, x, y, L.STAGE_H if abs(x) < L.STAGE_X else 0, False, 1.45, 3 + i)
     for i, (x, y) in enumerate(L.LOBBY_PLANTS):
         plant(b, x, y, 0, True, 1.55 if i < 2 else 1.75, 13 + i)
     return b
@@ -557,11 +566,218 @@ def lobby():
     return b
 
 
+def garment(b, m, w, ln, mat, seed):
+    """ハンガーに掛かった衣装。x が厚み、y が肩幅、原点が肩の高さ"""
+    ph = seed * 1.7
+
+    def fn(u, v):
+        a = 2 * pi * u
+        d = 1 - v                                     # 0=肩 1=裾
+        hw = w * (min(1, .22 + d * 9) if d < .087 else 1 + .16 * d)
+        th = (.018 + .05 * min(1, d * 4)) * (1 + .22 * sin(a * 7 + ph) * d)
+        return (th * cos(a), hw * sin(a), -ln * d - .07 * abs(sin(a)) * max(0, 1 - d * 5), u * w * 4, v * ln)
+    b.grid(fn, 26, 12, mat, m=m)
+
+
+def stool(b, m):
+    b.lathe([(0, .40), (.165, .40), (.175, .41), (.175, .43), (.17, .44)], 'wood_dark', m=m, seg=24)
+    b.lathe([(.17, .44), (.172, .47), (.155, .495), (.10, .505), (0, .507)], 'velvet', m=m, seg=24)
+    for i in range(4):
+        a = pi / 4 + i * pi / 2
+        b.cyl((.16 * cos(a), .16 * sin(a), 0), (.11 * cos(a), .11 * sin(a), .405), .012, 'wood_dark', seg=10, r2=.016, m=m)
+
+
+def vanity(b, m, seed):
+    """鏡台。原点は壁ぎわの床、+y が部屋側"""
+    import random
+    r = random.Random(seed)
+    b.box(-.52, .52, .012, .46, .70, .74, 'wood', bevel=.008, grain='x', m=m)
+    b.box(-.50, .50, .02, .44, .57, .70, 'wood_dark', bevel=.005, grain='x', m=m)
+    for s in (-1, 1):
+        a, c = sorted((s * .03, s * .47))
+        b.box(a, c, .435, .452, .59, .685, 'wood', bevel=.005, grain='x', m=m)
+        b.cyl((s * .25, .45, .637), (s * .25, .475, .637), .012, 'brass', seg=12, bevel=.003, m=m)
+        for y in (.05, .41):
+            b.box(s * .47 - .022, s * .47 + .022, y - .022, y + .022, 0, .58, 'wood_dark', bevel=.005, m=m)
+    # 鏡と電球
+    b.box(-.47, .47, .012, .045, .86, 1.84, 'wood_dark', bevel=.008, m=m)
+    b.box(-.36, .36, .045, .050, .95, 1.74, 'mirror', bevel=0, m=m)
+    pts = [(s * .415, 1.0 + i * .23) for s in (-1, 1) for i in range(4)] + [(x, 1.79) for x in (-.25, 0, .25)]
+    for x, z in pts:
+        q = m @ T(x, .045, z) @ R(-90, 'X')
+        b.lathe([(.020, 0), (.020, .016), (.014, .02)], 'brass', m=q, seg=12)
+        b.lathe([(.013, .018), (.026, .035), (.030, .052), (.024, .070), (.012, .079), (0, .081)], 'lamp', m=q, seg=14)
+    # 化粧道具と花
+    for i in range(6):
+        x, y = -.42 + i * .07 + r.uniform(-.01, .01), .12 + r.uniform(0, .12)
+        rr, hh = r.uniform(.014, .024), r.uniform(.05, .13)
+        q = m @ T(x, y, .74)
+        b.lathe([(0, 0), (rr, 0), (rr, hh * .72), (rr * .5, hh * .8), (rr * .5, hh), (0, hh)], r.choice(['brass', 'ivory', 'velvet', 'black']), m=q, seg=14)
+    b.box(.10, .30, .16, .30, .74, .81, 'wood_dark', bevel=.006, m=m)
+    b.box(.095, .305, .155, .305, .80, .825, 'brass', bevel=.004, m=m)
+    b.box(-.06, .06, .28, .37, .74, .752, 'cloth_cream', bevel=.004, m=m)
+
+
+def backstage():
+    """舞台裏。鏡台、衣装、機材を置いた小さな部屋"""
+    b = Builder('backstage', seed=8)
+    (x0, x1), (y0, y1), z0, h, t = L.BACK_X, L.BACK_Y, L.STAGE_H, L.BACK_H, .15
+    w0, w1 = L.WING_Y
+    b.box(x0 - t, -L.STAGE_X - .001, y0 - .04, y1 + t, z0 - .15, z0, 'floor', bevel=0, grain='y', jitter=False)
+    b.box(x0 - t, -L.STAGE_X - .06, y0 - .04, y1 + t, h, h + t, 'wall_dark', bevel=0)
+    # 壁
+    b.box(x0 - t, x1 + .09, y0 - .04, y0, z0, h, 'plaster', bevel=0)
+    b.box(x0 - t, x1 + .09, y1, y1 + t, z0, h, 'plaster', bevel=0)
+    b.box(x0 - t, x0, y0, y1, z0, h, 'plaster', bevel=0)
+    b.box(x1, x1 + .09, w1, y1, z0, h, 'plaster', bevel=0)
+    b.box(x1, x1 + .09, y0, w1, L.WING_H, h, 'plaster', bevel=0)
+    # 腰から下は濃い色、その上に木の見切り
+    dz = z0 + 1.15
+    for a, c, d, e, g in ((x0, x1, y0, y0 + .02, 'x'), (x0, x1, y1 - .02, y1, 'x'), (x0, x0 + .02, y0, y1, 'y'), (x1 - .02, x1, w1 + .1, y1, 'y')):
+        b.box(a, c, d, e, z0 + .1, dz, 'wall_dark', bevel=0)
+        k = .018
+        b.box(a - (k if a == x1 - .02 else 0), c + (k if c == x0 + .02 else 0), d - (k if d == y1 - .02 else 0), e + (k if e == y0 + .02 else 0), dz, dz + .05, 'wood_dark', bevel=.006, grain=g)
+        b.box(a - (k if a == x1 - .02 else 0), c + (k if c == x0 + .02 else 0), d - (k if d == y1 - .02 else 0), e + (k if e == y0 + .02 else 0), z0, z0 + .1, 'wood_dark', bevel=.006, grain=g)
+    # 出入口の枠と敷居
+    b.box(x1 - .04, -L.STAGE_X + .035, w1 - .012, w1 + .09, z0, L.WING_H + .1, 'wood_dark', bevel=.008)
+    b.box(x1 - .04, -L.STAGE_X + .035, y0 - .03, y0 + .012, z0, L.WING_H + .1, 'wood_dark', bevel=.008)
+    b.box(x1 - .04, -L.STAGE_X + .035, y0 - .03, w1 + .09, L.WING_H - .012, L.WING_H + .1, 'wood_dark', bevel=.008, grain='y')
+    b.box(x1 - .02, -L.STAGE_X + .02, y0, w1, z0 - .02, z0 + .006, 'brass', bevel=.003, seg=1)
+    # 天井の梁と配管
+    for y in (8.7, 10.3):
+        b.box(x0, x1, y - .07, y + .07, h - .17, h, 'wood_dark', bevel=.012, grain='x')
+    for y, r in ((7.72, .035), (7.84, .022)):
+        b.cyl((x0, y, h - .1), (x1, y, h - .1), r, 'steel', seg=14)
+
+    for i, (x, y) in enumerate(L.VANITY):
+        vanity(b, T(x - .02, y, z0) @ R(90, 'Z'), 20 + i)
+        stool(b, T(x - .74, y, z0))
+        LIGHTS.append(dict(kind='vanity', pos=(x - .30, y, z0 + 1.45), aim=(x - 1.6, y, z0 + .9), power=26, angle=150, blend=1, r=.25))
+
+    # 衣装ラック
+    rx, ry = L.RACK
+    m = T(rx, ry, z0)
+    for s in (-1, 1):
+        b.cyl((s * .92, 0, .09), (s * .92, 0, 1.66), .016, 'steel', seg=12, m=m)
+        b.cyl((s * .92, -.26, .09), (s * .92, .26, .09), .016, 'steel', seg=12, m=m)
+        for y in (-.24, .24):
+            b.cyl((s * .92 - .012, y, .035), (s * .92 + .012, y, .035), .035, 'black', seg=16, bevel=.004, m=m)
+    b.cyl((-.95, 0, 1.66), (.95, 0, 1.66), .016, 'steel', seg=12, m=m)
+    b.cyl((-.92, 0, .13), (.92, 0, .13), .012, 'steel', seg=10, m=m)
+    cloth = ['curtain', 'cloth_navy', 'black', 'cloth_cream', 'curtain', 'black', 'cloth_navy', 'cloth_cream', 'curtain', 'cloth_navy', 'black']
+    for i, c in enumerate(cloth):
+        q = m @ T(-.78 + i * .148, 0, 1.56) @ R(((i * 37) % 13) - 6, 'Z')
+        b.cyl((0, 0, .0), (0, 0, .10), .004, 'steel', seg=6, m=q)
+        for s in (-1, 1):
+            b.cyl((0, 0, .012), (0, s * .19, -.045), .008, 'wood', seg=6, m=q)
+        garment(b, q, .205 + .02 * (i % 3), (1.18, .92, 1.05, 1.30)[i % 4], c, i)
+
+    # 機材ケース
+    cx, cy = L.CASES
+    for w, d, a, c, ox, rot in ((.42, .29, .06, .66, 0, 0), (.34, .25, .665, 1.09, -.03, 5)):
+        q = T(cx + ox, cy, z0) @ R(rot, 'Z')
+        b.box(-w, w, -d, d, a, c, 'black', bevel=.008, m=q)
+        for sx in (-1, 1):
+            for sy in (-1, 1):
+                b.box(sx * w - .012, sx * w + .012, sy * d - .012, sy * d + .012, a, c, 'steel', bevel=.004, seg=1, m=q)
+        for z in (a, a + (c - a) * .68, c):
+            for sy in (-1, 1):
+                b.box(-w, w, sy * d - .010, sy * d + .010, z - .012, z + .012, 'steel', bevel=.004, seg=1, m=q)
+            for sx in (-1, 1):
+                b.box(sx * w - .010, sx * w + .010, -d, d, z - .012, z + .012, 'steel', bevel=.004, seg=1, m=q)
+        for x in (-.2, .2):
+            b.box(x - .035, x + .035, d, d + .014, a + (c - a) * .60, a + (c - a) * .76, 'steel', bevel=.004, m=q)
+    for sx in (-1, 1):
+        for sy in (-1, 1):
+            b.cyl((cx + sx * .34 - .012, cy + sy * .21, z0 + .03), (cx + sx * .34 + .012, cy + sy * .21, z0 + .03), .03, 'black', seg=14)
+
+    # ソファと敷物
+    m = T(L.SOFA[0], L.SOFA[1], z0)
+    b.box(-.78, .78, -.36, .40, .10, .30, 'velvet', bevel=.03, seg=3, m=m)
+    b.box(-.78, .78, .20, .42, .28, .84, 'velvet', bevel=.06, seg=4, m=m)
+    for s in (-1, 1):
+        a, c = sorted((s * .82, s * .64))
+        b.box(a, c, -.38, .40, .10, .60, 'velvet', bevel=.06, seg=4, m=m)
+        a, c = sorted((s * .012, s * .635))
+        b.box(a, c, -.37, .20, .29, .44, 'velvet', bevel=.045, seg=4, m=m)
+        for y in (-.30, .34):
+            b.cyl((s * .72, y, 0), (s * .72, y, .11), .018, 'wood_dark', seg=12, r2=.026, m=m)
+    b.box(-.62, -.26, .05, .16, .45, .78, 'cloth_cream', bevel=.05, seg=4, m=m @ T(0, .02, .02) @ R(-10, 'X'))
+    b.box(-8.75, -6.45, 9.15, 10.75, z0, z0 + .012, 'carpet_red', bevel=.005, seg=1)
+
+    # 譜面台
+    for i, (x, y) in enumerate(L.STANDS):
+        m = T(x, y, z0) @ R(-20 + i * 45, 'Z')
+        for k in range(3):
+            a = pi / 2 + k * 2 * pi / 3
+            b.cyl((0, 0, .16), (.22 * cos(a), .22 * sin(a), .012), .009, 'black', seg=8, m=m)
+        b.cyl((0, 0, .10), (0, 0, 1.06), .011, 'black', seg=10, m=m)
+        q = m @ T(0, 0, 1.06) @ R(-28, 'X')
+        b.box(-.24, .24, -.006, .006, -.02, .32, 'black', bevel=.004, m=q)
+        b.box(-.24, .24, -.055, .006, -.025, -.012, 'black', bevel=.004, m=q)
+        b.box(-.20, -.004, -.012, -.007, -.01, .27, 'ivory', bevel=0, m=q)
+        b.box(.004, .20, -.012, -.007, -.01, .27, 'ivory', bevel=0, m=q)
+
+    # スタンドに載せたスポットライト
+    x, y = L.SPOT
+    m = T(x, y, z0) @ R(35, 'Z')
+    for k in range(3):
+        a = k * 2 * pi / 3
+        b.cyl((0, 0, .55), (.32 * cos(a), .32 * sin(a), .015), .012, 'black', seg=8, m=m)
+    b.cyl((0, 0, .30), (0, 0, 1.55), .016, 'black', seg=12, m=m)
+    q = m @ T(0, 0, 1.70) @ R(75, 'X')
+    b.lathe([(0, -.20), (.07, -.19), (.105, -.15), (.115, -.05), (.115, .13), (.128, .14), (.128, .19), (.116, .19), (.113, .14), (0, .135)], 'black', m=q, seg=26)
+    for s in (-1, 1):
+        b.box(s * .13 - .005, s * .13 + .005, -.018, .018, 1.52, 1.72, 'black', bevel=.002, m=m)
+    b.box(-.135, .135, -.018, .018, 1.515, 1.53, 'black', bevel=.002, m=m)
+
+    # 幕を上げ下げする綱
+    for y in (8.0, 9.4):
+        b.box(x0 + .02, x0 + .12, y - .035, y + .035, z0, h, 'wood_dark', bevel=.006)
+    b.box(x0 + .10, x0 + .17, 7.9, 9.5, z0 + .92, z0 + 1.0, 'wood_dark', bevel=.01, grain='y')
+    for i in range(8):
+        y = 8.17 + i * .152
+        b.cyl((x0 + .185, y, z0 + .55), (x0 + .185, y, h), .011, 'rope', seg=8)
+        b.cyl((x0 + .15, y, z0 + .96), (x0 + .235, y, z0 + .96), .010, 'steel', seg=8)
+        for k in range(4):
+            b.lathe([(.022, -.012), (.034, 0), (.022, .012)], 'rope', m=T(x0 + .20, y, z0 + .90 - k * .024) @ R(8 * (-1) ** k, 'X'), seg=12)
+        b.lathe([(.045, 0), (.062, .06), (.055, .30), (.03, .33)], 'rope', m=T(x0 + .19, y, z0 + .44), seg=10)
+
+    # 壁の時計
+    q = T(-5.15, y0, z0 + 2.12) @ R(-90, 'X')
+    b.lathe([(0, .028), (.145, .028), (.15, .045), (.165, .045), (.17, .03), (.17, 0)][::-1], 'brass', m=q, seg=36)
+    b.lathe([(.146, .030), (0, .030)], 'ivory', m=q, seg=36)
+    for k in range(12):
+        b.box(-.004, .004, .115, .135, .030, .033, 'black', bevel=0, m=q @ R(30 * k, 'Z'))
+    b.box(-.006, .006, -.015, .075, .033, .036, 'black', bevel=0, m=q @ R(-62, 'Z'))
+    b.box(-.004, .004, -.02, .11, .036, .039, 'black', bevel=0, m=q @ R(25, 'Z'))
+
+    # 廊下への扉(閉じたまま)
+    yc = 10.55
+    b.box(x0, x0 + .05, yc - .47, yc + .47, z0, z0 + 2.1, 'wood', bevel=.008)
+    for s in (-1, 1):
+        a, c = sorted((yc + s * .46, yc + s * .56))
+        b.box(x0, x0 + .08, a, c, z0, z0 + 2.2, 'wood_dark', bevel=.01)
+    b.box(x0, x0 + .08, yc - .56, yc + .56, z0 + 2.1, z0 + 2.2, 'wood_dark', bevel=.01, grain='y')
+    b.cyl((x0 + .05, yc - .37, z0 + 1.0), (x0 + .11, yc - .37, z0 + 1.0), .012, 'brass', seg=12)
+    b.cyl((x0 + .105, yc - .38, z0 + 1.0), (x0 + .105, yc - .26, z0 + 1.0), .010, 'brass', seg=12, bevel=.003)
+
+    # 吊り下げ灯
+    for x, y in ((-8.0, 9.5), (-5.75, 9.5)):
+        m = T(x, y, 2.98)
+        b.cyl((x, y, 3.10), (x, y, h), .006, 'black', seg=6)
+        b.lathe([(.165, 0), (.155, .03), (.09, .10), (.04, .125), (.03, .16), (0, .165)], 'black', m=m, seg=28)
+        b.lathe([(0, .11), (.05, .105), (.09, .09), (.15, .028), (.162, .002)][::-1], 'ivory', m=m, seg=28)
+        b.lathe([(0, -.005), (.03, .005), (.04, .035), (.03, .065), (.015, .09)], 'lamp', m=m, seg=18)
+        LIGHTS.append(dict(kind='back', pos=(x, y, 2.97), aim=(x, y, 0), power=115, angle=150, blend=.7, r=.07))
+    return b
+
+
 # GLBファイル -> 入れるモデル
 GLB = {
     'hall': ['hall', 'glass'], 'stage': ['stage'], 'curtain': ['curtain'], 'rails': ['rails'], 'lights': ['lights'],
     'seat': ['seat', 'seat_end'], 'piano': ['piano', 'key_white', 'key_black'], 'plants': ['plants'],
-    'door': ['door_L', 'door_R'], 'lobby': ['lobby'],
+    'door': ['door_L', 'door_R'], 'lobby': ['lobby'], 'backstage': ['backstage'],
 }
 
 
@@ -578,7 +794,7 @@ def main():
     import json
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = materials.make()
-    parts = [hall(), lights(), stage(), curtain(), lobby(), plants(), door_leaf('door_L', -1), door_leaf('door_R', 1)]
+    parts = [hall(), lights(), stage(), curtain(), lobby(), plants(), door_leaf('door_L', -1), door_leaf('door_R', 1), backstage()]
     for r in (rails(), seats(), piano()):
         parts += r
     for b in parts:

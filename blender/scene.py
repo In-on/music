@@ -13,7 +13,7 @@ import materials
 HERE = os.path.dirname(os.path.abspath(__file__))
 WORK = os.path.join(HERE, 'work')
 ASSETS = os.path.join(HERE, '..', 'public', 'assets')
-WARM = {'house': (1, .77, .54), 'ring': (1, .77, .54), 'under': (1, .73, .48), 'stage': (1, .84, .66), 'lobby': (1, .77, .54)}
+WARM = {'house': (1, .77, .54), 'ring': (1, .77, .54), 'under': (1, .73, .48), 'stage': (1, .84, .66), 'lobby': (1, .77, .54), 'back': (1, .76, .52), 'vanity': (1, .82, .62)}
 
 
 def load(metal, samples):

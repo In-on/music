@@ -6,7 +6,7 @@ export class Input {
     this.canvas = canvas;
     this.stick = stick;
     this.knob = stick.firstElementChild;
-    this.on = on;                 // {look, act, leave, key, touchKey}
+    this.on = on;                 // {look, act, leave, key, touchKey, point}
     this.enabled = false;
     this.down = new Set();
     this.touch = { x: 0, y: 0, run: false };
@@ -49,10 +49,11 @@ export class Input {
   pdown(e) {
     if (!this.enabled) return;
     if (!this.locked) this.canvas.setPointerCapture?.(e.pointerId);
-    const p = { kind: 'look', x: e.clientX, y: e.clientY, touch: e.pointerType !== 'mouse' };
-    if (this.on.touchKey(e.pointerId, e.clientX, e.clientY)) p.kind = 'key';
+    const [x, y, width] = this.on.point(e);      // 横に回した画面の中での位置
+    const p = { kind: 'look', x, y, touch: e.pointerType !== 'mouse' };
+    if (this.on.touchKey(e.pointerId, x, y)) p.kind = 'key';
     else if (this.on.playing()) p.kind = 'look';
-    else if (p.touch && e.clientX < innerWidth * 0.45 && ![...this.ptr.values()].some((q) => q.kind === 'move')) {
+    else if (p.touch && x < width * 0.45 && ![...this.ptr.values()].some((q) => q.kind === 'move')) {
       p.kind = 'move';
       p.ox = p.x; p.oy = p.y;
       this.stick.style.left = p.x + 'px';
@@ -67,9 +68,10 @@ export class Input {
     if (this.locked) { this.on.look(e.movementX * LOOK_MOUSE, e.movementY * LOOK_MOUSE); return; }
     const p = this.ptr.get(e.pointerId);
     if (!p) return;
-    if (p.kind === 'key') { this.on.touchKey(e.pointerId, e.clientX, e.clientY); return; }
+    const [x, y] = this.on.point(e);
+    if (p.kind === 'key') { this.on.touchKey(e.pointerId, x, y); return; }
     if (p.kind === 'move') {
-      let dx = e.clientX - p.ox, dy = e.clientY - p.oy;
+      let dx = x - p.ox, dy = y - p.oy;
       const d = Math.hypot(dx, dy);
       this.touch.run = d > STICK * 1.35;
       if (d > STICK) { dx *= STICK / d; dy *= STICK / d; }
@@ -80,8 +82,8 @@ export class Input {
     }
     const k = p.touch ? LOOK_TOUCH : LOOK_MOUSE * 1.6;
     // なぞった方向を向く(右へなぞると右を向く)
-    this.on.look((e.clientX - p.x) * k, (e.clientY - p.y) * k);
-    p.x = e.clientX; p.y = e.clientY;
+    this.on.look((x - p.x) * k, (y - p.y) * k);
+    p.x = x; p.y = y;
   }
 
   pup(e) {

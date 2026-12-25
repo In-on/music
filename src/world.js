@@ -5,27 +5,27 @@ import { Materials, cell, glass } from './materials.js';
 
 // Viteを通さずに配信されたときは import.meta.env が無く、public フォルダーがそのまま見える
 const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
-const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby'];
+const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby', 'backstage'];
 const SEAT_GRID = 13, KEY_GRID = 10;
 
 /** モデルと焼き込んだ光を読み込んで scene に組み立てる */
 export async function loadWorld(renderer, scene, { quality, onProgress }) {
   const mgr = new THREE.LoadingManager();
-  mgr.onProgress = (_, done, total) => onProgress(done / Math.max(total, 45));
+  mgr.onProgress = (_, done, total) => onProgress(done / Math.max(total, 48));
   const failed = [];
   mgr.onError = (u) => failed.push(u);
   const json = (u) => fetch(BASE + u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); });
 
   const gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr), hl = new HDRLoader(mgr);
-  const [layout, tops, envHall, envLobby, ...files] = await Promise.all([
+  const [layout, tops, envHall, envLobby, envBack, ...files] = await Promise.all([
     json('layout.json'), json('light/lightmaps.json'),
-    hl.loadAsync(BASE + 'light/env_hall.hdr'), hl.loadAsync(BASE + 'light/env_lobby.hdr'),
+    hl.loadAsync(BASE + 'light/env_hall.hdr'), hl.loadAsync(BASE + 'light/env_lobby.hdr'), hl.loadAsync(BASE + 'light/env_backstage.hdr'),
     ...GLB.map((n) => gl.loadAsync(`${BASE}models/${n}.glb`)),
   ]);
 
   const pm = new THREE.PMREMGenerator(renderer);
   const toEnv = (t) => { const r = pm.fromEquirectangular(t).texture; t.dispose(); return r; };
-  const env = { hall: toEnv(envHall), lobby: toEnv(envLobby) };
+  const env = { hall: toEnv(envHall), lobby: toEnv(envLobby), backstage: toEnv(envBack) };
   pm.dispose();
 
   const textures = [];

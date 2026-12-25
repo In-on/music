@@ -6,6 +6,7 @@ import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { SONGS } from './songs.js';
+import { Sparkle } from './sparkle.js';
 import { loadWorld } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -24,11 +25,10 @@ const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
 // 重いときは描画の細かさを自動で下げる
 let scale = Math.min(devicePixelRatio, phone ? 1.6 : 2);
 const full = scale, minScale = Math.min(scale, 0.8);
-let playing = false;
-// 表示の大きさ。縦持ちのスマホで演奏するときは、幅と高さを入れ替えて中身を90度回す
+// 表示の大きさ。スマホを縦に持っているときは、幅と高さを入れ替えて中身を90度回し、いつも横画面にする
 const view = { w: 1, h: 1, turned: false };
 function resize() {
-  view.turned = playing && phone && innerHeight > innerWidth;
+  view.turned = phone && innerHeight > innerWidth;
   view.w = view.turned ? innerHeight : innerWidth;
   view.h = view.turned ? innerWidth : innerHeight;
   const root = document.documentElement;
@@ -41,10 +41,14 @@ function resize() {
   camera.fov = camera.aspect < 1 ? 76 : 62;
   camera.updateProjectionMatrix();
 }
-/** 画面に触れた位置を、表示の中の -1..1 の座標に直す */
-function toView(x, y) {
-  const [u, v] = view.turned ? [y, innerWidth - x] : [x, y];
-  return [(u / view.w) * 2 - 1, 1 - (v / view.h) * 2];
+/** 画面に触れた位置を、横画面の中での位置に直す */
+const point = (e) => (view.turned ? [e.clientY, innerWidth - e.clientX, view.w] : [e.clientX, e.clientY, view.w]);
+/** 対応している機種では、全画面にして本当に横向きへ固定する(iPhoneは非対応なので回した表示のまま) */
+async function landscape() {
+  try {
+    await document.documentElement.requestFullscreen?.({ navigationUI: 'hide' });
+    await screen.orientation?.lock?.('landscape');
+  } catch { /* 同上 */ }
 }
 addEventListener('resize', resize);
 resize();
@@ -70,7 +74,7 @@ async function boot() {
   });
   const { layout } = world;
   const boxes = layout.colliders;
-  const player = new Player(boxes, layout.spawn);
+  const player = new Player(boxes, layout.spawn, layout.spawnYaw);
   const door = new Door(world, boxes);
   const sound = new PianoSound();
   const piano = new Piano(world, sound);
@@ -97,6 +101,9 @@ async function boot() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let layoutName = 'simple';
   try { if (localStorage.getItem('pads') === 'full') layoutName = 'full'; } catch { /* 保存できない環境では毎回15個から */ }
+  const sparkle = new Sparkle($('sparkle'));
+  addEventListener('resize', () => sparkle.resize(view.w, view.h));
+  sparkle.resize(view.w, view.h);
   let pads = new Map();         // n -> ボタン
 
   function pad(k) {
@@ -190,6 +197,10 @@ async function boot() {
     const el = pads.get(midi - midiOf(0));
     if (!el) return;
     el.classList.toggle('on', on);
+    if (calm) { /* 動きを減らす設定では出さない */ } else if (on) {
+      const box = $('pads');
+      sparkle.burst(midi, { x: (view.w - box.offsetWidth) / 2 + el.offsetLeft, y: box.offsetTop + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, getComputedStyle(el).getPropertyValue('--c').trim());
+    } else sparkle.release(midi);
     if (on) guide.hit(midi - midiOf(0));
     if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { duration: 320, easing: 'ease-out' });
   };
@@ -197,14 +208,13 @@ async function boot() {
   function sit() {
     piano.active = true;
     input.unlock();
-    playing = true;
     piano.octave = 0;
     resize();
     sound.start();
     setLayout(layoutName);
     panel(null);
     $('play').hidden = false;
-    note(phone ? (view.turned ? 'スマホを横に持って弾いてください' : 'ボタンを押すと音が鳴ります') : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
+    note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
     piano.releaseAll();
@@ -218,8 +228,9 @@ async function boot() {
   function stand() {
     if (!piano.active) return;
     guide.stop();
-    piano.active = playing = false;
+    piano.active = false;
     piano.releaseAll();
+    sparkle.clear();
     player.teleport(...layout.piano.leave);
     player.yaw = -Math.PI / 2;
     player.pitch = -0.1;
@@ -232,6 +243,7 @@ async function boot() {
   }
 
   const input = new Input($('view'), $('stick'), {
+    point,
     look: (x, y) => { if (!piano.active) player.look(x, y); },
     act,
     leave: stand,
@@ -244,7 +256,7 @@ async function boot() {
     },
     touchKey: (id, x, y) => {
       if (!piano.active) return false;
-      const midi = x === null ? null : piano.pick(...toView(x, y), camera);
+      const midi = x === null ? null : piano.pick((x / view.w) * 2 - 1, 1 - (y / view.h) * 2, camera);
       if (midi === null) piano.release(id); else piano.press(id, midi);
       return midi !== null;
     },
@@ -304,7 +316,7 @@ async function boot() {
     }
     door.update(dt);
     piano.update(dt);
-    if (piano.active) piano.view(camera);
+    if (piano.active) { piano.view(camera); sparkle.update(dt); }
     else player.apply(camera);
     renderer.render(scene, camera);
   }
@@ -319,7 +331,7 @@ async function boot() {
     sound.start();
     $('start').hidden = true;
     $('hud').hidden = false;
-    if (!phone) input.lock();
+    if (phone) landscape(); else input.lock();
   });
 }
 

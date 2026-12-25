@@ -7,13 +7,13 @@ const WALK = 1.9;
 const RUN = 3.8;
 
 export class Player {
-  constructor(colliders, spawn) {
+  constructor(colliders, spawn, yaw = 0) {
     this.boxes = colliders;
     this.pos = { x: spawn[0], y: spawn[1], z: spawn[2] };
     this.vel = { x: 0, z: 0 };
     this.fall = 0;
     this.eyeY = this.pos.y + EYE;
-    this.yaw = 0;
+    this.yaw = yaw;
     this.pitch = 0;
     this.stride = 0;
   }

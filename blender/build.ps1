@@ -13,4 +13,4 @@ function Invoke-Step($script, $rest) {
 }
 if (-not $Only) { Invoke-Step 'textures.py' @() }
 Invoke-Step 'build.py' @()
-if ($Only) { Invoke-Step 'bake.py' ($Only -split ',') } else { Invoke-Step 'bake.py' @('env','stage','curtain','rails','lights','piano','plants','door','lobby','keys','seat','hall') }
+if ($Only) { Invoke-Step 'bake.py' ($Only -split ',') } else { Invoke-Step 'bake.py' @('env','stage','curtain','rails','lights','piano','plants','door','lobby','backstage','keys','seat','hall') }
