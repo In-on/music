@@ -74,21 +74,97 @@ async function boot() {
   const piano = new Piano(world, sound);
   let target = null;
 
+  // 音のボタン。n は真ん中のドからの半音、oct は点の位置(-1 は数字の下)、x と y は並べる升目
+  const STEPS = [0, 2, 4, 5, 7, 9, 11], NAMES = ['ド', 'レ', 'ミ', 'ファ', 'ソ', 'ラ', 'シ'];
+  const white = (i, x, y) => ({ n: 12 * Math.floor(i / 7) + STEPS[(i + 7) % 7], oct: Math.floor(i / 7), deg: (i + 7) % 7, x, y });
+  const LAYOUTS = {
+    // ドから順に5個ずつ3段
+    simple: { min: -3, max: 2, keys: Array.from({ length: 15 }, (_, i) => white(i, i % 5, Math.floor(i / 5))) },
+    // 上から高い・真ん中・低いの3段。白鍵の間に黒鍵
+    full: { min: -2, max: 2, keys: [1, 0, -1].flatMap((oct, y) => {
+      const x0 = y ? 0.5 : 0, row = [];
+      for (let d = 0; d < (y ? 7 : 8); d++) {
+        const k = white(oct * 7 + d, x0 + d, y);
+        row.push(k);
+        if (d < 7 && d !== 2 && d !== 6) row.push({ ...k, n: k.n + 1, x: k.x + 0.5, black: true });
+      }
+      return row;
+    }) },
+  };
+  const midiOf = (n) => 60 + 12 * piano.octave + n;
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let layoutName = 'simple';
+  try { if (localStorage.getItem('pads') === 'full') layoutName = 'full'; } catch { /* 保存できない環境では毎回15個から */ }
+  let pads = new Map();         // n -> ボタン
+
+  function pad(k) {
+    const el = document.createElement('button');
+    el.type = 'button';
+    el.className = k.black ? 'black' : '';
+    el.style.setProperty('--x', k.x);
+    el.style.setProperty('--y', k.y);
+    el.setAttribute('aria-label', ['低い', '', '高い', 'さらに高い'][k.oct + 1] + NAMES[k.deg] + (k.black ? 'のシャープ' : ''));
+    const dot = k.oct ? `<i class="${k.oct < 0 ? 'low' : k.oct > 1 ? 'two' : ''}"></i>` : '';
+    el.innerHTML = '<em></em>' + (k.black ? '' : `${dot}<b>${k.deg + 1}</b><span>${NAMES[k.deg]}</span>`);
+    el.addEventListener('pointerdown', (e) => {
+      if (e.button) return;
+      e.preventDefault();
+      piano.press('pad' + e.pointerId, midiOf(k.n), 0.45);
+    });
+    // キーボードや読み上げ機能からの操作(指やマウスは pointerdown で鳴らし済み)
+    el.addEventListener('click', (e) => {
+      if (e.detail) return;
+      piano.press('key' + k.n, midiOf(k.n), 0.45);
+      setTimeout(() => piano.release('key' + k.n), 250);
+    });
+    return el;
+  }
+  function setLayout(name) {
+    piano.releaseAll();
+    layoutName = name;
+    try { localStorage.setItem('pads', name); } catch { /* 同上 */ }
+    pads = new Map(LAYOUTS[name].keys.map((k) => [k.n, pad(k)]));
+    $('pads').className = name;
+    $('pads').replaceChildren(...pads.values());
+    for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
+    shift(0);
+  }
+  function settings(open) {
+    $('settings').hidden = !open;
+    $('gear').setAttribute('aria-expanded', open);
+  }
+  $('gear').addEventListener('click', () => settings($('settings').hidden));
+  for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); settings(false); });
+  // 設定の外に触れたら閉じる
+  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#settings, #gear')) settings(false); }, true);
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => piano.release('pad' + e.pointerId));
+  piano.onKey = (midi, on) => {
+    const el = pads.get(midi - midiOf(0));
+    if (!el) return;
+    el.classList.toggle('on', on);
+    if (on && !calm) el.firstElementChild.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.1)' }], { duration: 480, easing: 'ease-out' });
+  };
+
   function sit() {
     piano.active = true;
     input.unlock();
     playing = true;
     piano.octave = 0;
     resize();
-    piano.view(camera, 0);
-    shift(0);
+    sound.start();
+    setLayout(layoutName);
+    settings(false);
     $('play').hidden = false;
-    note(phone ? (view.turned ? '横に持って、鍵盤に触れてください' : '鍵盤に触れると音が鳴ります') : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
+    note(phone ? (view.turned ? 'スマホを横に持って弾いてください' : 'ボタンを押すと音が鳴ります') : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
-    piano.shift(d);
-    $('lower').disabled = piano.octave <= -4;
-    $('higher').disabled = piano.octave >= 3;
+    piano.releaseAll();
+    const { min, max, keys } = LAYOUTS[layoutName];
+    const o = piano.octave = Math.max(min, Math.min(max, piano.octave + d));
+    $('lower').disabled = o <= min;
+    $('higher').disabled = o >= max;
+    $('pitch').textContent = o ? `${Math.abs(o)}オクターブ${o > 0 ? '高い' : '低い'}` : '標準';
+    sound.prepare(keys.map((k) => midiOf(k.n)));
   }
   function stand() {
     if (!piano.active) return;
@@ -178,7 +254,7 @@ async function boot() {
     }
     door.update(dt);
     piano.update(dt);
-    if (piano.active) piano.view(camera, dt);
+    if (piano.active) piano.view(camera);
     else player.apply(camera);
     renderer.render(scene, camera);
   }

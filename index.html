@@ -22,9 +22,22 @@
   <div id="stick"><i></i></div>
   <button id="act" hidden></button>
   <div id="play" hidden>
-    <button id="lower" aria-label="低い音の鍵盤へ">◀ 低い音</button>
-    <button id="higher" aria-label="高い音の鍵盤へ">高い音 ▶</button>
-    <button id="leave">席を立つ</button>
+    <button id="leave">◀ 席を立つ</button>
+    <button id="gear" aria-label="設定" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="3.1 3.183" d="M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="3.4"/></svg></button>
+    <div id="pads"></div>
+    <div id="settings" role="group" aria-label="設定" hidden>
+      <h2>ボタンの配置</h2>
+      <div class="row">
+        <button data-layout="simple">15個<small>2オクターブ</small></button>
+        <button data-layout="full">37個<small>3オクターブと黒鍵</small></button>
+      </div>
+      <h2>音の高さ</h2>
+      <div class="row">
+        <button id="lower" aria-label="1オクターブ低くする">低く</button>
+        <output id="pitch"></output>
+        <button id="higher" aria-label="1オクターブ高くする">高く</button>
+      </div>
+    </div>
   </div>
   <p id="note" role="status"></p>
 </div>

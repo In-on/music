@@ -5,6 +5,8 @@ export class PianoSound {
   // スマホでは画面に触れた瞬間にしか音を始められないので、最初の操作で呼ぶ
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
+    // iPhoneの消音モードでも鳴るようにする(対応しているiOSのみ)
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
     const out = ctx.createDynamicsCompressor();
     out.connect(ctx.destination);
@@ -60,13 +62,19 @@ export class PianoSound {
     return buf;
   }
 
-  play(midi) {
+  /** 弾いた瞬間に遅れないよう、音を先に作っておく */
+  prepare(midis) {
+    const next = () => { if (this.ctx && midis.length) { this.buffer(midis.shift()); setTimeout(next, 10); } };
+    next();
+  }
+
+  play(midi, ring = 0.12) {
     const { ctx } = this;
     if (!ctx) return () => {};
     const src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = this.buffer(midi);
     src.connect(g).connect(this.dry);
     src.start();
-    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, 0.12); src.stop(ctx.currentTime + 1); };
+    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, ring); src.stop(ctx.currentTime + ring * 8); };
   }
 }

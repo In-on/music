@@ -23,16 +23,51 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #act, #play button { pointer-events: auto; padding: 12px 20px; font-weight: 700; font-size: 16px; touch-action: manipulation; }
 #act { position: absolute; }
 #act { left: 50%; bottom: max(13vh, 60px); transform: translateX(-50%); }
-#play { position: absolute; top: 8px; left: 0; right: 0; display: flex; justify-content: center; gap: 10px; }
-#play button { min-height: 44px; padding: 6px 18px; font-size: 15px; white-space: nowrap; }
-#play button:disabled { opacity: .4; cursor: default; }
-#leave { margin-left: 24px; background: var(--ink); }
+#play { --l: env(safe-area-inset-left); --r: env(safe-area-inset-right); --b: env(safe-area-inset-bottom); position: absolute; inset: 0; }
+.turn #play { --l: env(safe-area-inset-top); --r: env(safe-area-inset-bottom); --b: 0px; }
+#leave, #gear { position: absolute; top: 10px; min-height: 44px; background: rgb(18 9 6 / .72); color: var(--ink); }
+#leave { left: max(14px, var(--l)); }
+#gear { right: max(14px, var(--r)); width: 48px; }
+#play #leave { padding: 6px 16px; font-size: 15px; }
+#play #gear { padding: 0; display: grid; place-items: center; }
+
+/* 音のボタン。x と y は升目の番号、P は大きさ、X と Y は間隔 */
+#pads { --P: min(calc(var(--short) * .205), calc(var(--long) * .13), 132px); --X: calc(var(--P) * 1.48); --Y: calc(var(--P) * 1.17); --cols: 5;
+  position: absolute; left: 50%; bottom: max(calc(var(--short) * .035), var(--b)); transform: translateX(-50%);
+  width: calc(var(--X) * (var(--cols) - 1) + var(--P)); height: calc(var(--Y) * 2 + var(--P)); }
+#pads.full { --cols: 8; --X: min(calc((var(--long) - 2 * max(var(--l), var(--r), 12px)) / 7.7), calc(var(--short) * .26), 150px); --P: calc(var(--X) * .68); --Y: calc(var(--X) * .88); }
+#play #pads button { position: absolute; left: calc(var(--X) * var(--x)); top: calc(var(--Y) * var(--y)); width: var(--P); height: var(--P); padding: 0; border-radius: 30%; touch-action: none; line-height: 1;
+  color: #4a3a30; background: #fbf5ea; box-shadow: inset 0 calc(var(--P) * -.06) 0 #ddcfb8, 0 3px 10px rgb(18 9 6 / .45); }
+#play #pads button.black { --D: calc(var(--X) * .47); left: calc(var(--X) * var(--x) + (var(--P) - var(--D)) / 2); top: calc(var(--Y) * var(--y) - var(--P) * .1); width: var(--D); height: var(--D); border-radius: 50%; z-index: 1;
+  background: #3a302b; box-shadow: inset 0 0 0 3px #57483f, 0 3px 8px rgb(18 9 6 / .5); }
+#pads button::after { content: ""; position: absolute; inset: calc((var(--P) - var(--Y)) / 2) calc((var(--P) - var(--X)) / 2); }   /* すき間でも反応する */
+#pads button.black::after { inset: -2px; }
+#pads b { position: absolute; left: 0; right: 0; top: 27%; font-size: calc(var(--P) * .42); }
+#pads span { position: absolute; left: 0; right: 0; bottom: 11%; font-size: calc(var(--P) * .17); font-weight: 700; }
+#pads i { position: absolute; left: 50%; top: 14%; display: grid; gap: calc(var(--P) * .035); transform: translateX(-50%); }
+#pads i::before, #pads i.two::after { content: ""; width: calc(var(--P) * .075); height: calc(var(--P) * .075); border-radius: 50%; background: currentColor; }
+#pads i.two { top: 7%; }
+#pads i.low { top: 62%; }
+#pads i.low + b { top: 17%; }
+#play #pads button.on { background: #ffd873; box-shadow: inset 0 calc(var(--P) * -.03) 0 #e2ae3f, 0 0 calc(var(--P) * .35) #ffc95c; transform: scale(1.06); }
+#pads em { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #ffe3a1; opacity: 0; pointer-events: none; }
+
+#settings { position: absolute; z-index: 2; right: max(14px, var(--r)); top: 62px; width: 320px; padding: 14px 16px 16px; border-radius: 10px; background: rgb(26 15 11 / .96); pointer-events: auto; }
+#settings h2 { font-size: 14px; margin-bottom: 8px; }
+#settings .row { display: flex; align-items: center; gap: 8px; }
+#settings .row + h2 { margin-top: 14px; }
+#settings output { flex: 1; text-align: center; font-size: 14px; }
+#play #settings button { min-height: 48px; padding: 6px 14px; font-size: 16px; background: #4a372b; color: var(--ink); }
+#play #settings [data-layout] { flex: 1; padding: 8px 4px; }
+#settings small { display: block; font-size: 12px; font-weight: 400; margin-top: 2px; }
+#play #settings [aria-pressed=true] { background: var(--brass); color: var(--dark); }
+#settings button:disabled { opacity: .4; cursor: default; }
 /* 縦持ちのまま演奏するとき: 中身を90度回して横長に使う */
 .turn #view, .turn #hud { inset: 0 auto auto 0; width: var(--long); height: var(--short); transform-origin: 0 0; transform: translateX(var(--short)) rotate(90deg); }
 #note { position: absolute; left: 50%; top: max(22px, env(safe-area-inset-top)); transform: translateX(-50%); width: max-content; max-width: 70vw;
   padding: 7px 14px; border-radius: 6px; background: rgb(18 9 6 / .72); font-size: 14px; text-align: center; opacity: 0; transition: opacity .25s; }
 #note.on { opacity: 1; }
-#play:not([hidden]) ~ #note { top: 64px; }
+#play:not([hidden]) ~ #note { top: 14px; max-width: 46%; }
 #stick { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid rgb(246 233 218 / .45); background: rgb(18 9 6 / .25); opacity: 0; transition: opacity .15s; }
 #stick.on { opacity: 1; }
 #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgb(246 233 218 / .7); }

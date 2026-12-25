@@ -23,21 +23,25 @@ export class Piano {
 
   near(p) { return p.y > 0.4 && Math.hypot(p.x - this.at.x, p.z - this.at.z) < 1.9; }
 
-  press(who, midi) {
+  /** ring は離したあとの響きの長さ(秒) */
+  press(who, midi, ring) {
     const cur = this.stops.get(who);
     if (cur?.midi === midi) return;
     this.release(who);
     if (!this.state.has(midi)) return;
     this.state.get(midi).held++;
-    this.stops.set(who, { midi, stop: this.sound.play(midi) });
+    this.stops.set(who, { midi, stop: this.sound.play(midi, ring) });
+    this.onKey?.(midi, true);
   }
 
   release(who) {
     const cur = this.stops.get(who);
     if (!cur) return;
-    this.state.get(cur.midi).held--;
+    const s = this.state.get(cur.midi);
+    s.held--;
     cur.stop();
     this.stops.delete(who);
+    if (!s.held) this.onKey?.(cur.midi, false);
   }
 
   releaseAll() { for (const who of [...this.stops.keys()]) this.release(who); }
@@ -49,24 +53,12 @@ export class Piano {
     return true;
   }
 
-  /** 音域を動かす。端では止まる */
-  shift(d) { this.octave = Math.max(-4, Math.min(3, this.octave + d)); }
-
-  /** 鍵盤を見下ろすカメラ。鍵1つが大きく、かつ奥行きも画面に収まる幅を選ぶ */
-  view(camera, dt) {      // 遠くから望遠で見ると、端の鍵もまっすぐ並ぶ
-    const pitch = 1.225 / 52, half = 1.225 / 2;
-    const span = Math.max(13.5 * pitch, 0.152 * camera.aspect);
-    const mid = (this.octave * 7 + 0.5) * pitch + 0.012;      // 画面中央に来る位置(真ん中のド〜その上のド を基準)
-    const limit = Math.max(0, half - span / 2 + 0.01);
-    const goal = Math.max(-limit, Math.min(limit, mid + 3 * pitch));
-    this.pan = this.pan === undefined || dt === 0 ? goal : this.pan + (goal - this.pan) * (1 - Math.exp(-dt * 12));
-    const front = this.at.x + 0.035, top = 1.235, dist = 1.0, tilt = 0.95;
-    const ax = front + 0.108, z = this.at.z + this.pan;
-    camera.position.set(ax - Math.cos(tilt) * dist, top + Math.sin(tilt) * dist, z);
-    camera.rotation.set(-tilt, -Math.PI / 2, 0, 'YXZ');
-    camera.fov = 2 * Math.atan(span / 2 / dist / camera.aspect) * 180 / Math.PI;
+  /** 椅子の斜め後ろから、ピアノを画面の上半分に収めるカメラ */
+  view(camera) {
+    camera.position.set(this.at.x - 1.75, 2.75, this.at.z - 0.95);
+    camera.lookAt(this.at.x + 0.25, 0.62, this.at.z);
+    camera.fov = 2 * Math.atan(Math.max(0.62, 0.8 / camera.aspect)) * 180 / Math.PI;
     camera.updateProjectionMatrix();
-    camera.updateMatrixWorld();
   }
 
   /** 画面上の位置(-1..1)にある鍵。無ければ null */
