@@ -23,9 +23,18 @@
   <button id="act" hidden></button>
   <div id="play" hidden>
     <button id="leave">◀ 席を立つ</button>
+    <p id="now" role="status" hidden></p>
+    <button id="pick" aria-expanded="false" aria-controls="songs">♪ 曲を選ぶ</button>
     <button id="gear" aria-label="設定" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="3.1 3.183" d="M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="3.4"/></svg></button>
     <div id="pads"></div>
-    <div id="settings" role="group" aria-label="設定" hidden>
+    <div id="songs" class="panel" role="group" aria-label="曲を選ぶ" hidden>
+      <div class="row">
+        <button data-listen="" aria-pressed="true">光に合わせて弾く</button>
+        <button data-listen="1" aria-pressed="false">お手本を聴く</button>
+      </div>
+      <div id="list"></div>
+    </div>
+    <div id="settings" class="panel" role="group" aria-label="設定" hidden>
       <h2>ボタンの配置</h2>
       <div class="row">
         <button data-layout="simple">15個<small>2オクターブ</small></button>

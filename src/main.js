@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Door } from './door.js';
+import { Guide } from './guide.js';
 import { Input } from './input.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
+import { SONGS } from './songs.js';
 import { loadWorld } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -82,9 +84,9 @@ async function boot() {
     simple: { min: -3, max: 2, keys: Array.from({ length: 15 }, (_, i) => white(i, i % 5, Math.floor(i / 5))) },
     // 上から高い・真ん中・低いの3段。白鍵の間に黒鍵
     full: { min: -2, max: 2, keys: [1, 0, -1].flatMap((oct, y) => {
-      const row = [];
+      const x0 = y ? 0.5 : 0, row = [];
       for (let d = 0; d < (y ? 7 : 8); d++) {
-        const k = white(oct * 7 + d, d, y);
+        const k = white(oct * 7 + d, x0 + d, y);
         row.push(k);
         if (d < 7 && d !== 2 && d !== 6) row.push({ ...k, n: k.n + 1, x: k.x + 0.5, black: true });
       }
@@ -119,6 +121,7 @@ async function boot() {
     return el;
   }
   function setLayout(name) {
+    guide.stop();
     piano.releaseAll();
     layoutName = name;
     try { localStorage.setItem('pads', name); } catch { /* 同上 */ }
@@ -128,19 +131,66 @@ async function boot() {
     for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
     shift(0);
   }
-  function settings(open) {
-    $('settings').hidden = !open;
-    $('gear').setAttribute('aria-expanded', open);
+  /** 開くパネルの id。null なら全部閉じる */
+  function panel(id) {
+    for (const [p, button] of [['settings', 'gear'], ['songs', 'pick']]) {
+      $(p).hidden = p !== id;
+      $(button).setAttribute('aria-expanded', p === id);
+    }
   }
-  $('gear').addEventListener('click', () => settings($('settings').hidden));
-  for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); settings(false); });
-  // 設定の外に触れたら閉じる
-  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('#settings, #gear')) settings(false); }, true);
+  $('gear').addEventListener('click', () => panel($('settings').hidden ? 'settings' : null));
+
+  // 曲の練習
+  let listen = false, song = null;
+  const light = (now, next) => pads.forEach((el, n) => {
+    el.classList.toggle('now', now.includes(n));
+    el.classList.toggle('soon', next.includes(n) && !now.includes(n));
+  });
+  const guide = new Guide({
+    show(now, next, at, total) {
+      light(now, next);
+      $('now').textContent = `${song.title}　${at + 1} / ${total}`;
+    },
+    press: (n) => piano.press('demo' + n, midiOf(n), 0.45),
+    release: (n) => piano.release('demo' + n),
+    end(finished) {
+      light([], []);
+      $('pads').classList.remove('guided');
+      $('now').hidden = true;
+      $('pick').textContent = '♪ 曲を選ぶ';
+      if (finished) note(guide.listen ? 'お手本はここまでです。次は弾いてみましょう' : `「${song.title}」を最後まで弾けました！`);
+    },
+  });
+  function play(s) {
+    panel(null);
+    setLayout('simple');        // お手本は15個の配置用
+    song = s;
+    $('note').classList.remove('on');
+    $('now').hidden = false;
+    $('pick').textContent = '■ やめる';
+    $('pads').classList.add('guided');
+    guide.start(s, listen);
+  }
+  $('pick').addEventListener('click', () => { if (guide.song) guide.stop(); else panel($('songs').hidden ? 'songs' : null); });
+  for (const b of document.querySelectorAll('[data-listen]')) b.addEventListener('click', () => {
+    listen = !!b.dataset.listen;
+    for (const o of document.querySelectorAll('[data-listen]')) o.setAttribute('aria-pressed', o === b);
+  });
+  for (const s of SONGS) {
+    const b = document.createElement('button');
+    b.innerHTML = `${s.title}<small>${s.by}</small>`;
+    b.addEventListener('click', () => play(s));
+    $('list').append(b);
+  }
+  for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); panel(null); });
+  // パネルの外に触れたら閉じる
+  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick')) panel(null); }, true);
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => piano.release('pad' + e.pointerId));
   piano.onKey = (midi, on) => {
     const el = pads.get(midi - midiOf(0));
     if (!el) return;
     el.classList.toggle('on', on);
+    if (on) guide.hit(midi - midiOf(0));
     if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { duration: 320, easing: 'ease-out' });
   };
 
@@ -152,7 +202,7 @@ async function boot() {
     resize();
     sound.start();
     setLayout(layoutName);
-    settings(false);
+    panel(null);
     $('play').hidden = false;
     note(phone ? (view.turned ? 'スマホを横に持って弾いてください' : 'ボタンを押すと音が鳴ります') : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
@@ -167,6 +217,7 @@ async function boot() {
   }
   function stand() {
     if (!piano.active) return;
+    guide.stop();
     piano.active = playing = false;
     piano.releaseAll();
     player.teleport(...layout.piano.leave);
@@ -184,7 +235,7 @@ async function boot() {
     look: (x, y) => { if (!piano.active) player.look(x, y); },
     act,
     leave: stand,
-    blur: () => piano.releaseAll(),
+    blur: () => { if (guide.listen) guide.stop(); piano.releaseAll(); },
     playing: () => piano.active,
     key: (code, down) => {
       if (!piano.active) return false;
