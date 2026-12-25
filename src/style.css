@@ -31,29 +31,31 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #play #leave { padding: 6px 16px; font-size: 15px; }
 #play #gear { padding: 0; display: grid; place-items: center; }
 
-/* 音のボタン。x と y は升目の番号、P は大きさ、X と Y は間隔 */
-#pads { --P: min(calc(var(--short) * .205), calc(var(--long) * .13), 132px); --X: calc(var(--P) * 1.48); --Y: calc(var(--P) * 1.17); --cols: 5;
-  position: absolute; left: 50%; bottom: max(calc(var(--short) * .035), var(--b)); transform: translateX(-50%);
-  width: calc(var(--X) * (var(--cols) - 1) + var(--P)); height: calc(var(--Y) * 2 + var(--P)); }
-#pads.full { --cols: 8; --X: min(calc((var(--long) - 2 * max(var(--l), var(--r), 12px)) / 7.7), calc(var(--short) * .26), 150px); --P: calc(var(--X) * .68); --Y: calc(var(--X) * .88); }
-/* 白鍵はアーチ形、黒鍵はひし形。色はオクターブごと(--c 地、--e 縁、--t 文字) */
-#pads button { --c: #dba650; --e: #7a4d17; --t: #2a1509; }
-#pads .o-1 { --c: #1f6557; --e: #0c332c; --t: #eafff6; }
-#pads .o1 { --c: #a8283f; --e: #530d1b; --t: #fff0ea; }
-#pads .o2 { --c: #65458f; --e: #2f1c4b; --t: #f6edff; }
-#play #pads button { position: absolute; left: calc(var(--X) * var(--x)); top: calc(var(--Y) * var(--y)); width: var(--P); height: var(--P); padding: 0; touch-action: none; line-height: 1;
-  border: 2px solid #f0cf94; border-radius: 50% 50% 14% 14%; color: var(--t); background: linear-gradient(color-mix(in srgb, var(--c), #fff 16%), var(--c) 55%);
-  box-shadow: 0 calc(var(--P) * .07) 0 var(--e), 0 calc(var(--P) * .12) 10px rgb(18 9 6 / .5); }
-#play #pads button.black { --D: calc(var(--X) * .35); left: calc(var(--X) * var(--x) + (var(--P) - var(--D)) / 2); top: calc(var(--Y) * var(--y) - var(--P) * .06); width: var(--D); height: var(--D); border-radius: 16%; z-index: 1;
-  transform: rotate(45deg); background: #1b1210; box-shadow: 3px 3px 8px rgb(18 9 6 / .6); }
-#pads button::after { content: ""; position: absolute; inset: calc((var(--P) - var(--Y)) / 2) calc((var(--P) - var(--X)) / 2); }   /* すき間でも反応する */
-#pads button.black::after { inset: -5px; }
-#pads span { position: absolute; left: 0; right: 0; top: 36%; font-size: calc(var(--P) * .4); font-weight: 700; }
-#pads span.long { font-size: calc(var(--P) * .35); letter-spacing: -.08em; top: 38%; }
-/* 押すと沈んで明るくなる */
-#play #pads button.on { background: color-mix(in srgb, var(--c), #fff 45%); color: #2a1509; border-color: #fff; transform: translateY(calc(var(--P) * .06)); box-shadow: 0 0 calc(var(--P) * .3) var(--c); }
-#play #pads button.black.on { background: #f0cf94; transform: rotate(45deg) scale(.92); box-shadow: 0 0 14px #f0cf94; }
-#pads em { position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #f0cf94; opacity: 0; pointer-events: none; }
+/* 音のボタン。上の操作ボタンの下から画面の端まで敷き詰める。x と y は升目の番号、W と H は大きさ、X と Y は間隔 */
+#pads { --cols: 5; --g: 8px; --side: max(10px, var(--l), var(--r)); --low: max(10px, var(--b));
+  --Y: calc((var(--short) - 62px - var(--low) + var(--g)) / 3);
+  --H: calc(var(--Y) - var(--g));
+  position: absolute; left: var(--side); right: var(--side); top: 62px; bottom: var(--low); }
+#pads button { --X: calc((var(--long) - 2 * var(--side) + var(--g)) / var(--cols)); --W: calc(var(--X) - var(--g)); --F: min(calc(var(--W) * .42), calc(var(--H) * .46), 64px); }
+#pads.full { --g: 6px; }
+#pads.full button { --cols: 7; --F: min(calc(var(--W) * .34), calc(var(--H) * .36), 48px); }
+#pads.full .o1, #pads.full .o2 { --cols: 8; }   /* 上段だけ一番高いドが入って8個 */
+/* 色はオクターブごと。後ろのピアノが透けて見える */
+#pads button { --c: #b3751a; }
+#pads .o-1 { --c: #17705e; }
+#pads .o1 { --c: #b3203c; }
+#pads .o2 { --c: #6b41a3; }
+#play #pads button { position: absolute; left: calc(var(--X) * var(--x)); top: calc(var(--Y) * var(--y)); width: var(--W); height: var(--H); padding: 0; touch-action: none; line-height: 1;
+  border: 1.5px solid rgb(255 232 196 / .7); border-radius: 8px; color: #fff; background: color-mix(in srgb, var(--c) 52%, transparent); }
+#play #pads button.black { --D: calc(var(--X) * .44); left: calc(var(--X) * var(--x) + (var(--W) - var(--D)) / 2); width: var(--D); height: calc(var(--H) * .52); z-index: 1; background: rgb(14 9 8 / .78); }
+#pads button::after { content: ""; position: absolute; inset: -4px; }   /* すき間でも反応する */
+#pads span { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--F); font-weight: 700; text-shadow: 0 1px 3px #000, 0 0 8px rgb(0 0 0 / .7); }
+#pads.full span { top: 46%; }
+#pads span.long { letter-spacing: -.08em; }
+/* 押すと明るくなる */
+#play #pads button.on { background: color-mix(in srgb, color-mix(in srgb, var(--c), #fff 35%) 85%, transparent); border-color: #fff; box-shadow: 0 0 18px var(--c); }
+#play #pads button.black.on { background: rgb(240 207 148 / .9); }
+#pads em { position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #ffe8c4; opacity: 0; pointer-events: none; }
 
 #settings { position: absolute; z-index: 2; right: max(14px, var(--r)); top: 62px; width: 320px; padding: 14px 16px 16px; border-radius: 10px; background: rgb(26 15 11 / .96); pointer-events: auto; }
 #settings h2 { font-size: 14px; margin-bottom: 8px; }

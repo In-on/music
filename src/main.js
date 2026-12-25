@@ -82,9 +82,9 @@ async function boot() {
     simple: { min: -3, max: 2, keys: Array.from({ length: 15 }, (_, i) => white(i, i % 5, Math.floor(i / 5))) },
     // 上から高い・真ん中・低いの3段。白鍵の間に黒鍵
     full: { min: -2, max: 2, keys: [1, 0, -1].flatMap((oct, y) => {
-      const x0 = y ? 0.5 : 0, row = [];
+      const row = [];
       for (let d = 0; d < (y ? 7 : 8); d++) {
-        const k = white(oct * 7 + d, x0 + d, y);
+        const k = white(oct * 7 + d, d, y);
         row.push(k);
         if (d < 7 && d !== 2 && d !== 6) row.push({ ...k, n: k.n + 1, x: k.x + 0.5, black: true });
       }
@@ -141,7 +141,7 @@ async function boot() {
     const el = pads.get(midi - midiOf(0));
     if (!el) return;
     el.classList.toggle('on', on);
-    if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.4)' }], { duration: 320, easing: 'ease-out' });
+    if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { duration: 320, easing: 'ease-out' });
   };
 
   function sit() {
