@@ -36,21 +36,24 @@ dt { font-weight: 700; } dd { color: var(--dim); }
   position: absolute; left: 50%; bottom: max(calc(var(--short) * .035), var(--b)); transform: translateX(-50%);
   width: calc(var(--X) * (var(--cols) - 1) + var(--P)); height: calc(var(--Y) * 2 + var(--P)); }
 #pads.full { --cols: 8; --X: min(calc((var(--long) - 2 * max(var(--l), var(--r), 12px)) / 7.7), calc(var(--short) * .26), 150px); --P: calc(var(--X) * .68); --Y: calc(var(--X) * .88); }
-#play #pads button { position: absolute; left: calc(var(--X) * var(--x)); top: calc(var(--Y) * var(--y)); width: var(--P); height: var(--P); padding: 0; border-radius: 30%; touch-action: none; line-height: 1;
-  color: #4a3a30; background: #fbf5ea; box-shadow: inset 0 calc(var(--P) * -.06) 0 #ddcfb8, 0 3px 10px rgb(18 9 6 / .45); }
-#play #pads button.black { --D: calc(var(--X) * .47); left: calc(var(--X) * var(--x) + (var(--P) - var(--D)) / 2); top: calc(var(--Y) * var(--y) - var(--P) * .1); width: var(--D); height: var(--D); border-radius: 50%; z-index: 1;
-  background: #3a302b; box-shadow: inset 0 0 0 3px #57483f, 0 3px 8px rgb(18 9 6 / .5); }
+/* 白鍵はアーチ形、黒鍵はひし形。色はオクターブごと(--c 地、--e 縁、--t 文字) */
+#pads button { --c: #dba650; --e: #7a4d17; --t: #2a1509; }
+#pads .o-1 { --c: #1f6557; --e: #0c332c; --t: #eafff6; }
+#pads .o1 { --c: #a8283f; --e: #530d1b; --t: #fff0ea; }
+#pads .o2 { --c: #65458f; --e: #2f1c4b; --t: #f6edff; }
+#play #pads button { position: absolute; left: calc(var(--X) * var(--x)); top: calc(var(--Y) * var(--y)); width: var(--P); height: var(--P); padding: 0; touch-action: none; line-height: 1;
+  border: 2px solid #f0cf94; border-radius: 50% 50% 14% 14%; color: var(--t); background: linear-gradient(color-mix(in srgb, var(--c), #fff 16%), var(--c) 55%);
+  box-shadow: 0 calc(var(--P) * .07) 0 var(--e), 0 calc(var(--P) * .12) 10px rgb(18 9 6 / .5); }
+#play #pads button.black { --D: calc(var(--X) * .35); left: calc(var(--X) * var(--x) + (var(--P) - var(--D)) / 2); top: calc(var(--Y) * var(--y) - var(--P) * .06); width: var(--D); height: var(--D); border-radius: 16%; z-index: 1;
+  transform: rotate(45deg); background: #1b1210; box-shadow: 3px 3px 8px rgb(18 9 6 / .6); }
 #pads button::after { content: ""; position: absolute; inset: calc((var(--P) - var(--Y)) / 2) calc((var(--P) - var(--X)) / 2); }   /* すき間でも反応する */
-#pads button.black::after { inset: -2px; }
-#pads b { position: absolute; left: 0; right: 0; top: 27%; font-size: calc(var(--P) * .42); }
-#pads span { position: absolute; left: 0; right: 0; bottom: 11%; font-size: calc(var(--P) * .17); font-weight: 700; }
-#pads i { position: absolute; left: 50%; top: 14%; display: grid; gap: calc(var(--P) * .035); transform: translateX(-50%); }
-#pads i::before, #pads i.two::after { content: ""; width: calc(var(--P) * .075); height: calc(var(--P) * .075); border-radius: 50%; background: currentColor; }
-#pads i.two { top: 7%; }
-#pads i.low { top: 62%; }
-#pads i.low + b { top: 17%; }
-#play #pads button.on { background: #ffd873; box-shadow: inset 0 calc(var(--P) * -.03) 0 #e2ae3f, 0 0 calc(var(--P) * .35) #ffc95c; transform: scale(1.06); }
-#pads em { position: absolute; inset: 0; border-radius: 50%; border: 3px solid #ffe3a1; opacity: 0; pointer-events: none; }
+#pads button.black::after { inset: -5px; }
+#pads span { position: absolute; left: 0; right: 0; top: 36%; font-size: calc(var(--P) * .4); font-weight: 700; }
+#pads span.long { font-size: calc(var(--P) * .35); letter-spacing: -.08em; top: 38%; }
+/* 押すと沈んで明るくなる */
+#play #pads button.on { background: color-mix(in srgb, var(--c), #fff 45%); color: #2a1509; border-color: #fff; transform: translateY(calc(var(--P) * .06)); box-shadow: 0 0 calc(var(--P) * .3) var(--c); }
+#play #pads button.black.on { background: #f0cf94; transform: rotate(45deg) scale(.92); box-shadow: 0 0 14px #f0cf94; }
+#pads em { position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #f0cf94; opacity: 0; pointer-events: none; }
 
 #settings { position: absolute; z-index: 2; right: max(14px, var(--r)); top: 62px; width: 320px; padding: 14px 16px 16px; border-radius: 10px; background: rgb(26 15 11 / .96); pointer-events: auto; }
 #settings h2 { font-size: 14px; margin-bottom: 8px; }

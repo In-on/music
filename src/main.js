@@ -74,7 +74,7 @@ async function boot() {
   const piano = new Piano(world, sound);
   let target = null;
 
-  // 音のボタン。n は真ん中のドからの半音、oct は点の位置(-1 は数字の下)、x と y は並べる升目
+  // 音のボタン。n は真ん中のドからの半音、oct はオクターブ(色分けに使う)、x と y は並べる升目
   const STEPS = [0, 2, 4, 5, 7, 9, 11], NAMES = ['ド', 'レ', 'ミ', 'ファ', 'ソ', 'ラ', 'シ'];
   const white = (i, x, y) => ({ n: 12 * Math.floor(i / 7) + STEPS[(i + 7) % 7], oct: Math.floor(i / 7), deg: (i + 7) % 7, x, y });
   const LAYOUTS = {
@@ -100,12 +100,11 @@ async function boot() {
   function pad(k) {
     const el = document.createElement('button');
     el.type = 'button';
-    el.className = k.black ? 'black' : '';
+    el.className = `o${k.oct}${k.black ? ' black' : ''}`;
     el.style.setProperty('--x', k.x);
     el.style.setProperty('--y', k.y);
     el.setAttribute('aria-label', ['低い', '', '高い', 'さらに高い'][k.oct + 1] + NAMES[k.deg] + (k.black ? 'のシャープ' : ''));
-    const dot = k.oct ? `<i class="${k.oct < 0 ? 'low' : k.oct > 1 ? 'two' : ''}"></i>` : '';
-    el.innerHTML = '<em></em>' + (k.black ? '' : `${dot}<b>${k.deg + 1}</b><span>${NAMES[k.deg]}</span>`);
+    el.innerHTML = '<em></em>' + (k.black ? '' : `<span class="${NAMES[k.deg].length > 1 ? 'long' : ''}">${NAMES[k.deg]}</span>`);
     el.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       e.preventDefault();
@@ -142,7 +141,7 @@ async function boot() {
     const el = pads.get(midi - midiOf(0));
     if (!el) return;
     el.classList.toggle('on', on);
-    if (on && !calm) el.firstElementChild.animate([{ opacity: 1, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(2.1)' }], { duration: 480, easing: 'ease-out' });
+    if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.4)' }], { duration: 320, easing: 'ease-out' });
   };
 
   function sit() {
