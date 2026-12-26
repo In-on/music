@@ -102,7 +102,7 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
   ok('愛の挨拶: フレーズの中ほどで進み、終わりでためる', waves.every(([a, m, z]) => m > a * 1.05 && m > z * 1.1), waves.map((w) => w.map(Math.round).join('-')).join(' '));
 }
 for (const d of ALL) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= ({ 幻想即興曲: 185, 英雄ポロネーズ: 145 }[d.title] ?? 115)), secs(d) + '秒');
-ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,ラ・カンパネラ,カノン');
+ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of ALL.filter((x) => x.parts)) {
   const all = readScore(await d.load()), kept = d.parts.reduce((n, [a, b]) => n + all.filter((x) => !x.light && x.t >= a - .01 && x.t < b - .01).length, 0);
