@@ -78,11 +78,11 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 愛の挨拶(エルガー、作品12)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/167967) にあるパブリックドメインのピアノ独奏版(1901年、Schott / Allan)の画像を見て書き写したもの。`tools/salut.txt` が書き写した楽譜で、`tools/notes.py` で `src/scores/salut.js` にする。
 
-月光 第3楽章(ベートーヴェン)は、Mutopia Project の [#276](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276)(Stewart Holmes さん入力、[CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/))を短く編集したもの。`tools/moonlight.py` で1〜14、117〜128、144〜151、158〜167、189〜190、196〜201小節をつないだ。できた `src/scores/moonlight.js` も同じ CC BY-SA 2.5 で配布する。
+月光 第3楽章(ベートーヴェン。いまは一覧から外してある)は、Mutopia Project の [#276](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276)(Stewart Holmes さん入力、[CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/))を短く編集したもの。`tools/moonlight.py` で1〜14、117〜128、144〜151、158〜167、189〜190、196〜201小節をつないだ。できた `src/scores/moonlight.js` も同じ CC BY-SA 2.5 で配布する。
 
 ラ・カンパネラ(リスト)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/36690) にあるパブリックドメインの楽譜(Augener 社、E. Pauer 版)の画像を見て、冒頭と終わりの部分を書き写した短い版。`tools/campanella.txt` を `tools/notes.py` で `src/scores/campanella.js` にする。
 
-ハンガリー舞曲 第5番(ブラームス)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/103981) にあるパブリックドメインの楽譜(作曲者自身のピアノ独奏版、Breitkopf & Härtel 社の全集 第15巻)の画像を見て書き写したもの。`tools/hungarian.txt` を `tools/notes.py` で `src/scores/hungarian.js` にする。くり返しは少し省き、`songs.js` の `parts` で並べている。
+ハンガリー舞曲 第5番(ブラームス。いまは一覧から外してある)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/103981) にあるパブリックドメインの楽譜(作曲者自身のピアノ独奏版、Breitkopf & Härtel 社の全集 第15巻)の画像を見て書き写したもの。`tools/hungarian.txt` を `tools/notes.py` で `src/scores/hungarian.js` にする。くり返しは少し省き、`songs.js` の `parts` で並べている。
 
 英雄ポロネーズ(ショパン、作品53。作ってあるが、まだ一覧には出していない)は、First Editions of Fryderyk Chopin's Music, Copyright 2017-2021 The Fryderyk Chopin Institute (https://nifc.pl)、https://chopinscores.org の [053-1-BH.krn](https://github.com/pl-wnifc/humdrum-chopin-first-editions)(Breitkopf & Härtel 社の初版、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))を短く編集したもの。`tools/polonaise.py` が、曲の形に直す。
 
