@@ -11,7 +11,7 @@
     "beta": "node tools/beta.mjs",
     "release": "node tools/beta.mjs release",
     "stamp": "node tools/stamp.mjs",
-    "test": "node tools/stamp.mjs --check && node tests/walk.mjs && node tests/songs.mjs && node tests/score.mjs && node tests/mysongs.mjs",
+    "test": "node tools/stamp.mjs --check && node tests/walk.mjs && node tests/songs.mjs && node tests/score.mjs && node tests/mysongs.mjs && node tests/scribe.mjs",
     "layout": "python blender/layout.py"
   },
   "dependencies": {

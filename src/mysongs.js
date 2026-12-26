@@ -160,6 +160,17 @@ export class Sheet {
     this.at = null;
   }
 
+  /** 聞き取った譜面を入れる。何か書いてあれば、そのうしろに足す。戻り値は、入れた最初のページ */
+  bring(pages, bpm) {
+    this.keep();
+    const { song } = this, blank = isEmpty(song), had = blank ? [] : song.pages.filter((p) => p.length);
+    song.pages = [...had, ...copy(pages)].slice(0, MOST);
+    if (blank) song.bpm = bpm;
+    this.page = Math.min(had.length, song.pages.length - 1);
+    this.at = null;
+    return this.page;
+  }
+
   copyPage() { if (this.song.pages.length >= MOST) return; this.keep(); this.song.pages.splice(this.page + 1, 0, copy(this.steps)); this.page++; this.at = null; }
   dropPage() {
     this.keep();

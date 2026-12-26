@@ -169,6 +169,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #sheet small { display: block; font-size: 11px; font-weight: 400; line-height: 1.2; }
 #sheet.at-home .edit, #sheet.at-edit .home { display: none; }
 #sheet :is(.home, .edit) { position: absolute; inset: max(8px, var(--t)) max(12px, var(--r)) max(8px, var(--b)) max(12px, var(--l)); display: flex; flex-direction: column; gap: 6px; }
+#sheet header button { white-space: nowrap; }
 #sheet header { display: flex; align-items: center; gap: 6px; }
 #sheet .home { max-width: 720px; margin: 0 auto; gap: 12px; }
 #sheet .home header { justify-content: space-between; }
@@ -191,8 +192,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #sheet .step { cursor: pointer; } #sheet .step > rect, #sheet .next { fill: transparent; }
 #sheet .step.picked > rect { fill: rgb(217 168 96 / .42); } #sheet .step.playing > rect { fill: rgb(255 214 92 / .6); }
 #sheet .next.here { fill: rgb(217 168 96 / .13); } #sheet .caret { stroke: #c9822b; stroke-width: 3; stroke-linecap: round; }
-#sheet .paper text { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #6b5342; } #sheet .plus { font-size: 9px; }
-#sheet .paper .o-1 { color: #0b8f71; } #sheet .paper .o0 { color: #a85f00; } #sheet .paper .o1 { color: #c4305a; } #sheet .paper .o2 { color: #6a3fd0; }
+#sheet svg text { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #6b5342; } #sheet .plus { font-size: 9px; }
+#sheet svg .o-1 { color: #0b8f71; } #sheet svg .o0 { color: #a85f00; } #sheet svg .o1 { color: #c4305a; } #sheet svg .o2 { color: #6a3fd0; }
 /* 音符の長さと操作 */
 #sheet .tools { display: flex; gap: 4px; }
 #sheet .tools button { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
@@ -210,3 +211,16 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #sheet .say.on { opacity: 1; }
 #sheet.at-home .say { top: auto; bottom: max(14px, var(--b)); }
 #sheet .flip { min-width: 44px; font-size: 22px; line-height: 1; }
+/* 録音から譜面を作る */
+#sheet .listen { color: #ffb3a1; white-space: nowrap; }
+#sheet .hear { position: absolute; inset: 0; z-index: 5; display: flex; background: #2a1812; overflow-y: auto; touch-action: pan-x pan-y; }
+#sheet .hear[hidden] { display: none; }
+#sheet .hear > div { margin: auto; width: min(620px, 100%); display: flex; flex-direction: column; gap: 10px; }
+#sheet .hear h3 { font-size: 19px; } #sheet .hear h3 small { display: inline; margin-left: 12px; font-size: 14px; color: var(--dim); }
+#sheet .hear ol { margin: 0; padding-left: 1.5em; font-size: 15px; line-height: 1.8; }
+#sheet .hear .fine { font-size: 13px; color: var(--dim); } #sheet .hear .bad { font-size: 14px; font-weight: 700; color: #ffb3a1; } #sheet .hear .bad:empty { display: none; }
+#sheet .hear .row { display: flex; align-items: center; gap: 8px; } #sheet .hear .row button { flex: 1; white-space: nowrap; } #sheet .hear .row span { font-size: 13px; color: var(--dim); }
+#sheet .hear .go { flex: 2; background: var(--brass); color: var(--dark); }
+#sheet .hear .rec::before { content: '●'; margin-right: 8px; color: #ff5b45; } #sheet .hear output { margin-left: 8px; font-variant-numeric: tabular-nums; }
+#sheet .hear .meter { height: 14px; border-radius: 7px; background: #4a372b; overflow: hidden; } #sheet .hear .meter i { display: block; height: 100%; background: var(--brass); transform-origin: left; transform: scaleX(0); }
+#sheet .hear .view { border-radius: 8px; background: #fffaf0; color: #2b1c14; overflow: hidden; } #sheet .hear .view svg { width: 100%; height: auto; display: block; }
