@@ -47,5 +47,8 @@ const head = (title, n) => DREAMS.find((d) => d.title === title).notes.filter((x
 ok('エリーゼのために: 出だしの音', head('エリーゼのために', 9) === '76,75,76,75,76,71,74,72,69');
 ok('トルコ行進曲: 出だしの音', head('トルコ行進曲', 10) === '71,69,68,69,72,74,72,71,72,76');
 ok('幻想即興曲: 出だしの音', head('幻想即興曲', 8) === '68,69,68,67,68,73,76,75');
+const salut = DREAMS.find((d) => d.title === '愛の挨拶').notes;
+const sung = [4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 11].map((b) => Math.max(...salut.filter((n) => !n.left && n.t >= b - .01 && n.t < b + .2).map((n) => n.midi)));
+ok('愛の挨拶: 出だしの旋律と長さ', sung.join() === '80,71,80,78,76,75,76,81,81,81,71' && Math.max(...salut.map((n) => n.t)) < 200, sung.join());
 const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = groupNotes(d.notes, d.tap); for (let i = 1; i < e.length; i++) s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); return Math.round(s); };
 for (const d of DREAMS) console.log('    ', d.title, secs(d) + '秒');

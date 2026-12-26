@@ -1,0 +1,107 @@
+# 愛の挨拶 Op.12 (エルガー) ピアノ独奏。1901年 Schott/Allan 版 (IMSLP #167967) の楽譜から書き写したもの。
+# 1行=1小節(2/4)。右手 | 左手 | 印。声部は ; で区切り、右手の最初の声部が旋律。長さは8分音符の数(省略時1)、r は休み。
+# 調号の♯は省略。# ♯ / n ナチュラル / b ♭ / x ダブル♯。-音 は前の小節や音からのタイ。^音/ は前打音。
+# 印: P ペダル(3つめの8分まで) @3 その位置の和音を下から順に(アルペジオ)
+key FCGD
+1 r B3+E4+G4:2 B3+E4+G4 | E2:3 r; r B2+E3:2 B2+E3 |
+2 r B3+E4+G4:2 B3+E4+G4 | E2:3 r; r B2+E3:2 B2+E3 |
+3 G5:2 B4 G5; r G4:2 B4+G4 | E2 r:3; r E3+B3+E4:2 E3+B3+E4 | P @3
+4 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2 r:3; r G3+B3:2 G3+B3 | P @3
+5 A5:2 A5:2; r C5+A4:2 C5+A4 | F2 r:3; r F3+C4+E4:2 F3+C4+E4 | P @3
+6 A5:2 B4 r; r D5+A4:2 A4+F4 | B2 r:3; r F3+B3+D4:2 B3+D4 | P @3
+7 G5:2 B#4 G5; r B4+G4 r B#4+G4 | E3:2 D3:2; E2 r D2 r; r G3+B3 r G3+B#3 | @1 @3
+8 F5 E5 D5 E5; r C5+G4:2 C5+G4 | ^C2/C3:4; r G3+C4+E4:2 G3+C4+E4 | P @3
+9 F5:2 F5:2; r E5+B4+F4:2 E5+A#4+F4 | F2:4; r F3+B3+E4:2 F3+A#3+E4 | P @3
+10 F5:3 Fx5; r D5+B4:2 D5+An4 | B2 r:3; r B3+D4:2 B3+D4 | P
+11 G5:2 B4 G5; r G4:2 B4+G4 | E2 r:3; r E3+B3+E4:2 E3+B3+E4 | P @3
+12 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2 r:3; r G3+B3:2 G3+B3 | P @3
+13 C6+C5:2 C6+C5:2; r A5+E5:2 B5+E#5 | A3+A2:2 G3+G2:2; r C4+E4:2 C4+E#4 |
+14 C6+A5+C5:2 B5+G5+B4 A5+F5+A4 | F3+F2 A4 G4 F4; r C4:2 C4 | P
+15 G5+E5+G4:2 F5+C5+F4 E5+A4 | B1:4; r G3+B3 A3+C4 C4+E4 | P
+16 ^E5/C5+A4:2 D5:2; r:2 B4+G4 A4+F4 | -B1 r B2 r; r B3:2 B3 |
+17 E5:3 r; G4+E4:2 A4+E4+C4:2 | E2 r:3; -B3:2 r:2; r E3:2 E3 |
+18 A#4+Gn4+C4:2 B4+F4+B3:2 | -E3 E3 D3 B2 |
+19 G5:2 B4 G5; r G4:2 B4+G4 | E2 r:3; r E3+B3+E4:2 E3+B3+E4 | P @3
+20 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2 r:3; r G3+B3:2 G3+B3 | P @3
+21 A5:2 A5:2; r C5+A4:2 C5+A4 | F2 r:3; r F3+C4+E4:2 F3+C4+E4 | P @3
+22 A5:2 B4 r; r D5+A4:2 A4+F4 | B2 r:3; r F3+B3+D4:2 B3+D4 | P @3
+23 G5:2 B#4 G5; r B4+G4 r B#4+G4 | E3:2 D3:2; E2 r D2 r; r G3+B3 r G3+B#3 | @1 @3
+24 F5 E5 D5 E5; r C5+G4:2 C5+G4 | ^C2/C3:4; r G3+C4+E4:2 G3+C4+E4 | P @3
+25 F5:2 F5:2; r E5+B4+F4:2 E5+A#4+F4 | F2:4; r F3+B3+E4:2 F3+A#3+E4 | P @3
+26 F5:3 Fx5; r D5+B4:2 D5+An4 | B2 r:3; r B3+D4:2 B3+D4 | P
+27 G5:2 B4 G5; r G4:2 B4+G4 | E2 r:3; r E3+B3+E4:2 E3+B3+E4 | P @3
+28 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2 r:3; r G3+B3:2 G3+B3 | P @3
+29 C6+C5:2 C6+C5:2; r A5+E5:2 B5+E#5 | A3+A2:2 G3+G2:2; r C4+E4:2 C4+E#4 |
+30 C6+A5+C5:2 B5+G5+B4 A5+F5+A4 | F3+F2 A4 G4 F4; r C4:2 C4 | P
+31 G5+E5+G4:2 F5+C5+F4 E5+A4 | B1:4; r G3+B3 A3+C4 C4+E4 | P
+32 ^E5/C5+A4:2 D5:2; r:2 B4+G4 A4+F4 | -B1 r B2 r; r B3:2 B3 |
+33 E5:4; G4+E4 r G4+E4:2 | E2 r:3; -B3 r B3:2; r E3:2 E3 |
+34 -E5:4; A4+F4:2 A#4+Gn4:2 | Cn4:2 C#4:2; -E3 E3:2 E3 |
+key F
+35 G5:2 F5 E5; B4+G4 G4:2 G4 | D3:4; D4 D4+B3:2 D4+B3 | P
+36 C5:2 D5 E5; G4 G4:2 C5+G4 | -D3:4; A3+E4 A3+E4:2 A3+E4 |
+37 F5:2 E5 D5; C5+F4 C5+F4:2 F4 | D3:4; A3+D4 A3+D4:2 A3+D4 |
+38 B4:2 C5 D5; F4 F4:2 B4+F4 | -D3:4; G3+D4 G3+D4:2 G3+D4 |
+39 E5:2 F5+F4 G5+G4; B4+E4 A4+E4:2 r | D3:4; G3+C4 G3+C4:2 G3+C4+E4 |
+40 A5+A4:2 B5+B4 C6+C5; r:3 A4+D4+C4 | -D3:2 D2:2; G3+C4+E4 F3+C4+D4:2 r |
+41 D6+D5:2 F6+F5 E6+E5; A4 G4:2 G4; D4+B3:2 C#4+Bb3:2 | -D2:4 |
+42 D6+D5:3 C6+C5; G4 F4:2 r; C4+A3:3 r | -D2:2 D3+D2:2; r:3 F3+A3+E4 |
+43 B5+B4:2 A5+A4 G5+G4 | G2+G1:4; r D3+G3+B3+D4:2 D3+G3+B3+D4 |
+44 E5+E4:2 F5+F4 G5+G4 | G2+G1:4; r G3+B3:2 E3+B3+E4 |
+45 B5+B4 A5+A4 G5+G4 F5+F4; E5:2 r:2 | F2+F1:4; r F3+C4+E4:2 A3+C4+E4 |
+46 D#5+D#4:2 E5+E4 F5+F4 | B2+B1:4; r F3+A3+B3:2 A3+B3 |
+47 G5+G4:2 A5+A4 B5+B4 | B2+B1:4; r G3+B3+E4:2 G3+B3+E4 |
+48 C6+C5:2 G6+G5:1.5 F6+F5:.5 | B2+B1:4; r G3+C4+E4:2 A3+B3+D#4 |
+key FCGD
+49 ^E6/E5:2 D5 C5; r G4+E4:2 G4+E4 | G3:4; B2:4 |
+50 B4:2 A#4 B4; r F4+D4:2 F4+D4 | A3:4; -B2:4 |
+51 C5:2 A4 G4; r E4+C4:2 E4+C4 | G3:4; B2:4 |
+52 F4:2 E#4 F4; -E4+-C4 D4+B3:2 D4+B3 | A3:4; -B2:4 |
+53 A4:2 E#4 F4; r En4+A3:2 En4+A3 | F2:4; r Cn3+F3:2 Cn3+F3 |
+54 A4:2 E#4 F4; r D4+B3+A3:2 D4+B3+A3 | B2:4; r F3:2 F3 |
+55 A4:2 E#4 F4; r C4+A3:2 C4+A3 | F2:4; r C3+F3:2 C3+F3 |
+56 r C6 B5 A5; E5:2 D5 C5 | B1:4; r A3+B3+F4:2 A3+B3+D4 | P
+57 G5:2 B4 G5; r G4:2 B4+G4 | E2 r:3; r E3+B3+E4:2 E3+B3+E4 | P @3
+58 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2 r:3; r G3+B3:2 G3+B3 | P @3
+59 A5:2 A5:2; r C5+A4:2 Cn5+A4 | F2 r:3; r F3+C4+E4:2 F3+Cn4+E4 | P @3
+60 A5:2 B4 r; r B4+A4:2 A4+F4 | B2 r:3; r F3+B3+D4:2 B3+D4 | P
+61 G5:2 B#4 G5; r B4+G4 r B#4+G4 | E3+E2:2 D3+D2:2; r G3+B3 r G3+B#3 |
+62 F5 E5 D5 E5; r C5+G4:2 C5+G4 | ^C2/C3:4; r G3+C4+E4:2 G3+C4+E4 | P @3
+63 F5:2 F5:2; r:2 F4 E5 | F2 A#3+E4 F3 E4 | P
+64 F5:3 Fx5; D5 C5 B4 An4 | B2 r:3; D4 C4 B3 An3 | P
+65 G5:2 B4 G5; G4:2 r B4+G4 | E2:2 r:2; r E3+B3+E4:2 E3+B3+E4 | P @3
+66 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2:2 r:2; r G3+B3:2 G3+B3 | P @3
+67 C6+C5:2 C6+C5:2; r A5+E5:2 B5+E#5 | A3+A2:2 G3+G2:2; r C4+E4:2 C4+E#4 |
+68 C6+C5:2 D6+D5 E6+E5; r A5+E5 r:2 | F3+F2:3 r; r C4+F4+A4:2 r |
+69 A6+A5 F6+F5:2 E6+E5 | F3+Cn4+E4 F3+Cn4+E4 F3+Cn4+E4 F3+Cn4+E4 | P
+70 Dn6+Dn5 Cn6+Cn5 F5+F4:1.5 C#6+C#5:.5; r:2 D#5:2 | F3+A3+E4 F3+A3+E4 D4:2; r:2 B3 A3 |
+71 C6+C5 B5+B4:2 G5+G4; E5:3 r | G3+E4 G3+B3+E4 G3+B3+E4 G3+B3+E4 | P
+72 F5+F4 E5+E4 B4+B3:1.5 Cn5+Cn4:.5; r:2 E4:2 | G3+B3 G3+B3 G2+G1:2 |
+73 A5+Cn5+A4 F5+F4:2 E5+E4 | F2+F1:4; r Cn3+A3+Cn4 Cn3+A3+Cn4 Cn3+A3+Cn4 | P
+74 Dn5+Dn4 Cn5+Cn4 F4:1.5 C#5+C#4:.5; r:2 D#4:2 | -F2+-F1:2 B2+B1 A2+A1; A2+E3+A3 A2+E3+A3 r:2 |
+75 C5:2 B4 G4; E4+C4 E4+C4 E4+B3 E4+B3 | G2+G1:4 |
+76 F4 E4 B3:1.5 B#3:.5; C4+G3:2 r:2 | -G2+C2:2 G2+G1 r; r:3 E3 |
+77 C4 G3 A3 B3 | A2+A1 r G2+G1 r; r C3+E3 r C3+E#3 | @1 @3
+78 C4 A4 G4 F4; r C4+A3 C4+A3 C4+A3 | F2+F1 C3 F3 A3 | @1 @2 @3
+79 E4 B#3 C4 D4 | C3+C2 r B2+B1 r; r E3+G3 r E3+G3 | @1 @3
+80 E4 E6+E5 D6+D5 C6+C5; r:2 Gn5:2 | A#2+A#1:4; Gn3+E3 r A#3+E4+Gn4:2 | P
+81 B5+F5+B4 D5 F5+F4 E5+E4; r:2 B4:2 | An3+D4+F4 A2 G2+B3:2 |
+82 D5+A4+D4 B5+B4 B5+B4:1.5 G5+G4:.5; r:2 Dn5:2 | A3+F2:2 E#2:2; r:2 G3:1.5 B3:.5 |
+83 G5+G4:2 F5+F4:2; C5:4 | A3+F2:4 | P
+84 G5+C5+C4:2 F5+D5+D4:2; A4:4 | B1:4 | P
+85 E5:2 B4 G5; G4+E4:3 B4+G4 | E2 r:3; r E3+B3:2 E3+B3+E4 | P @3
+86 F5 E5 D5 E5; r B4+E4:2 B4+E4 | G2 r:3; r G3+B3:2 G3+B3 | P @3
+87 A5:2 A5:2; r B#4+A4:2 C5+A4 | F2:4; r A3+B#3:2 A3+C4 | P
+88 A5:2 G5 F5; r Cx5+A4:2 D5+A4 | B2:4; r A3+Cx4:2 A3+D4 | P
+89 E5 r:3; G4:2 B3 G4 | E2:4; r B2+E3:2 B2+E3 |
+90 F4 E4 D4 E4; r B3:2 B3 | G2:4; r E3:2 E3 |
+91 A4:2 A4:2; r B#4+B#3 r C5+C4 | F2:4; r F3+A3:2 F3+A3 | P
+92 A4:2 G4 F4; r Cx5+Cx4:2 D5+D4 | B1:4; r F3+B3:2 A3+B3 | P
+93 E5+E4 E4+B3:2 E4+B3 | E2:2 r:2; r G3:2 G3 | P
+94 G4+E4 G4+E4:2 B4+G4+E4 | B3 B3:2 r |
+95 E5+B4+G4:2 r:2 | r:4 | P
+96 G5+E5+B4+G4:2 r:2 | E3+B3+E4:2 r:2 | P @0
+97 E4:4 | E2:2 B2:2; G3+E3:4 | P
+98 E4:4 | -B2:2 B2:2; G3+E3:4; E2:2 r:2 |
+99 E4:4 | -B2:4; G3+E3:4; E1:4 |
+100 -E4:2 r:2 | -B2:2 r:2; -G3+-E3:2 r:2; -E1:2 r:2 |
