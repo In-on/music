@@ -59,7 +59,7 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
 ok('カノン: 出だしの旋律', head('カノン', 8) === '78,76,74,73,71,69,71,73');
 const ground = DREAMS.find((d) => d.title === 'カノン').notes.filter((n) => n.left);
 ok('カノン: 低音は同じ8音のくり返し', ground.length === 73 && ground.every((n, i) => n.t === i && n.midi === [50, 45, 47, 42, 43, 38, 43, 45][i % 8]));
-for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= 90), secs(d) + '秒');
+for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 115 : 90)), secs(d) + '秒');
 ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of DREAMS.filter((x) => x.parts)) {
@@ -73,4 +73,8 @@ for (const d of DREAMS) {
   const avg = (ns) => ns.reduce((a, n) => a + n.vel, 0) / ns.length, sorted = d.notes.map((n) => n.vel).sort((a, b) => a - b);
   const range = 20 * Math.log10(sorted[Math.floor(sorted.length * .97)] / sorted[Math.floor(sorted.length * .03)]);
   ok(`${d.title}: 強弱`, range > 8 && avg(d.notes) > .3 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
+}
+{ // 幻想即興曲は、最初の速い部分を飛ばさずに弾く
+  const d = DREAMS.find((x) => x.title === '幻想即興曲'), key = (ns) => ns.filter((n) => n.t < 159.9).map((n) => n.t.toFixed(3) + ':' + n.midi).sort().join();
+  ok('幻想即興曲: 最初の速い部分はカットなし', key(d.notes) === key(readScore(await d.load())));
 }
