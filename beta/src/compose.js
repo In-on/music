@@ -1,9 +1,13 @@
 // 譜面を作る画面。鍵盤を押すと、選んだ長さの音符が五線譜に入っていく
 import { KINDS, LENGTHS, Sheet, isWhite, keysOf } from './mysongs.js';
+import { hear, resample } from './hear.js';
+import { Mic } from './mic.js';
+import { rhythm, write } from './scribe.js';
 import { drawPage, nameOf, note, octaveOf, rest } from './staff.js';
 
 const LABEL = { .25: '16分', .5: '8分', .75: '付点8分', 1: '4分', 1.5: '付点4分', 2: '2分', 3: '付点2分', 4: '全' };
 const TOGETHER = 90;             // この時間(ミリ秒)以内に続けて押した音は、同時に押した和音とみなす
+const LONGEST = 180, SHORTEST = 1.5;    // 録音の長さ(秒)
 const icon = (d) => `<svg viewBox="0 0 26 32" width="24" height="29">${note(11, [d >= 4 ? 16 : 25], d, 7, true)}</svg>`;
 
 export class Composer {
@@ -24,7 +28,7 @@ export class Composer {
       <div class="edit">
         <header><button data-do="home" class="save">✓ 保存して戻る</button><button data-do="title" class="title"></button>
           <button data-do="prev" aria-label="前のページ" class="flip">‹</button><output></output><button data-do="next" aria-label="次のページ" class="flip"></button>
-          <button data-do="play">▶ 聴く</button><button data-do="more" aria-label="速さや拍子、ページの操作" aria-expanded="false">⚙</button></header>
+          <button data-do="listen" class="listen">● 聞き取る</button><button data-do="play">▶ 聴く</button><button data-do="more" aria-label="速さや拍子、ページの操作" aria-expanded="false">⚙</button></header>
         <div class="paper"></div>
         <div class="tools">${LENGTHS.map((d) => `<button data-d="${d}" aria-label="${LABEL[d]}音符">${icon(d)}<small>${LABEL[d]}</small></button>`).join('')}
           <i></i><button data-do="rest" aria-label="休符"><svg viewBox="0 0 26 32" width="24" height="29">${rest(13, 17, 1, 8)}</svg><small>休み</small></button><button data-do="join" aria-pressed="false">重ねる<small>和音</small></button>
@@ -35,14 +39,16 @@ export class Composer {
           <h3>拍子</h3><p><button data-beat="4">4拍子</button><button data-beat="3">3拍子</button></p>
           <h3>このページ</h3><p><button data-do="copy">うしろにコピー</button><button data-do="drop">消す</button></p>
         </div>
+        <div class="hear" hidden></div>
       </div>
       <p class="say" role="status"></p>`;
     this.root.addEventListener('click', (e) => this.click(e));
     this.root.addEventListener('pointerdown', (e) => this.press(e));
     for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => this.release(e.pointerId));
     addEventListener('keydown', (e) => this.key(e));
+    this.mic = new Mic({ onLevel: (top, t) => this.level(top, t), onLost: () => this.heard() });
     addEventListener('resize', () => { if (this.open && this.sheet) this.draw(); });
-    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stop(); this.hush(); } });
+    document.addEventListener('visibilitychange', () => { if (document.hidden) { this.stop(); this.hush(); if (this.mic.on) this.heard(); } });
   }
 
   $(q) { return this.root.querySelector(q); }
@@ -56,6 +62,7 @@ export class Composer {
   }
 
   close() {
+    this.quit();
     this.stop();
     this.hush();
     this.open = false;
@@ -65,6 +72,7 @@ export class Composer {
   }
 
   home() {
+    this.quit();
     this.stop();
     this.hush();
     this.sheet = null;
@@ -99,6 +107,7 @@ export class Composer {
       return b;
     }));
     this.$('.more').hidden = true;
+    this.quit();
     this.draw();
     if (!song.pages.some((p) => p.length)) this.say('音符の長さを選んで、下の鍵盤を押すと入ります');
   }
@@ -196,6 +205,7 @@ export class Composer {
     }
     if (data.do === 'close') { this.close(); return; }
     if (!sheet) return;
+    if (data.hear) { this.hearing(data.hear); return; }
     if (data.do === 'play') { if (this.playing) this.stop(); else this.play(); return; }
     this.stop();
     if (data.d) { this.d = +data.d; if (sheet.at !== null) this.save(sheet.length(this.d)); else this.draw(); return; }
@@ -216,6 +226,7 @@ export class Composer {
     else if (act === 'insert') this.save(sheet.insert(this.d) || '空きを入れました。鍵盤を押すと、ここに入ります');
     else if (act === 'undo') { sheet.undo(); this.save(); }
     else if (act === 'remove') { sheet.remove(); this.save(); }
+    else if (act === 'listen') this.ask();
     else if (act === 'more') this.$('.more').hidden = !this.$('.more').hidden;
     else if (act === 'slow' || act === 'fast') { song.bpm = Math.max(40, Math.min(200, song.bpm + (act === 'slow' ? -4 : 4))); this.save(); }
     else if (act === 'copy') { sheet.copyPage(); this.save('同じページをうしろに足しました'); }
@@ -225,7 +236,7 @@ export class Composer {
 
   /** パソコンのキー操作 */
   key(e) {
-    if (!this.open || !this.sheet || e.altKey) return;
+    if (!this.open || !this.sheet || e.altKey || !this.$('.hear').hidden) return;
     const act = (e.ctrlKey || e.metaKey) ? (e.code === 'KeyZ' ? 'undo' : '') : { ArrowLeft: 'left', ArrowRight: 'right', Backspace: 'remove', Delete: 'remove', Space: 'play', KeyR: 'rest' }[e.code];
     if (!act) return;
     e.preventDefault();
@@ -233,9 +244,9 @@ export class Composer {
   }
 
   /** 選んでいる音符、なければ開いているページの頭から鳴らす */
-  play() {
-    const { sheet } = this, { song } = sheet, list = [];
-    song.pages.forEach((p, page) => p.forEach((s, i) => { if (page > sheet.page || (page === sheet.page && i >= (sheet.at ?? 0))) list.push({ ...s, page, i }); }));
+  play(song = this.sheet.song) {
+    const { sheet } = this, list = [], trial = song !== sheet.song;
+    song.pages.forEach((p, page) => p.forEach((s, i) => { if (trial || page > sheet.page || (page === sheet.page && i >= (sheet.at ?? 0))) list.push({ ...s, page, i }); }));
     if (!list.some((s) => s.n.length)) { this.say('鳴らす音符がありません'); return; }
     let due = performance.now() + 60, k = 0, off = [];
     this.cut = () => { for (const f of off) f(); off = []; };
@@ -246,7 +257,7 @@ export class Composer {
       this.playing = s;
       const top = Math.max(...s.n);
       off = s.n.map((n) => this.on.sound.play(60 + n, .3, n === top ? .9 : .6));
-      this.draw();
+      if (!trial) this.draw();
       due += s.d * 60000 / song.bpm;
       this.timer = setTimeout(next, Math.max(0, due - performance.now()));
     };
@@ -259,6 +270,97 @@ export class Composer {
     this.cut = null;
     if (!this.playing) return;
     this.playing = null;
-    if (this.sheet) this.draw();
+    if (!this.$('.hear').hidden) this.$('[data-hear=try]')?.replaceChildren('▶ 聴いてみる');
+    else if (this.sheet) this.draw();
+  }
+
+  // ---- 録音から譜面を作る ----
+
+  pane(html) { const p = this.$('.hear'); p.innerHTML = `<div>${html}</div>`; p.hidden = false; }
+
+  /** 録音の前の案内 */
+  ask(problem = '') {
+    this.stop();
+    this.$('.more').hidden = true;
+    this.pane(`<h3>ピアノの音を聞き取って譜面にする</h3>
+      <ol><li>別の端末で、ピアノだけの動画や曲を用意します</li><li>「録音を始める」を押してから、曲を流します</li><li>スピーカーを近づけて、静かな所で録ると、よく読めます</li></ol>
+      <p class="fine">歌やほかの楽器が入った曲は、うまく読めません。録れるのは3分までで、音はどこにも送りません。</p>
+      <p class="bad"></p><p class="row"><button data-hear="cancel">やめる</button><button data-hear="start" class="go">● 録音を始める</button></p>`);
+    this.$('.hear .bad').textContent = problem;
+  }
+
+  async record() {
+    this.on.sound.ctx?.suspend?.()?.catch?.(() => {});         // ゲームの音がマイクに入らないようにする
+    this.pane('<h3>マイクを準備しています</h3><p class="fine">マイクを使うか聞かれたら「許可」を押してください。</p><p class="row"><button data-hear="cancel">やめる</button></p>');
+    try {
+      if (!await this.mic.start()) return;
+    } catch (e) { this.sound(); this.ask(e.message); return; }
+    this.loudest = 0;
+    this.pane('<h3 class="rec">録音中 <output>0:00</output></h3><div class="meter"><i></i></div><p class="tip">曲を流してください</p><p class="row"><button data-hear="cancel">やめる</button><button data-hear="stop" class="go">■ 止めて譜面にする</button></p>');
+  }
+
+  level(top, t) {
+    const p = this.$('.hear'), bar = p.querySelector('.meter i');
+    if (!bar) return;
+    this.loudest = Math.max(this.loudest * .995, top);
+    bar.style.transform = `scaleX(${Math.min(1, Math.max(0, 1 + Math.log10(top + 1e-5) / 2.6)).toFixed(3)})`;
+    p.querySelector('output').textContent = `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
+    p.querySelector('.tip').textContent = this.loudest > .97 ? '音が大きすぎて割れています。少し離すか、音量を下げてください' : this.loudest < .012 ? '音が小さいです。スピーカーを近づけてください' : 'よく聞こえています';
+    if (t >= LONGEST) this.heard();
+  }
+
+  /** ゲームの音を、また鳴らせるようにする */
+  sound() { this.on.sound.sleep(); this.on.sound.wake(); }
+
+  /** 録音を止めて読み取る */
+  async heard() {
+    const { x, rate } = this.mic.stop(), job = this.job = {}, gone = () => this.job !== job;
+    this.sound();
+    if (x.length < rate * SHORTEST) { this.ask('録音が短すぎました。もう少し長く録ってください'); return; }
+    this.pane('<h3>聞き取っています</h3><div class="meter"><i></i></div><p class="fine">長い曲は、少し時間がかかります。</p><p class="row"><button data-hear="cancel">やめる</button></p>');
+    const bar = this.$('.hear .meter i'), progress = (v) => { bar.style.transform = `scaleX(${v})`; if (gone()) throw job; };
+    bar.style.transform = 'scaleX(0)';
+    let events;
+    try {
+      events = await hear(await resample(x, rate), { progress });
+    } catch (e) { if (e !== job) { console.error(e); if (!gone()) this.ask('読み取れませんでした。もう一度録ってください'); } return; }
+    if (gone()) return;
+    if (events.length < 3) { this.ask('ピアノの音を見つけられませんでした。スピーカーを近づけて、もう一度録ってください'); return; }
+    this.take = { rhythm: rhythm(events), chords: true, grain: 1 };
+    this.offer();
+  }
+
+  /** 読み取った結果。入れる前に聴いて、書き方を選べる */
+  offer() {
+    const { take, sheet: { song } } = this;
+    take.made = write(take.rhythm, { layout: song.layout, beat: song.beat, chords: take.chords, grain: take.grain });
+    const { made } = take, count = made.pages.flat().filter((s) => s.n.length).length, some = song.pages.some((p) => p.length);
+    this.pane(`<h3>${count}個の音符を読み取りました<small>${made.pages.length}ページ・速さ ${made.bpm}</small></h3><div class="view">${drawPage({ ...song, ...made }, 0, 520, 104)}</div>
+      <p class="row"><span>入れる音</span><button data-hear="chords" aria-pressed="${take.chords}">和音も</button><button data-hear="tune" aria-pressed="${!take.chords}">メロディーだけ</button>
+      <span>長さ</span><button data-hear="half"${take.grain <= .5 ? ' disabled' : ''}>短く書く</button><button data-hear="twice"${take.grain >= 2 ? ' disabled' : ''}>長く書く</button></p>
+      <p class="fine">${made.moved % 12 ? '白鍵で弾けるように、全体の高さをずらしました。' : ''}聞き間違いは、入れたあとで直せます。</p>
+      <p class="row"><button data-hear="cancel">やめる</button><button data-hear="start">録り直す</button><button data-hear="try">▶ 聴いてみる</button><button data-hear="take" class="go">${some ? 'うしろに入れる' : '譜面に入れる'}</button></p>`);
+  }
+
+  hearing(act) {
+    const { take } = this, playing = !!this.playing;
+    this.stop();
+    if (act === 'cancel') { this.quit(); this.draw(); } else if (act === 'start') this.record(); else if (act === 'stop') this.heard();
+    else if (act === 'try') { if (!playing) { this.play({ ...this.sheet.song, ...take.made }); this.$('[data-hear=try]').textContent = '■ 止める'; } } else if (act === 'take') {
+      const { made } = take;
+      this.quit();
+      this.sheet.bring(made.pages, made.bpm);
+      this.save('譜面に入れました。音符をタップすると直せます。「もどす」で元に戻ります');
+    } else {
+      if (act === 'chords' || act === 'tune') take.chords = act === 'chords'; else take.grain *= act === 'half' ? .5 : 2;
+      this.offer();
+    }
+  }
+
+  /** 録音や読み取りをやめて、窓を閉じる */
+  quit() {
+    if (this.mic.on) { this.mic.stop(); this.sound(); }
+    this.job = this.take = null;
+    this.$('.hear').hidden = true;
   }
 }
