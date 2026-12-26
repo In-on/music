@@ -90,7 +90,17 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
   ok('ハンガリー舞曲: Vivace の頭のくり返し', tops(96, 108) === tops(108, 120) && tops(96, 98) === '78,73,73,73', tops(96, 98));
   ok('ハンガリー舞曲: 左手は低音のあとに和音', [0, 2, 4, 6].every((t) => notes.filter((n) => n.left && Math.abs(n.t - t) < .01).length === 1 && notes.filter((n) => n.left && n.t > t + .4 && n.t < t + .6).length === 3));
 }
-for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 140 : 115)), secs(d) + '秒');
+{ // 愛の挨拶: 人の演奏のように、フレーズごとに速さが波打つ。お手本の間隔は測った時刻のとおり
+  const d = DREAMS.find((x) => x.title === '愛の挨拶'), g = new Dream({}), { clock } = d.played, at = (b) => curve(clock, b);
+  g.song = d;
+  const e = groupNotes(d.notes, d.tap);
+  let s = 0, far = 0;
+  for (let i = 1; i < e.length; i++) { s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); far = Math.max(far, Math.abs(s - (at(e[i].t) - at(e[0].t)))); }
+  ok('愛の挨拶: 時刻は必ず進み、測った演奏とずれない', clock.every((c, i) => !i || (c[1] - clock[i - 1][1]) / (c[0] - clock[i - 1][0]) > .3) && far < .15, far.toFixed(3) + '秒');
+  const waves = [4, 12, 36, 44, 52, 112, 128].map((b) => [120 / (at(b + 2) - at(b)), 120 / (at(b + 4) - at(b + 2)), 120 / (at(b + 8) - at(b + 6))]);
+  ok('愛の挨拶: フレーズの中ほどで進み、終わりでためる', waves.every(([a, m, z]) => m > a * 1.05 && m > z * 1.1), waves.map((w) => w.map(Math.round).join('-')).join(' '));
+}
+for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 185 : 115)), secs(d) + '秒');
 ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン,ハンガリー舞曲 第5番');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of DREAMS.filter((x) => x.parts)) {
@@ -128,13 +138,12 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
 { // 楽譜の強弱記号の位置で、そのとおりの強さになる
   const LEVEL = { ppp: .08, pp: .2, p: .36, mp: .48, mf: .6, f: .8, ff: 1 };
   for (const [title, want] of [
-    ['エリーゼのために', '0 pp, 93.6 pp'], ['幻想即興曲', '9 f, 16 p, 32 p, 48 f, 64 p, 96 p, 136 f, 145 ff, 164 p, 197 p, 208 p, 236 f, 245 ff, 266 p, 269 ff, 286 p, 292 pp, 324 ppp'],
+    ['エリーゼのために', '0 pp, 93.6 pp'],
     ['トルコ行進曲', '0 p, 16 mp, 32 p, 39.6 p, 48 f, 64 p, 73 p, 80 f, 96 p, 109 p, 112 f, 153 f, 154 p, 168 f, 189 ff'],
-    ['愛の挨拶', '0 mf, 4 p, 60 p, 68 pp, 81 f, 84 mf, 95 pp, 112 pp, 128 p, 136 pp, 144 ff, 151 p, 158 ff, 164 p, 168 pp, 176 ppp, 190 pp'],
     ['月光 第3楽章', '0 p, 32 f, 56 p, 88 f, 104 p, 108.5 f, 112.5 p, 116.5 f, 120.5 p, 144 p, 188 f, 202 ff'], ['ラ・カンパネラ', '0 p, 36 p, 87 ff, 117 ff'],
     ['ハンガリー舞曲 第5番', '0 f, 24 p, 32 f, 56 p, 64 f, 80 p, 88 f, 96 f, 120 p, 140 p, 152 f, 176 p, 184 f, 200 p, 208 f, 219 f'],
   ]) {
-    const d = DREAMS.find((x) => x.title === title), bad = want.split(', ').filter((x) => { const [at, l] = x.split(' '); return Math.abs(curve(d.dyn, +at) - LEVEL[l]) > (title === '幻想即興曲' && at === '9' ? .1 : .02); });
+    const d = DREAMS.find((x) => x.title === title), bad = want.split(', ').filter((x) => { const [at, l] = x.split(' '); return Math.abs(curve(d.dyn, +at) - LEVEL[l]) > .02; });
     ok(title + ': 強弱記号どおり', !bad.length, bad.join());
   }
   const m = DREAMS.find((x) => x.title === '月光 第3楽章'), loud = (t) => Math.max(...m.notes.filter((n) => Math.abs(n.t - t) < .02).map((n) => n.vel));

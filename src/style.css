@@ -83,7 +83,9 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #dreams { width: 440px; }
 .best { margin-left: 8px; font-size: 14px; color: var(--brass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* 採点の結果 */
-#result { right: auto; left: 50%; transform: translateX(-50%); width: 400px; text-align: center; z-index: 3; }
+#result { right: auto; left: 50%; transform: translateX(-50%); width: 620px; text-align: center; z-index: 3; }
+#result:not([hidden]) { display: grid; grid-template: 'title marks' auto 'total marks' auto 'best marks' 1fr 'words words' auto 'row row' auto / 190px 1fr; column-gap: 20px; }
+#rtitle { grid-area: title; } #total { grid-area: total; } #rbest { grid-area: best; } #marks { grid-area: marks; } #words { grid-area: words; } #result .row { grid-area: row; }
 #rtitle { font-size: 15px; font-weight: 700; }
 #total { font-size: 20px; font-weight: 700; line-height: 1.1; }
 #total b { font-size: 64px; margin-right: 4px; color: var(--brass); font-variant-numeric: tabular-nums; }
@@ -96,6 +98,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #marks meter::-webkit-meter-optimum-value { background: var(--brass); }
 #marks meter::-moz-meter-bar { background: var(--brass); }
 #marks output { width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
+#words { margin: 0 0 10px; font-size: 14px; line-height: 1.5; text-align: left; }
+#words span { display: block; }
 #result .row button { flex: 1; padding: 6px 4px; }
 #songs #all { width: 100%; }
 :is(#list, #dreamlist) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }

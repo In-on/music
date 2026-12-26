@@ -8,7 +8,7 @@ import { Notes } from './notes.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
-import { Best, Score, pace } from './score.js';
+import { Best, Score, gaps, pace } from './score.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
 import { Dream } from './dream.js';
@@ -221,9 +221,7 @@ async function boot() {
     strike: (midi, vel, at) => piano.strike(midi, vel * (.95 + Math.random() * .08), at),
     show(at, total) { $('now').textContent = `${dream.listen ? '♪' : '✦'} ${dream.song.title}　${Math.round(at / total * 100)}%`; },
     tapped() {
-      if (!judge) return;
-      const how = judge.tap(performance.now() / 1000);
-      $('now').textContent += '　' + { good: 'ぴったり', fast: '少し早い', slow: '少し遅い', break: '途切れた' }[how];
+      judge?.tap(performance.now() / 1000);
     },
     end(finished) {
       const { title } = dreamed, scored = judge;
@@ -263,8 +261,8 @@ async function boot() {
     if (!loading || dreamed !== s) return;
     loading = false;
     dream.start(s, listen);
-    if (contest && !listen) judge = new Score(pace(dream));
-    if (!listen) $('now').textContent = `${s.title}　${contest ? 'お手本と同じ速さで、途切れずに押してください' : '好きなボタンをリズムよく押してください'}`;
+    if (contest && !listen) judge = new Score(pace(dream), gaps(dream));
+    if (!listen) $('now').textContent = `${s.title}　${contest ? '自由に弾いてください' : '好きなボタンをリズムよく押してください'}`;
   }
   let loading = false;           // 妄想モードの音を準備している間
   $('dream').addEventListener('click', () => panel($('dreams').hidden ? 'dreams' : null));
@@ -286,7 +284,7 @@ async function boot() {
       go.textContent = contest ? '採点' : '弾く';
       go.setAttribute('aria-label', title + (contest ? 'を弾いて採点する' : 'を妄想モードで弾く'));
     }
-    $('dreamhint').textContent = contest ? '「聴く」のお手本と同じリズムと速さで、途切れずに押すほど高得点。最高100点です。どのボタンを押しても大丈夫です。'
+    $('dreamhint').textContent = contest ? 'どのボタンを押しても、その曲の音が鳴ります。自分らしい速さと間で、自由に弾いてください。'
       : 'どのボタンを押しても、お手本どおりの音で曲が進みます。リズムよく押すだけで演奏できます。';
   }
   function showResult(title, r) {
@@ -295,8 +293,9 @@ async function boot() {
     panel(null);
     $('rtitle').textContent = title;
     $('total').firstElementChild.textContent = r.total;
-    $('rbest').textContent = record ? (before === null ? '初めての記録です' : `最高記録を更新！(前回まで${before}点)`) : `最高${best.get(title)}点`;
+    $('rbest').textContent = record ? (before === null ? '初めての記録です' : `最高記録を更新！(前回${before}点)`) : `最高${best.get(title)}点`;
     for (const m of document.querySelectorAll('[data-mark]')) { m.value = r[m.dataset.mark]; m.nextElementSibling.textContent = r[m.dataset.mark]; }
+    $('words').replaceChildren(...r.words.map((w) => Object.assign(document.createElement('span'), { textContent: w })));
     $('result').hidden = false;
     audience.applaud(3.5 + r.total / 33, .4 + r.total / 170);
   }

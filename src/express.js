@@ -25,6 +25,14 @@ export function marks(text) {
   return out;
 }
 
+/** 人の演奏の時刻 [[拍, 秒], …] から、その拍での1拍の秒数を出す */
+export function beatAt(clock, t) {
+  let i = clock.findIndex(([at]) => at > t + .001);
+  if (i < 0) i = clock.length - 1;
+  const [a, x] = clock[Math.max(i, 1) - 1], [b, y] = clock[Math.max(i, 1)];
+  return (y - x) / (b - a);
+}
+
 /** その拍での速さの倍率。breath は [区切りの拍, 何拍前からゆるめるか, どれだけ]。盛り上がる所はわずかに前へ進む */
 export function bend(song, t) {
   let k = 1 + ((song.dyn ? curve(song.dyn, t) : .5) - .5) * .06;
@@ -35,6 +43,48 @@ export function bend(song, t) {
 // いつも同じ演奏になる乱数
 const noise = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
 const db = (x) => 10 ** (x / 20);
+
+/** ペダル。pedal 拍ごとに踏みかえ、それまで音をのばす */
+function step(notes, pedal, from) {
+  if (pedal) for (let i = 0; i < notes.length; i++) {
+    const n = notes[i], end = from + (Math.floor((n.t - from) / pedal + .01) + 1) * pedal;
+    let stop = end;
+    // 隣の音とにごる手前で踏みかえる
+    for (let j = i + 1; j < notes.length && notes[j].t < end - .01; j++) {
+      const d = Math.abs(notes[j].midi - n.midi);
+      if (d <= 2 && notes[j].t > n.t + .01) { stop = notes[j].t; break; }
+    }
+    n.dur = Math.max(n.dur, stop - n.t);
+  }
+  return notes;
+}
+
+/** 人の演奏から測った強弱を音に移す。旋律とほかの音は、別々の波で動く */
+function touch(notes, { melody, rest, hands }, sing = []) {
+  const right = notes.filter((n) => !n.left);
+  let line = null;
+  notes.forEach((n, i) => {
+    if (hands) {                                        // 細かい音で動く曲は、右手と左手の波に、音の高さのふくらみを足す
+      const voice = n.left ? null : sing.find(([a, b]) => n.t >= a - .01 && n.t < b - .01);
+      let g = curve(n.left ? rest : melody, n.t);
+      if (!n.left) {
+        line = line === null ? n.midi : line + (n.midi - line) * .12;
+        g += voice ? (Math.abs(n.t - Math.floor(n.t + .01) - voice[2]) < .02 ? voice[3] : -voice[4]) : Math.max(-2, Math.min(2, (n.midi - line) * .22));
+      }
+      if (n.light) g -= 4;
+      n.vel = Math.max(.07, Math.min(1.15, .6 * db(g + (noise(i) - .5))));
+      n.late = n.left ? .003 + noise(i + .5) * .01 : noise(i + .5) * .005;
+      return;
+    }
+    // 上でまだ旋律が伸びている間に鳴る和音は、伴奏
+    const over = n.left ? [] : right.filter((o) => o.midi > n.midi && o.t < n.t + .13 && o.t + o.dur > n.t + .05);
+    const lead = !n.left && !over.length, octave = over.some((o) => o.midi === n.midi + 12 && Math.abs(o.t - n.t) < .13);
+    const g = lead ? curve(melody, n.t) : octave ? curve(melody, n.t) - 4 : curve(rest, n.t) - (n.left ? 0 : 1);
+    n.vel = Math.max(.07, Math.min(1.15, .6 * db(g - 6 + (noise(i) - .5) * .8)));
+    n.late = lead ? noise(i + .5) * .004 : .004 + noise(i + .5) * .014;
+  });
+  return notes;
+}
 
 /**
  * 曲(DREAMS の1つ)の弾き方を音に書き込む。vel 強さ、late 遅れ(秒)、dur ペダルで伸びた長さ(拍)。
@@ -47,6 +97,7 @@ export function perform(notes, song) {
   const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [], sing = [], sf = [], accent = [] } = song;
   const inside = (list, t) => list.some(([a, b]) => t >= a - .01 && t < b - .01);
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
+  if (song.played) return step(touch(notes, song.played, sing), pedal, from);
   // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律。inner は旋律を追いかけるほかの声
   const top = new Map();
   for (const n of notes) if (!n.left && !n.inner) { const k = Math.round(n.t * 24); top.set(k, Math.max(top.get(k) ?? 0, n.midi)); }
@@ -72,15 +123,5 @@ export function perform(notes, song) {
     // 旋律をほんの少し先に出し、和音の中の音はわずかにずらす
     n.late = lead ? noise(i + .5) * .004 : .004 + noise(i + .5) * .012;
   });
-  if (pedal) for (let i = 0; i < notes.length; i++) {
-    const n = notes[i], end = from + (Math.floor((n.t - from) / pedal + .01) + 1) * pedal;
-    let stop = end;
-    // 隣の音とにごる手前で踏みかえる
-    for (let j = i + 1; j < notes.length && notes[j].t < end - .01; j++) {
-      const d = Math.abs(notes[j].midi - n.midi);
-      if (d <= 2 && notes[j].t > n.t + .01) { stop = notes[j].t; break; }
-    }
-    n.dur = Math.max(n.dur, stop - n.t);
-  }
-  return notes;
+  return step(notes, pedal, from);
 }

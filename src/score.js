@@ -1,48 +1,72 @@
-// 採点: 押した間隔を、お手本(自動演奏)の間隔と比べる
+// 採点: 決まった速さに合わせるのではなく、弾いた人自身の流れを聴いて、音楽として点を付ける
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
+const mean = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
 
-/** お手本で、まとまり i を鳴らしてから次を鳴らすまでの秒数 */
+/** 自動演奏で、まとまり i を鳴らしてから次を鳴らすまでの秒数 */
 export const pace = (dream) => dream.groups.slice(1).map((g, i) => (g.t - dream.groups[i].t) * dream.base(dream.groups[i].t));
+/** 楽譜での、まとまりと次のまとまりの間の拍 */
+export const gaps = (dream) => dream.groups.slice(1).map((g, i) => g.t - dream.groups[i].t);
 
 export class Score {
-  /** want はお手本の間隔(秒)の一覧 */
-  constructor(want) {
+  /** want は自動演奏の間隔(秒)、beats は楽譜の間隔(拍)の一覧 */
+  constructor(want, beats) {
+    this.beats = beats;
     this.want = want;
+    // 間の取り方は2通り認める: 自動演奏のようにゆらす、または一定の速さで弾く
+    const even = mean(want) / mean(beats);
+    this.ways = [{ gaps: want, tempo: 1 }, { gaps: beats.map((b) => b * even), tempo: 1 }];
     this.i = -1;                 // 最後に押したまとまり
-    this.tempo = 1;              // お手本に対する、いまの間隔の倍率
     this.sum = this.breaks = 0;
-    this.got = this.model = 0;
+    this.got = [];
   }
 
-  /** 次のまとまりを at 秒に押した。戻り値は、お手本より 'fast' 'good' 'slow' 'break' のどれか */
+  /** 次のまとまりを at 秒に押した */
   tap(at) {
-    const before = this.last, want = this.want[this.i++];
+    const before = this.last, i = this.i++;
     this.last = at;
-    if (want === undefined) return 'good';
-    const got = Math.max(at - before, .001), near = want * this.tempo;
-    // 途切れ: 次の音までが、流れの1.7倍より長く、しかも0.25秒以上遅れた
-    const cut = got > near * 1.7 && got - near > .25;
-    const off = Math.log(got / near);
-    // 指のわずかなずれ(0.015秒)は、ずれに数えない
-    const miss = Math.max(0, Math.abs(got - near) - .015) / near;
-    this.sum += clamp(1 - Math.max(0, miss - .02) / .5, 0, 1);
+    if (i < 0 || i >= this.want.length) return;
+    const got = Math.max(at - before, .001);
+    this.got.push(got);
+    let miss = Infinity, cut = true;
+    for (const way of this.ways) {
+      const near = way.gaps[i] * way.tempo, off = Math.log(got / near);
+      miss = Math.min(miss, Math.max(0, Math.abs(got - near) - .02) / near);
+      // 途切れ: 流れの2倍より長く、しかも0.6秒以上あいた
+      const hole = got > near * 2 && got - near > .6;
+      if (!hole) {
+        cut = false;
+        way.tempo = clamp(way.tempo * Math.exp(clamp(off, -.6, .6) * (i < 4 ? .7 : .35)), .3, 3);   // 弾く人の速さについて行く
+      }
+    }
+    this.sum += clamp(1 - Math.max(0, miss - .1) / .6, 0, 1);
     if (cut) this.breaks++;
-    this.got += Math.min(got, want * 2);
-    this.model += want;
-    // 少しずつ速さが変わるのは表現として認めるが、お手本から大きく離れた速さにはついて行かない
-    if (!cut) this.tempo = clamp(this.tempo * Math.exp(clamp(off, -.5, .5) * .3), .75, 1.35);
-    return cut ? 'break' : miss < .16 ? 'good' : off < 0 ? 'fast' : 'slow';
   }
 
-  /** 最後まで弾いたあとの点数。rhythm、flow、speed は0〜100、total は最高100点 */
+  /** 最後まで弾いたあとの点数。速度感 speed、表現力 feel、リズム感 rhythm、なめらかさ flow は0〜100、total は最高100点。words は講評 */
   result() {
-    const n = this.want.length || 1, rhythm = this.sum / n;
-    const speed = clamp(1 - Math.max(0, Math.abs(Math.log(this.got / (this.model || 1))) - .05) / .45, 0, 1);
-    // でたらめに連打しただけでは「つながり」も入らないようにする
-    const flow = clamp(1 - this.breaks * .1, 0, 1) * clamp(rhythm * 2, 0, 1);
-    const pct = (x) => Math.round(x * 100);
-    return { total: Math.floor(100 * (rhythm * .5 + flow * .3 + speed * .2) + 1e-6), rhythm: pct(rhythm), flow: pct(flow), speed: pct(speed), breaks: this.breaks };
+    const { got, beats, want } = this, n = got.length || 1, rhythm = this.sum / n;
+    // 全体の速さは自由。極端に速い・遅いときだけ下がる
+    const ratio = mean(got) / mean(want.slice(0, n)), far = Math.abs(Math.log(ratio));
+    const speed = clamp(1 - Math.max(0, far - .4) / 1.1, 0, 1);
+    // 速さの波: 近くの6回ずつをならした速さが、どれだけ豊かに動いたか
+    const quick = got.map((_, i) => { const a = Math.max(0, i - 3), b = i + 3; return Math.log(mean(beats.slice(a, b)) / mean(got.slice(a, b).map((x) => Math.min(x, 3)))); });
+    const mid = mean(quick), wave = Math.sqrt(mean(quick.map((q) => (q - mid) ** 2)));
+    const third = Math.max(1, Math.floor(n / 3)), push = mean(quick.slice(-third)) - mean(quick.slice(0, third));
+    const real = clamp(rhythm * 1.4, 0, 1) * speed;                     // でたらめな連打は、どの項目も高くしない
+    const feel = (.86 + .14 * clamp(wave / .09, 0, 1)) * real, flow = clamp(1 - this.breaks * .05, .3, 1) * real;
+    const total = Math.floor(100 * (rhythm * .3 + feel * .25 + speed * .2 + flow * .25) + 1e-6), pct = (x) => Math.round(x * 100);
+    return { total, speed: pct(speed), feel: pct(feel), rhythm: pct(rhythm), flow: pct(flow), breaks: this.breaks, words: words({ total, ratio, wave, push, rhythm, breaks: this.breaks, speed }) };
   }
+}
+
+/** 弾き方の特徴から、音楽の講評を書く */
+function words({ total, ratio, wave, push, rhythm, breaks, speed }) {
+  const praise = total >= 95 ? 'ブラボー！客席を引き込む、すばらしい演奏でした。' : total >= 85 ? '音楽の流れがよく伝わる、すてきな演奏でした。' : total >= 70 ? '曲の気持ちが伝わってくる演奏でした。' : '最後まで弾ききりました。';
+  const tempo = speed < .7 ? (ratio < 1 ? 'かなりの勢いで駆け抜けました。少し息をつくと、旋律がもっと歌います。' : 'とてもゆっくり。もう少し前へ進むと、流れが生まれます。')
+    : push > .15 && wave < .35 ? '後半へ向けて前に進む勢いがあります。' : ratio < .85 ? '軽やかで、生き生きとしたテンポです。' : ratio > 1.2 ? 'ゆったりとしたテンポで、音の余韻を味わえます。' : '自然で心地よいテンポです。';
+  const feel = breaks > 3 ? '音と音の間をつなげる意識で、さらに歌う演奏になります。' : rhythm < .6 ? '拍を心の中で感じると、表情がもっとはっきりします。'
+    : wave > .09 ? '速さのゆれが豊かで、歌うような表現でした。' : 'まっすぐで端正な表現でした。フレーズの終わりで少しためると、さらに深まります。';
+  return [praise, tempo, feel];
 }
 
 /** 曲ごとの最高点。この端末のブラウザに残す */

@@ -1,4 +1,4 @@
-import { bend } from './express.js';
+import { beatAt, bend } from './express.js';
 
 // 妄想モード。どのボタンを押しても、楽譜どおりの音で曲が進む
 /**
@@ -44,8 +44,9 @@ export class Dream {
     this.on.end(false);
   }
 
-  /** その拍での、元の速さの1拍の秒数。tempo は途中で速さが変わる曲の [拍, 速さ] */
+  /** その拍での、元の速さの1拍の秒数。tempo は途中で速さが変わる曲の [拍, 速さ]。人の演奏から測った曲(played)は、その間の取り方のまま */
   base(t) {
+    if (this.song.played) return beatAt(this.song.played.clock, t);
     let { bpm } = this.song;
     for (const [at, b] of this.song.tempo ?? []) if (t >= at - 0.2) bpm = b;
     return 60 / (bpm * bend(this.song, t));

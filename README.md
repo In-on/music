@@ -49,7 +49,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
 - `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`audience.js` 採点モードの観客と拍手)
 
-採点モードは、左上のボタン(パソコンでは C キー)で始まる。妄想モードの曲を、お手本(「聴く」の演奏)とのリズムの近さ50点、途切れのなさ30点、速さ20点で採点し、曲ごとの最高点をブラウザの localStorage に残す
+採点モードは、左上のボタン(パソコンでは C キー)で始まる。速さは自由で、弾いた人自身の流れをもとに、速度感20点・表現力25点・リズム感30点・なめらかさ25点で採点し、短い講評を付ける。曲ごとの最高点はブラウザの localStorage に残す
 
 ## 変更するとき
 
@@ -71,6 +71,8 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 ピアノの音は Alexander Holm さんの [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(ヤマハC5の録音、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))。MP3は Tone.js が配布しているものをそのまま置き、鳴らすときに頭の無音と長い余韻を切り、間の音は速さを変えて作り、残響を足している。
 
 妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省き、3曲とも `songs.js` の `parts` で選んだ所だけをつないで1〜2分あまりに縮めている。強弱は、カノンを除いて楽譜の記号(p、f、cresc. など)の位置を `songs.js` に書き写し、間やペダルと合わせて `express.js` で付けている。カノンの楽譜には強弱の記号がない。
+
+愛の挨拶と幻想即興曲の速さのゆれと強弱は、ピアニストの演奏動画を測って写したもの(`src/scores/*-touch.js` に、拍ごとの時刻と強さだけを入れてある。録音や編曲は含まない)。音は上と下に書いたパブリックドメインの楽譜のまま。
 
 愛の挨拶(エルガー、作品12)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/167967) にあるパブリックドメインのピアノ独奏版(1901年、Schott / Allan)の画像を見て書き写したもの。`tools/salut.txt` が書き写した楽譜で、`tools/notes.py` で `src/scores/salut.js` にする。
 

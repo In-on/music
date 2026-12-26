@@ -1,6 +1,7 @@
 // 練習用の曲。どれも著作権の切れた曲を、15個のボタン(C4〜C6 の白鍵)用に編曲したもの。
 // 書き方: 同時に押す音を続けて書き、/ のあとに長さ(拍)。省くと1拍。例 "C4E5/2"
-import { marks, perform } from './express.js';
+import { groupNotes } from './dream.js';
+import { curve, marks, perform } from './express.js';
 
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const semi = (name) => SEMI[name[0]] + 12 * (name[1] - 4);
@@ -108,7 +109,14 @@ function trill(notes, at = []) {
 
 /** 妄想モードの曲を、弾ける形にする */
 export async function openDream(song) {
+  if (song.touch && !song.notes) song.played = { ...await song.touch() };
   song.notes ??= perform(trill(readScore(await song.load(), song.parts), song.trill), song);
+  // 1回押すごとのまとまりの頭が、測った時刻にぴったり来るようにする
+  if (song.played && !song.played.fit) {
+    const { clock } = song.played;
+    song.played.clock = groupNotes(song.notes, song.tap).map(({ t }) => [t, curve(clock, t)]);
+    song.played.fit = true;
+  }
   return song.notes;
 }
 
@@ -133,21 +141,14 @@ export const DREAMS = [
   },
   {
     title: '幻想即興曲', by: 'ショパン', bpm: 168, tap: 1, load: () => import('./scores/impromptu.js'),
-    parts: [[0, 164], [168, 200], [408, 480], [488, 552]], beats: 4, pedal: 2, low: [[292, 317]], sing: [[48, 64, 0, 3, 4], [64, 80, .25, 4.5, 5], [80, 96, .25, 3, 3.5]],
-    trill: [166, 182], tempo: [[160, 60], [164, 88], [196, 152], [199, 168], [320, 116]],
-    dyn: marks('0 f, 8 >p, 16 p, 24.25 <mf, 26 >p, 28 p, 36 <mf, 40 <f, 42 >mf, 44 >p, 48 f, 64 p, 68 <f, 74 f, 76 >mp, 88 mp, 92.5 >p, 96 p, 104.25 <mf, 106 >p, 108 p, 136 f, 140 <ff, 144 ff,'
-      + '160 p, 160.1 <mp, 162 >p, 164 p, 167 <mf, 170 mf, 172 >p, 175 p, 181.5 <mf, 184 mf, 188 >p, 191 p, 192 >pp, 196 p,'
-      + '204.25 <mf, 206 >p, 208 p, 236 f, 240 <ff, 244 ff, 266 p, 269 ff, 276 >p, 286 p, 292 pp, 298 <p, 300 p, 304 >pp, 308 pp, 324 ppp'),
-    sf: [0, 144, 244],
-    breath: [[8, 4, .15], [16, 3, .12], [48, 2, .1], [64, 1, .07], [80, 1.5, .06], [96, 3, .14], [128, 2, .16], [144, 2, .1], [160, 4, .22], [172, 2, .16], [180, 2, .2], [188, 2, .16], [196, 3, .32], [244, 2, .1], [260, 1, .06], [292, 3, .1], [324, 6, .15], [333, 9, .35]],
+    parts: [[0, 164], [168, 200], [408, 480], [488, 552]], pedal: 2, sing: [[48, 64, 0, 3, 4], [64, 80, .25, 4.5, 5], [80, 96, .25, 3, 3.5]], trill: [166, 182],
+    // 速さのゆれと強弱の波は、人の演奏から測ったもの。同じメロディーの1回目は親指、2回目は小指を響かせる
+    touch: () => import('./scores/impromptu-touch.js'),
   },
   {
-    title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, load: () => import('./scores/salut.js'), beats: 2,
-    tempo: [[32, 60], [36, 72], [64, 58], [68, 72], [94, 50], [95, 32], [96, 72], [102, 78], [110, 52], [112, 72], [151, 80], [157, 72], [158, 54], [163, 32], [164, 52], [168, 64], [174, 54], [180, 46], [184, 64], [190, 52], [196, 40]],
-    dyn: marks('0 mf, 1 >p, 4 p, 7 <mp, 8 mp, 10 >p, 12 p, 15 <mp, 16 mp, 18 >p, 20 p, 21.5 <mf, 24 mf, 27 >p, 28 p, 30 >pp, 32 pp, 33 <mp, 35 >p, 36 p, 39 <mp, 40 mp, 42 >p, 44 p, 47 <mp, 48 mp, 50 >p, 53 <mf, 56 mf, 59 >p, 60 p, 62 >pp, 64 pp, 65 <p,'
-      + '68 pp, 79 <f, 81 f, 82 >mf, 84 mf, 86 <f, 88 f, 88.5 >mp, 92 >p, 95 pp, 96 p, 106 pp, 109 <p, 110 >pp, 112 pp, 115 <p, 116 >pp, 118 pp, 123 <mp, 124 <mf, 126 >p, 128 p, 130 <f, 132 f, 135 >pp, 136 pp, 139 <mp, 140 <f, 143 <ff, 144 ff,'
-      + '147 f, 147.1 <ff, 148 ff, 149 >p, 151 p, 154 <mf, 156 <ff, 158 ff, 160 >mf, 162 <f, 163 f, 163.1 >p, 164 p, 166 >pp, 168 pp, 172 <mp, 174 >ppp, 176 ppp, 180 >ppp, 184 pp, 187 >ppp, 190 pp, 192 >ppp, 198 ='),
-    sf: [88, 163],
+    title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, load: () => import('./scores/salut.js'), beats: 2, pedal: 2,
+    // 速さのゆれと強弱の波は、人の演奏から測ったもの(4小節ごとに、ゆっくり入り、前へ進み、終わりでためる)
+    touch: () => import('./scores/salut-touch.js'),
   },
   {
     title: '月光 第3楽章', by: 'ベートーヴェン', bpm: 160, tap: 1, load: () => import('./scores/moonlight.js'), beats: 4, pedal: 2,
