@@ -35,6 +35,17 @@ let scale = Math.min(devicePixelRatio, phone ? 1.6 : 2);
 const full = scale, minScale = Math.min(scale, 0.8);
 // 表示の大きさ。スマホを縦に持っているときは、幅と高さを入れ替えて中身を90度回し、いつも横画面にする
 const view = { w: 1, h: 1, turned: false };
+// スマホで弾いている間は、きれいさよりタップの速さを優先する。playing 弾いているか、relief タップがまだ待たされるときに軽くする段階
+let playing = false, relief = 0, wait = 0, quietUntil = 0;
+/** 指が触れてから受け取るまでの待ち時間を測り、長ければ描画をさらに軽くする */
+function felt(e) {
+  if (!playing) return;
+  const now = performance.now(), ms = now - e.timeStamp;
+  quietUntil = now + 45;                      // 音と次の指を先に通すため、直後の描画を少し待つ
+  if (!(ms >= 0 && ms < 500)) return;
+  wait += (ms - wait) * .2;
+  if (wait > 18 && relief < 2) { relief++; wait = 8; setTimeout(resize, 60); }
+}
 function resize() {
   view.turned = phone && innerHeight > innerWidth;
   view.w = view.turned ? innerHeight : innerWidth;
@@ -43,7 +54,7 @@ function resize() {
   root.classList.toggle('turn', view.turned);
   root.style.setProperty('--long', view.w + 'px');
   root.style.setProperty('--short', view.h + 'px');
-  renderer.setPixelRatio(scale);
+  renderer.setPixelRatio(playing ? Math.min(scale, [1.25, 1, .75][relief]) : scale);
   renderer.setSize(view.w, view.h, false);
   camera.aspect = view.w / view.h;
   camera.fov = camera.aspect < 1 ? 76 : 62;
@@ -119,7 +130,7 @@ async function boot() {
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let layoutName = 'simple';
   try { if (localStorage.getItem('pads') === 'full') layoutName = 'full'; } catch { /* 保存できない環境では毎回15個から */ }
-  const sparkle = new Sparkle($('sparkle'));
+  const sparkle = new Sparkle($('sparkle'), phone);
   addEventListener('resize', () => sparkle.resize(view.w, view.h));
   sparkle.resize(view.w, view.h);
   let pads = new Map();         // n -> ボタン
@@ -135,8 +146,8 @@ async function boot() {
     el.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       e.preventDefault();
-      if (dream.song) { tapDream('pad' + e.pointerId, k.n); return; }
-      piano.press('pad' + e.pointerId, midiOf(k.n), 0.45);
+      if (dream.song) tapDream('pad' + e.pointerId, k.n); else piano.press('pad' + e.pointerId, midiOf(k.n), 0.45);
+      felt(e);
     });
     // キーボードや読み上げ機能からの操作(指やマウスは pointerdown で鳴らし済み)
     el.addEventListener('click', (e) => {
@@ -404,6 +415,7 @@ async function boot() {
 
   function sit() {
     piano.active = true;
+    playing = phone;
     avatar.show(true);
     stage.reset();
     notes.mesh.visible = true;
@@ -429,7 +441,7 @@ async function boot() {
   function stand() {
     if (!piano.active) return;
     halt();
-    piano.active = false;
+    piano.active = playing = false;
     piano.releaseAll();
     sparkle.clear();
     avatar.show(false);
@@ -523,7 +535,7 @@ async function boot() {
   let adapt = true;
   // 遅い状態が続いたら細かさを下げる。下げても速くならなければ、画面側の上限(省電力の30fpsなど)なので元に戻す
   function tune(dt) {
-    slow = avg > (phone && piano.active ? 46 : 24) ? slow + dt : 0;
+    slow = avg > (playing ? 60 : 24) ? slow + dt : 0;
     if (slow < 2) return;
     slow = 0;
     if (before && avg > before * 0.9) { scale = Math.min(full, scale / 0.8); adapt = false; }
@@ -534,7 +546,7 @@ async function boot() {
   function step(now) {
     const ms = now - last;
     // スマホで弾いている間は、描く回数を1秒30回までにして、タップをすぐ受け取れるようにする
-    if (phone && piano.active && ms < 28) return;
+    if (playing && (ms < [28, 36, 48][relief] || (now < quietUntil && ms < 90))) return;
     last = now;
     const dt = Math.min(ms / 1000, 0.05);
     if (started) {

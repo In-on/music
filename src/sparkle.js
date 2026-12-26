@@ -1,6 +1,8 @@
 /** 押したボタンの縁から、小さな星がこぼれるエフェクト。1枚のcanvasにまとめて描く */
 export class Sparkle {
-  constructor(canvas) {
+  /** light は、軽さを優先して細かさと星の数を抑える(スマホ) */
+  constructor(canvas, light = false) {
+    this.light = light;
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.bits = [];
@@ -9,7 +11,7 @@ export class Sparkle {
   }
 
   resize(w, h) {
-    const k = this.k = Math.min(devicePixelRatio, 2);
+    const k = this.k = Math.min(devicePixelRatio, this.light ? 1.25 : 2);
     this.canvas.width = Math.round(w * k);
     this.canvas.height = Math.round(h * k);
   }
@@ -17,13 +19,13 @@ export class Sparkle {
   /** r: ボタンの位置と大きさ {x, y, w, h} / color: CSSの色 */
   burst(id, r, color) {
     this.held.set(id, { r, color, wait: 0 });
-    for (let i = 0; i < 16; i++) this.emit(r, color, 1);
+    for (let i = 0; i < (this.light ? 9 : 16); i++) this.emit(r, color, 1);
   }
 
   release(id) { this.held.delete(id); }
 
   emit({ x, y, w, h }, color, power) {
-    if (this.bits.length > 260) this.bits.shift();
+    if (this.bits.length > (this.light ? 110 : 260)) this.bits.shift();
     // 縁の上の1点から、外向きに飛ばす
     const t = Math.random() * 4, f = t % 1, side = Math.floor(t);
     const [px, py] = [[x + w * f, y], [x + w, y + h * f], [x + w * f, y + h], [x, y + h * f]][side];

@@ -96,8 +96,11 @@ export class Dream {
       return false;
     });
     this.wait = [];
+    const lead = Math.max(...g.notes.filter((n) => n.t < g.t + .01).map((n) => n.midi));
     for (const n of g.notes) {
-      const at = now + (n.t - g.t) * spb + (n.late ?? 0), end = n.t + n.dur;
+      // 自分で押したときは、旋律の音を押した瞬間に鳴らす。和音をほどくずれも、遅れに聞こえない長さまで
+      const late = this.listen ? n.late ?? 0 : n.t < g.t + .01 && n.midi === lead ? 0 : Math.min(n.late ?? 0, .008);
+      const at = now + (n.t - g.t) * spb + late, end = n.t + n.dur;
       // 同じ鍵を打ち直すときは、前の音を止める
       this.held = this.held.filter((h) => { if (h.midi !== n.midi) return true; h.voice.release(at); return false; });
       const voice = this.on.strike(n.midi, n.vel, at);
