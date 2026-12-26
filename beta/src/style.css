@@ -26,8 +26,10 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 
 #hud { position: fixed; inset: 0; pointer-events: none; }
 #act, #play button { pointer-events: auto; padding: 12px 20px; font-weight: 700; font-size: 16px; touch-action: manipulation; }
-#act, #contest { position: absolute; }
-#contest { left: max(14px, var(--l)); top: max(10px, var(--t)); min-height: 44px; padding: 6px 16px; font-weight: 700; font-size: 15px; pointer-events: auto; touch-action: manipulation; background: rgb(18 9 6 / .72); color: var(--ink); }
+#act, #contest, #compose { position: absolute; }
+#contest { left: max(14px, var(--l)); }
+#compose { right: max(14px, var(--r)); }
+#contest, #compose { top: max(10px, var(--t)); min-height: 44px; padding: 6px 16px; font-weight: 700; font-size: 15px; pointer-events: auto; touch-action: manipulation; background: rgb(18 9 6 / .72); color: var(--ink); }
 #contest[aria-pressed=true] { background: var(--brass); color: var(--dark); }
 #act { left: 50%; bottom: max(calc(var(--short) * .13), 60px); transform: translateX(-50%); }
 #play { position: absolute; inset: 0; }
@@ -114,8 +116,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #result .row :is(button, a) { flex: 1; padding: 6px 4px; }
 #result #post { flex: 1.3; display: grid; place-items: center; min-height: 48px; border-radius: 6px; font-size: 16px; text-decoration: none; pointer-events: auto; touch-action: manipulation; background: #000; color: #fff; border: 1px solid #ffd98a; box-shadow: 0 0 12px rgb(255 200 100 / .5); }
 #songs #all { width: 100%; }
-:is(#list, #dreamlist) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-:is(#list, #dreamlist) p { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
+:is(#list, #dreamlist, #mine) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+:is(#list, #dreamlist, #mine) p { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
 .panel h2 { font-size: 14px; margin-bottom: 8px; }
 .panel .row { display: flex; align-items: center; gap: 8px; }
 .panel .row + h2 { margin-top: 14px; }
@@ -149,3 +151,62 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #pads { transition: opacity .8s; }
 #pads.watch { opacity: .10; }
 #pads.dreaming .on:not(.tap) span { text-shadow: 0 1px 3px #000; }
+
+/* 曲を選ぶ: 自分の曲 */
+#songs .mine { display: flex; align-items: center; justify-content: space-between; }
+#songs h2 { margin: 0; }
+#songs .ready { margin: 16px 0 8px; }
+#mine p { min-width: 0; overflow-wrap: anywhere; }
+#mine .none { font-size: 13px; font-weight: 400; color: var(--dim); }
+
+/* 譜面を作る画面 */
+#sheet { position: absolute; inset: 0; z-index: 5; pointer-events: auto; background: #2a1812; color: var(--ink); touch-action: manipulation; }
+#sheet button { min-height: 42px; padding: 4px 12px; font-size: 15px; font-weight: 700; background: #4a372b; color: var(--ink); touch-action: manipulation; }
+#sheet button:disabled { opacity: .35; cursor: default; }
+#sheet button[aria-pressed=true], #sheet .save, #sheet .new button { background: var(--brass); color: var(--dark); }
+#sheet button.del { color: #ffb3a1; }
+#sheet button.sure { background: #b3402c; color: #fff; }
+#sheet small { display: block; font-size: 11px; font-weight: 400; line-height: 1.2; }
+#sheet.at-home .edit, #sheet.at-edit .home { display: none; }
+#sheet :is(.home, .edit) { position: absolute; inset: max(8px, var(--t)) max(12px, var(--r)) max(8px, var(--b)) max(12px, var(--l)); display: flex; flex-direction: column; gap: 6px; }
+#sheet header { display: flex; align-items: center; gap: 6px; }
+#sheet .home { max-width: 720px; margin: 0 auto; gap: 12px; }
+#sheet .home header { justify-content: space-between; }
+#sheet h2 { font-size: 20px; }
+#sheet .new { display: flex; gap: 10px; }
+#sheet .new button { flex: 1; min-height: 62px; font-size: 17px; }
+#sheet .mine { flex: 1; overflow-y: auto; touch-action: pan-x pan-y; }
+#sheet .mine > div { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-top: 1px solid rgb(246 233 218 / .15); }
+#sheet .mine p { flex: 1; min-width: 0; font-size: 16px; font-weight: 700; overflow-wrap: anywhere; }
+#sheet .mine .none { font-size: 14px; font-weight: 400; color: var(--dim); }
+#sheet .title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background: none; text-align: left; }
+#sheet header output { min-width: 48px; text-align: center; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+/* 五線紙 */
+#sheet .paper { flex: 1.15; min-height: 0; overflow: hidden; border-radius: 8px; background: #fffaf0; color: #2b1c14; }
+#sheet .paper svg { display: block; }
+#sheet .lines path { stroke: #b9a48e; stroke-width: 1; }
+#sheet .ledger { stroke: #6f5a48; stroke-width: 1.3; }
+#sheet .clef { fill: none; stroke: #3b2a20; stroke-linecap: round; } #sheet .clef circle { fill: #3b2a20; }
+#sheet .beat { fill: #d9c6ae; }
+#sheet .step { cursor: pointer; } #sheet .step > rect, #sheet .next { fill: transparent; }
+#sheet .step.picked > rect { fill: rgb(217 168 96 / .42); } #sheet .step.playing > rect { fill: rgb(255 214 92 / .6); }
+#sheet .next.here { fill: rgb(217 168 96 / .13); } #sheet .caret { stroke: #c9822b; stroke-width: 3; stroke-linecap: round; }
+#sheet .paper text { font-size: 12px; font-weight: 700; text-anchor: middle; fill: #6b5342; } #sheet .plus { font-size: 9px; }
+#sheet .paper .o-1 { color: #0b8f71; } #sheet .paper .o0 { color: #a85f00; } #sheet .paper .o1 { color: #c4305a; } #sheet .paper .o2 { color: #6a3fd0; }
+/* 音符の長さと操作 */
+#sheet .tools { display: flex; gap: 4px; }
+#sheet .tools button { flex: 1 1 0; min-width: 0; height: 46px; padding: 0; font-size: 13px; display: flex; flex-direction: column; align-items: center; justify-content: center; white-space: nowrap; overflow: hidden; }
+#sheet .tools small { font-size: 9px; } #sheet .tools svg { height: 28px; margin-bottom: -1px; } #sheet .tools i { width: 4px; }
+/* 鍵盤 */
+#sheet .keys { position: relative; flex: 1; min-height: 0; max-height: 240px; touch-action: none; }
+#sheet .keys button { --c: #ffc861; position: absolute; top: 0; height: 100%; min-height: 0; padding: 0; border: 1px solid #8d7a69; border-top: 5px solid var(--c); border-radius: 0 0 7px 7px; background: #fffdf8; color: #3b2a20; touch-action: none; }
+#sheet .keys span { position: absolute; left: 0; right: 0; bottom: 8px; font-size: 14px; text-align: center; }
+#sheet .keys .o-1 { --c: #35c9a4; } #sheet .keys .o1 { --c: #ff7d9c; } #sheet .keys .o2 { --c: #a07cf5; }
+#sheet .keys .black { z-index: 1; height: 58%; background: #1d1410; border-color: #000; border-top-color: var(--c); }
+#sheet .keys button:is(.on, .lit) { background: var(--c); }
+#sheet div.more { position: absolute; right: 0; top: 50px; z-index: 3; width: 250px; padding: 12px; border-radius: 10px; background: #1f110c; box-shadow: 0 6px 30px #000; }
+#sheet .more h3 { font-size: 13px; margin: 8px 0 4px; } #sheet .more h3:first-child { margin-top: 0; } #sheet .more p { display: flex; align-items: center; gap: 6px; } #sheet .more p > * { flex: 1; text-align: center; }
+#sheet .say { position: absolute; left: 50%; top: max(62px, var(--t)); transform: translateX(-50%); z-index: 4; padding: 7px 14px; border-radius: 6px; background: rgb(18 9 6 / .9); font-size: 14px; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
+#sheet .say.on { opacity: 1; }
+#sheet.at-home .say { top: auto; bottom: max(14px, var(--b)); }
+#sheet .flip { min-width: 44px; font-size: 22px; line-height: 1; }

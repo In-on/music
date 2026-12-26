@@ -14,7 +14,7 @@
 <title>お試し版 妄想ピアノ</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="3Dの音楽ホールを歩いて、グランドピアノでクラシックの名曲を弾けるゲーム。">
-<link rel="stylesheet" href="./src/style.css?v=6ebc48a8">
+<link rel="stylesheet" href="./src/style.css?v=b549acfb">
 <!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
 <script type="importmap">
 { "imports": {
@@ -22,13 +22,15 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
   "./src/audience.js": "./src/audience.js?v=6c78b35f",
   "./src/avatar.js": "./src/avatar.js?v=37c91df9",
+  "./src/compose.js": "./src/compose.js?v=19dc1040",
   "./src/door.js": "./src/door.js?v=07ad002c",
   "./src/dream.js": "./src/dream.js?v=3d786b1c",
   "./src/express.js": "./src/express.js?v=d6f3495f",
-  "./src/guide.js": "./src/guide.js?v=3c307c2b",
+  "./src/guide.js": "./src/guide.js?v=24f68482",
   "./src/hat.js": "./src/hat.js?v=cb20002e",
   "./src/input.js": "./src/input.js?v=52865d79",
   "./src/materials.js": "./src/materials.js?v=a667d5bc",
+  "./src/mysongs.js": "./src/mysongs.js?v=6f0afc69",
   "./src/notes.js": "./src/notes.js?v=a0878b82",
   "./src/piano.js": "./src/piano.js?v=de951641",
   "./src/player.js": "./src/player.js?v=9fad3941",
@@ -45,10 +47,11 @@
   "./src/scores/salut.js": "./src/scores/salut.js?v=f10806a2",
   "./src/scores/turca.js": "./src/scores/turca.js?v=b7c7f13b",
   "./src/share.js": "./src/share.js?v=445f7a1f",
-  "./src/site.js": "./src/site.js?v=603d6dbc",
+  "./src/site.js": "./src/site.js?v=3927b4b6",
   "./src/songs.js": "./src/songs.js?v=081a48a6",
   "./src/sound.js": "./src/sound.js?v=17b71acf",
   "./src/sparkle.js": "./src/sparkle.js?v=3b9a71c5",
+  "./src/staff.js": "./src/staff.js?v=02d7000e",
   "./src/steps.js": "./src/steps.js?v=3e39a097",
   "./src/web.js": "./src/web.js?v=10614012",
   "./src/world.js": "./src/world.js?v=480be4bb"
@@ -62,6 +65,7 @@
   <div id="stick"><i></i></div>
   <button id="act" hidden></button>
   <button id="contest" aria-pressed="false">採点モード</button>
+  <button id="compose">♪ 譜面を作る</button>
   <div id="play" hidden>
     <button id="leave">◀ 席を立つ</button>
     <p id="now" role="status" hidden></p>
@@ -71,6 +75,9 @@
     <div id="pads"></div>
     <canvas id="sparkle"></canvas>
     <div id="songs" class="panel" role="group" aria-label="曲を選ぶ" hidden>
+      <div class="mine"><h2>自分の曲</h2><button id="write">＋ 譜面を作る</button></div>
+      <div id="mine"></div>
+      <h2 class="ready">練習曲</h2>
       <button id="all">▶ ぜんぶ続けて聴く</button>
       <div id="list"></div>
     </div>
@@ -103,6 +110,7 @@
     </div>
   </div>
   <p id="note" role="status"></p>
+  <div id="sheet" role="dialog" aria-label="譜面を作る" hidden></div>
 </div>
 
 <div id="start">
@@ -122,6 +130,6 @@
     <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
   </dl>
 </div>
-<script type="module" src="./src/main.js?v=d824261f"></script>
+<script type="module" src="./src/main.js?v=65dc0429"></script>
 </body>
 </html>

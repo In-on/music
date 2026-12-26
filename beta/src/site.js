@@ -8,5 +8,6 @@ export const ASSETS = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : b
 const name = (key) => (beta ? 'beta-' : '') + key;
 export const store = {
   getItem(key) { try { return localStorage.getItem(name(key)); } catch { return null; } },
-  setItem(key, value) { try { localStorage.setItem(name(key), value); } catch { /* 保存できない環境 */ } },
+  /** 保存できなければ false */
+  setItem(key, value) { try { localStorage.setItem(name(key), value); return true; } catch { return false; } },
 };

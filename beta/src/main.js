@@ -1,9 +1,11 @@
 import * as THREE from 'three';
 import { Audience } from './audience.js';
 import { Avatar, Stage } from './avatar.js';
+import { Composer } from './compose.js';
 import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
+import { MySongs, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
@@ -344,6 +346,7 @@ async function boot() {
       player.pitch = 0;
       note('採点モード: ステージに出て、ピアノを弾いてください');
     }
+    $('compose').hidden = !!contest;
     $('contest').textContent = contest ? '採点をやめる' : '採点モード';
     $('contest').setAttribute('aria-pressed', !!contest);
     listScores();
@@ -370,7 +373,7 @@ async function boot() {
   });
   function play(s, listen, more = []) {
     panel(null);
-    setLayout('simple', false);        // 曲は15個の配置用。選んである配置は変えない
+    setLayout(s.layout ?? 'simple', false);        // 練習曲は15個の配置用。選んである配置は変えない
     song = s;
     rest = more;
     $('note').classList.remove('on');
@@ -390,6 +393,38 @@ async function boot() {
     go.addEventListener('click', () => play(s, false));
     $('list').append(li);
   }
+  // 自分で作った曲
+  const box = new MySongs(store);
+  function listMine() {
+    $('mine').replaceChildren(...box.all.map((s) => {
+      const li = document.createElement('div'), p = document.createElement('p'), ready = toPlay(s);
+      p.textContent = s.title;
+      p.append(Object.assign(document.createElement('small'), { textContent: s.layout === 'full' ? '3オクターブ' : '15音' }));
+      li.append(p);
+      for (const [text, act] of [['▶ 聴く', () => play(ready, true)], ['弾く', () => play(ready, false)], ['直す', () => compose(s.id)]]) {
+        const b = Object.assign(document.createElement('button'), { textContent: text, disabled: text !== '直す' && !ready.steps.length });
+        b.setAttribute('aria-label', s.title + 'を' + text.replace('▶ ', ''));
+        b.addEventListener('click', act);
+        li.append(b);
+      }
+      return li;
+    }));
+    if (!box.all.length) $('mine').innerHTML = '<p class="none">まだありません。作った曲がここに入ります</p>';
+  }
+  const composer = new Composer({ sound, box, root: $('sheet'), changed: listMine, closed: () => { input.enabled = true; } });
+  /** 譜面を作る画面を開く。開いている間は、うしろのホールを描かない */
+  function compose(id) {
+    halt();
+    panel(null);
+    input.unlock();
+    input.reset();
+    input.enabled = false;
+    sound.start();
+    composer.show(id);
+  }
+  listMine();
+  $('compose').addEventListener('click', () => compose());
+  $('write').addEventListener('click', () => compose());
   for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); panel(null); });
   // パネルの外に触れたら閉じる
   addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick, #dream')) panel(null); }, true);
@@ -431,7 +466,7 @@ async function boot() {
     if (contest) setLayout('full', false); else setLayout(layoutName);
     panel(contest ? 'dreams' : null);
     $('play').hidden = false;
-    $('contest').hidden = true;
+    $('contest').hidden = $('compose').hidden = true;
     if (!contest) note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
@@ -457,6 +492,7 @@ async function boot() {
     player.pitch = -0.1;
     $('play').hidden = $('result').hidden = true;
     $('contest').hidden = false;
+    $('compose').hidden = !!contest;
     resize();
   }
   function act() {
@@ -532,7 +568,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -549,6 +585,7 @@ async function boot() {
     resize();
   }
   function step(now) {
+    if (composer.open) { last = now; return; }
     const ms = now - last;
     // スマホで弾いている間は、描く回数を1秒30回までにして、タップをすぐ受け取れるようにする
     if (playing && (ms < [28, 36, 48][relief] || (now < quietUntil && ms < 60))) return;
