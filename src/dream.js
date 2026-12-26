@@ -14,6 +14,31 @@ export function groupNotes(notes, tap) {
   return out;
 }
 
+/**
+ * 1回押すごとに1音(同時に鳴る和音は1つに数える)だけ進むように分ける。
+ * 装飾音や和音をずらして弾く所はまとめる。右手が動いている間にはさまる左手の音は、直前の音に付いて鳴る
+ */
+export function groupEach(notes) {
+  const NEAR = 0.07, ROOM = 0.12;               // 拍
+  const all = [...notes].sort((a, b) => a.t - b.t || a.midi - b.midi);
+  const right = all.filter((n) => !n.left).map((n) => n.t);
+  const out = [];
+  // 左手の装飾音が、間をあけずに次の右手の音へつながるか
+  const runs = (i, to) => {
+    for (; i + 1 < all.length && all[i].t < to - 1e-6; i++) if (all[i + 1].t - all[i].t >= NEAR) return false;
+    return true;
+  };
+  let lead = -Infinity, r = 0;                  // 直前に区切りを決めた音の時刻、次の右手の番号
+  for (const [i, n] of all.entries()) {
+    while (r < right.length && right[r] <= n.t + 1e-6) r++;
+    const g = out.at(-1), near = n.t - lead < NEAR;
+    const fresh = !g || (n.left ? !near && n.t - lead >= ROOM && (right[r] ?? Infinity) - n.t >= ROOM || !near && runs(i, right[r] ?? Infinity) : !near);
+    if (fresh) out.push({ t: n.t, notes: [n] }); else g.notes.push(n);
+    if (fresh || near) lead = n.t;
+  }
+  return out;
+}
+
 export class Dream {
   /** on: { now() 音の時計(秒), strike(midi, vel, いつ) → {release(いつ), cancel()}, show(何番目, 全部で), end(最後まで行ったか) } */
   constructor(on) { this.on = on; this.song = null; }
@@ -22,7 +47,7 @@ export class Dream {
     this.stop();
     this.song = song;
     this.listen = listen;
-    this.groups = groupNotes(song.notes, song.tap);
+    this.groups = song.each && !listen ? groupEach(song.notes) : groupNotes(song.notes, song.tap);
     this.at = 0;
     this.rate = 1;                // 元の速さに対する1拍の長さ。押す速さに合わせて変わる
     this.last = null;
@@ -58,7 +83,8 @@ export class Dream {
     if (this.last !== null && !this.listen) {
       // 押した間隔から速さを読む。長く止まったときは、元の速さのまま待つ
       const before = groups[this.at - 1].t, rate = (now - this.last) / ((g.t - before) * this.base(before));
-      if (rate < 2.4) this.rate += (Math.max(0.5, Math.min(1.9, rate)) - this.rate) * 0.55;
+      const [stop, slow] = this.song.each ? [now - this.last < 1.2 ? 9 : 0, 5] : [2.4, 1.9];
+      if (rate < stop) this.rate += (Math.max(0.5, Math.min(slow, rate)) - this.rate) * 0.55;
       // 早めに押されたら、残りの細かい音を飛ばさずすぐ鳴らす
       for (const w of this.wait) if (w.at > now + 0.001) {
         w.voice.cancel();
