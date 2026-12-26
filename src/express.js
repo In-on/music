@@ -9,6 +9,22 @@ export function curve(points, t) {
   return x + (y - x) * (t - a) / (b - a);
 }
 
+const LEVEL = { ppp: .08, pp: .2, p: .36, mp: .48, mf: .6, f: .8, ff: 1 };
+
+/**
+ * 楽譜の強弱記号を [[拍, 値], …] にする。'0 p, 8 <f, 12 p' = 0拍から p、8拍から f に向けてだんだん強く、12拍で急に p。
+ * < と > は次の記号の所まで続く。= は、着いた強さのまま続ける
+ */
+export function marks(text) {
+  const list = text.split(',').map((x) => x.trim().split(' ')), out = [];
+  list.forEach(([at, sign], i) => {
+    const t = +at, now = out.at(-1)?.[1] ?? .5, to = LEVEL[sign.replace(/[<>]/, '')];
+    if (/[<>]/.test(sign)) out.push([t, now], [list[i + 1][0] - .02, to]);
+    else out.push([t - .02, now], [t - .01, to ?? now]);
+  });
+  return out;
+}
+
 /** その拍での速さの倍率。breath は [区切りの拍, 何拍前からゆるめるか, どれだけ]。盛り上がる所はわずかに前へ進む */
 export function bend(song, t) {
   let k = 1 + ((song.dyn ? curve(song.dyn, t) : .5) - .5) * .06;
@@ -24,10 +40,11 @@ const db = (x) => 10 ** (x / 20);
  * 曲(DREAMS の1つ)の弾き方を音に書き込む。vel 強さ、late 遅れ(秒)、dur ペダルで伸びた長さ(拍)。
  * dyn 強弱 [[拍, 0(とても弱い)〜1(とても強い)], …]、beats 1小節の拍、from 最初の小節の頭、
  * pedal 踏みかえる間隔(拍)、low 左手が旋律の所 [[始まり, 終わり], …]、bells 裏の鐘の音を控えめにする所、
+ * sf その音だけ特に強く、accent その音を少し強く(どちらも拍の一覧)、
  * sing 速い音の中の1つをメロディーとして響かせる所 [始まり, 終わり, 拍の中の位置, 上げる量dB, ほかを下げる量dB]
  */
 export function perform(notes, song) {
-  const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [], sing = [] } = song;
+  const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [], sing = [], sf = [], accent = [] } = song;
   const inside = (list, t) => list.some(([a, b]) => t >= a - .01 && t < b - .01);
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
   // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律。inner は旋律を追いかけるほかの声
@@ -36,7 +53,8 @@ export function perform(notes, song) {
   let line = null;                                      // 旋律のおおよその高さ
   notes.forEach((n, i) => {
     const t = n.t, lead = inside(low, t) ? n.left : !n.left && !n.inner && n.midi === top.get(Math.round(t * 24));
-    const loud = curve(dyn, t), beat = (((t - from) % beats) + beats) % beats, on = (x) => Math.abs(beat - x) < .03 || Math.abs(beat - x - beats) < .03;
+    const hit = (list) => list.some((x) => Math.abs(x - t) < .03);
+    const loud = hit(sf) ? Math.min(1, Math.max(.85, curve(dyn, t) + .2)) : curve(dyn, t), beat = (((t - from) % beats) + beats) % beats, on = (x) => Math.abs(beat - x) < .03 || Math.abs(beat - x - beats) < .03;
     let g = -13 * (1 - loud);
     if (!lead) g -= (inside(low, t) ? 7 : n.left ? 5.5 : 4) - 2.5 * loud + (n.left && on(0) ? -2 : 0);
     const voice = n.left ? null : sing.find(([a, b]) => t >= a - .01 && t < b - .01);
@@ -47,6 +65,7 @@ export function perform(notes, song) {
       if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 4;
     }
     g += on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5;
+    if (hit(sf)) g += 1.5; else if (hit(accent)) g += 2.5;
     g += (noise(i) - .5) * 1.2;
     n.vel = Math.min(1.15, 1.08 * db(g));
     // 旋律をほんの少し先に出し、和音の中の音はわずかにずらす

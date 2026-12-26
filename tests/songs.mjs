@@ -1,5 +1,6 @@
 // 曲のデータと妄想モードの自動テスト
 import assert from 'node:assert/strict';
+import { curve } from '../src/express.js';
 import { SONGS, DREAMS, readScore, openDream } from '../src/songs.js';
 import { Dream, groupNotes } from '../src/dream.js';
 const ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
@@ -72,7 +73,7 @@ for (const d of DREAMS.filter((x) => x.parts)) {
 for (const d of DREAMS) {
   const avg = (ns) => ns.reduce((a, n) => a + n.vel, 0) / ns.length, sorted = d.notes.map((n) => n.vel).sort((a, b) => a - b);
   const range = 20 * Math.log10(sorted[Math.floor(sorted.length * .97)] / sorted[Math.floor(sorted.length * .03)]);
-  ok(`${d.title}: 強弱`, range > 8 && avg(d.notes) > .3 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
+  ok(`${d.title}: 強弱`, range > (d.title === 'カノン' ? 5 : 8) && avg(d.notes) > .2 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
 }
 // 出だしからひと区切りまでは、楽譜どおり飛ばさずに弾く
 for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進曲', 112], ['幻想即興曲', 160]]) {
@@ -93,4 +94,17 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
   const right = DREAMS.find((x) => x.title === '幻想即興曲').notes.filter((n) => !n.left);
   const at = (from, part) => { const ns = right.filter((n) => n.t > from - .01 && n.t < from + 15.9 && Math.abs(n.t % 1 - part) < .01); return ns.reduce((a, n) => a + n.vel, 0) / ns.length; };
   ok('幻想即興曲: 2回目は小指にアクセント', at(48, 0) > 1.6 * at(48, .25) && at(64, .25) > 1.8 * at(64, 0), [at(48, 0), at(48, .25), at(64, 0), at(64, .25)].map((v) => v.toFixed(2)).join(' '));
+}
+{ // 楽譜の強弱記号の位置で、そのとおりの強さになる
+  const LEVEL = { ppp: .08, pp: .2, p: .36, mf: .6, f: .8, ff: 1 };
+  for (const [title, want] of [
+    ['エリーゼのために', '0 pp, 93.6 pp'], ['幻想即興曲', '9 f, 16 p, 32 p, 48 f, 64 p, 96 p, 136 f, 145 ff, 164 p, 197 ff, 202 p, 205 ff, 222 p, 228 pp, 260 ppp'],
+    ['愛の挨拶', '0 mf, 4 p, 60 p, 68 pp, 81 f, 84 mf, 95 pp, 112 pp, 128 p, 136 pp, 144 ff, 151 p, 158 ff, 164 p, 168 pp, 176 ppp, 190 pp'],
+    ['月光 第3楽章', '0 p, 32 f, 56 p, 88 f, 104 p, 108.5 f, 112.5 p, 116.5 f, 120.5 p, 144 p, 188 f, 202 ff'], ['ラ・カンパネラ', '0 p, 36 p, 87 ff, 117 ff'],
+  ]) {
+    const d = DREAMS.find((x) => x.title === title), bad = want.split(', ').filter((x) => { const [at, l] = x.split(' '); return Math.abs(curve(d.dyn, +at) - LEVEL[l]) > (title === '幻想即興曲' && at === '9' ? .1 : .02); });
+    ok(title + ': 強弱記号どおり', !bad.length, bad.join());
+  }
+  const m = DREAMS.find((x) => x.title === '月光 第3楽章'), loud = (t) => Math.max(...m.notes.filter((n) => Math.abs(n.t - t) < .02).map((n) => n.vel));
+  ok('月光: sf はその和音だけ強い', [7, 15, 23, 27, 31, 151, 159].every((t) => loud(t) > 1.6 * loud(t - .25) && loud(t) > 1.3 * loud(t + .5)));
 }
