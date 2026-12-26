@@ -49,6 +49,8 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
 - `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` Xへの投稿、`audience.js` 採点モードの観客と拍手)
 
+公開する前に `npm run stamp` を実行する。`index.html` の中のファイル名に中身の印が付き、更新した直後に古いファイルと混ざって読み込めなくなるのを防ぐ。
+
 採点モードは、左上のボタン(パソコンでは C キー)で始まる。「聴く」のお手本に間の取り方・速さ・速さのゆれが近いほど高く、リズム感30点・表現力25点・速度感20点・安定感15点・なめらかさ10点で採点し、五角形のグラフと短い講評を出す。曲ごとの最高点はブラウザの localStorage に残す
 
 ## 変更するとき
