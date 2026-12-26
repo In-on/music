@@ -5,7 +5,20 @@ for (let o = 1; o <= 7; o++) ['C', 'Ds', 'Fs', 'A'].forEach((n, i) => FILES.set(
 const LEVEL = 0.9, WET = 0.5, LIMIT = -9;
 const TRIM = { 75: 1.3, 81: 1.15, 84: 1.4 };   // 隣より弱く録れている音の補正
 
-/** hz より低い音を取り除く(1オクターブ下がるごとに24dB) */
+/** hz より低い音を取り除くフィルターを2段つなぐ(1オクターブ下がるごとに24dB)。[入口, 出口] */
+export function highpass(ctx, hz) {
+  const f = [0.5412, 1.3066].map((q) => {
+    const b = ctx.createBiquadFilter();
+    b.type = 'highpass';
+    b.frequency.value = hz;
+    b.Q.value = 20 * Math.log10(q);
+    return b;
+  });
+  f[0].connect(f[1]);
+  return f;
+}
+
+/** 録音の波形から、hz より低い音を取り除く */
 function cutLow(d, hz, sr) {
   const w = 2 * Math.PI * hz / sr, cos = Math.cos(w);
   for (const q of [0.5412, 1.3066]) {
@@ -65,15 +78,11 @@ export class PianoSound {
     const rev = this.rev = ctx.createConvolver(), wet = this.wet = ctx.createGain();
     rev.buffer = ir;
     wet.gain.value = WET;
-    // 打鍵の「コツ」という低い成分まで響かせると、風のような雑音になるので、響きには入れない
-    const low = [0.5412, 1.3066].map((q) => {
-      const f = ctx.createBiquadFilter();
-      f.type = 'highpass';
-      f.frequency.value = 280;
-      f.Q.value = 20 * Math.log10(q);
-      return f;
-    });
-    this.dry.connect(low[0]).connect(low[1]).connect(rev).connect(wet).connect(out);
+    // 低い成分まで響かせると、ゴーという雑音になるので、響きには入れない。響かせたい音は send につなぐ
+    const low = highpass(ctx, 280), send = this.send = ctx.createGain();
+    send.gain.value = LEVEL;
+    send.connect(low[0]);
+    low[1].connect(rev).connect(wet).connect(out);
   }
 
   file(root) {
@@ -181,6 +190,12 @@ export class PianoSound {
       src.connect(soft).connect(g);
     } else src.connect(g);
     g.connect(this.dry);
+    // 打鍵の「コツ」を響かせると風のような雑音になるので、弦の音になってから響きに入れる
+    const room = ctx.createGain(), at = Math.max(when, ctx.currentTime);
+    room.gain.setValueAtTime(0, at);
+    room.gain.setValueAtTime(0, at + 0.03);
+    room.gain.linearRampToValueAtTime(1, at + 0.11);
+    g.connect(room).connect(this.send);
     src.start(when);
     const stop = (at = ctx.currentTime) => { g.gain.setTargetAtTime(0, at, ring); src.stop(at + ring * 8); };
     stop.cancel = () => { src.stop(); g.disconnect(); };   // まだ鳴り始めていない音を取り消す

@@ -1,11 +1,13 @@
+import { highpass } from './sound.js';
+
 // 足音。かかと・つま先が床を打つ音と、板の響き・布のこすれを計算で作る。毎回少しずつ違う音にする
 const FLOORS = {
   // 床下が空いたステージと舞台裏の板: 低く響く
-  stage: { modes: [[92, 1, .075], [148, .8, .06], [236, .5, .045], [395, .3, .03], [690, .16, .018], [1180, .08, .011]], tap: .5, bright: 3400, rub: .05, level: .34, room: .3 },
+  stage: { modes: [[92, 1, .075], [148, .8, .06], [236, .5, .045], [395, .3, .03], [690, .16, .018], [1180, .08, .011]], tap: .5, bright: 3400, rub: .05, level: .34, room: .1 },
   // 客席まわりの硬い木の床
-  wood: { modes: [[128, .8, .045], [215, .7, .036], [370, .45, .026], [640, .3, .017], [1120, .18, .011], [1900, .09, .007]], tap: .42, bright: 4600, rub: .05, level: .36, room: .36 },
+  wood: { modes: [[128, .8, .045], [215, .7, .036], [370, .45, .026], [640, .3, .017], [1120, .18, .011], [1900, .09, .007]], tap: .42, bright: 4600, rub: .05, level: .36, room: .12 },
   // じゅうたん: 打つ音がこもり、布のこすれが混じる
-  carpet: { modes: [[74, 1, .042], [118, .6, .034], [180, .25, .024]], tap: .07, bright: 750, rub: .1, level: .24, room: .12 },
+  carpet: { modes: [[74, 1, .042], [118, .6, .034], [180, .25, .024]], tap: .07, bright: 750, rub: .1, level: .24, room: .04 },
 };
 const KINDS = 6;                 // 床ごとに作っておく数
 
@@ -52,8 +54,12 @@ export class Steps {
 
   /** 歩き出す前に作っておく */
   prepare() {
-    const { ctx } = this.sound;
+    const { ctx, out } = this.sound;
     if (!ctx || this.bank.stage) return;
+    // 床の低いうなりは、続けて歩くとゴーという雑音に聞こえるので取り除き、コツコツという音だけ残す
+    const cut = highpass(ctx, 210);
+    cut[1].connect(out);
+    this.bus = cut[0];
     for (const [name, f] of Object.entries(FLOORS)) {
       this.bank[name] = Array.from({ length: KINDS }, () => {
         const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .42), ctx.sampleRate);
@@ -64,7 +70,7 @@ export class Steps {
   }
 
   play(floor, force = 1, when = 0) {
-    const { ctx, out, rev } = this.sound;
+    const { ctx, send } = this.sound, { bus } = this;
     if (!ctx || !this.bank[floor]) return;
     let k = Math.floor(Math.random() * (KINDS - 1));
     if (k >= this.last) k++;      // 同じ音を続けない
@@ -79,9 +85,9 @@ export class Steps {
     if (ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
       pan.pan.value = this.foot * .14;
-      g.connect(pan).connect(out);
-    } else g.connect(out);
-    g.connect(room).connect(rev);
+      g.connect(pan).connect(bus);
+    } else g.connect(bus);
+    g.connect(room).connect(send);
     src.start(when);
   }
 
