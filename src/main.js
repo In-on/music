@@ -9,6 +9,7 @@ import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Best, Score, gaps, pace } from './score.js';
+import { postToX, scoreCard } from './share.js';
 import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
@@ -300,8 +301,16 @@ async function boot() {
     $('rbest').textContent = record ? (before === null ? '初めての記録です' : `最高記録を更新！(前回${before}点)`) : `最高${best.get(title)}点`;
     $('words').replaceChildren(...r.words.map((w) => Object.assign(document.createElement('span'), { textContent: w })));
     $('result').hidden = false;
+    // 押してすぐ共有できるよう、画像は先に作っておく。いまの場面を描き直した直後でないと、背景を写せない
+    card = null;
+    renderer.render(scene, camera);
+    const made = { title, total: r.total, phone };
+    scoreCard({ title, marks: r, back: renderer.domElement }).then((blob) => { made.blob = blob; }).catch(() => {});
+    card = made;
     audience.applaud(3.5 + r.total / 33, .4 + r.total / 170);
   }
+  let card = null;               // 投稿する結果 {title, total, blob}
+  $('post').addEventListener('click', async () => { const said = card && await postToX(card); if (said) $('words').firstElementChild.textContent = said; });
   $('again').addEventListener('click', () => playDream(dreamed, false));
   $('other').addEventListener('click', () => { $('result').hidden = true; panel('dreams'); });
   $('shut').addEventListener('click', () => { $('result').hidden = true; });

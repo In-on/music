@@ -1,6 +1,7 @@
 // 採点結果の五角形のグラフと、まわりのきらめき
-const AXES = [['speed', '速度感'], ['feel', '表現力'], ['rhythm', 'リズム感'], ['flow', 'なめらかさ'], ['steady', '安定感']];
-const R = 72, at = (i, r) => { const a = (i / AXES.length) * 2 * Math.PI - Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * r].map((v) => +v.toFixed(1)); };
+export const AXES = [['speed', '速度感'], ['feel', '表現力'], ['rhythm', 'リズム感'], ['flow', 'なめらかさ'], ['steady', '安定感']];
+const R = 72;
+export const at = (i, r) => { const a = (i / AXES.length) * 2 * Math.PI - Math.PI / 2; return [Math.cos(a) * r, Math.sin(a) * r].map((v) => +v.toFixed(1)); };
 const ring = (r) => AXES.map((_, i) => at(i, typeof r === 'function' ? r(i) : r).join()).join(' ');
 
 /** svg に、項目ごとの点(0〜100)を結んだグラフを描く */
