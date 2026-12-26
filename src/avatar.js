@@ -272,7 +272,7 @@ export class Stage {
     [205, 34, 2.7, .40, .02, 0, 8], [262, 22, 1.6, .18, .26, 0, 8], [308, 18, 1.55, .14, .28, 0, 9], [280, 34, 2.3, .30, .12, 0, 8], [200, 40, 3.0, .45, .0, 0, 8], [128, 12, 3.1, .45, .25, 0, 9],
   ];
 
-  constructor() { this.home = [150, 30, 2.75, .34, .10, 0]; this.reset(); }
+  constructor() { this.home = [108, 15, 2.25, .24, .22, 0]; this.reset(); }
 
   reset() { this.now = [...this.home]; this.i = -1; this.left = 0; this.from = this.to = this.home; this.t = 1; this.span = 1; }
 
