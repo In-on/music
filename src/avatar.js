@@ -4,8 +4,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 // ピアノを弾くペンギン。形は blender/penguin.py、動きは全部ここで付ける。
 // モデルの向き: 顔が +z、本人の左が +x。大きさは SIZE 倍して椅子にのせ、+x(ピアノ)を向かせる
-const SIZE = 0.56;
-const SEAT = { x: -1.37, y: 1.0 - 0.055 * SIZE, z: -7.05 };
+const SIZE = 0.46;
+const SEAT = { x: -1.33, y: 1.0 - 0.055 * SIZE, z: -7.05 };
 const KEY_X = -0.835, KEY_Y = 1.235;       // 手が触れる所(白鍵の中ほどの上)
 
 // 骨: [親, 位置]
@@ -286,7 +286,7 @@ export class Stage {
     const k = this.t * .45 + ramp(0, 1, this.t) * .55;
     for (let i = 0; i < 6; i++) this.now[i] = this.from[i] + (this.to[i] - this.from[i]) * k;
     const [az, el, d, x, y, z] = this.now, a = az * Math.PI / 180, e = el * Math.PI / 180;
-    const wide = Math.max(1, 1.25 / camera.aspect), D = d * wide, cx = SEAT.x + x, cy = 1.32 + y, cz = SEAT.z + z;
+    const wide = Math.max(1, 1.25 / camera.aspect), D = d * .93 * wide, cx = SEAT.x + x, cy = 1.27 + y * .85, cz = SEAT.z + z;
     camera.position.set(cx + Math.cos(a) * Math.cos(e) * D, cy + Math.sin(e) * D, Math.max(-8.35, cz + Math.sin(a) * Math.cos(e) * D));
     camera.lookAt(cx, cy, cz);
     if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
