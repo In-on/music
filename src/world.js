@@ -83,8 +83,16 @@ export async function loadWorld(renderer, scene, { quality, onProgress }) {
     });
   };
   const n = layout.seats.length;
-  instances('seat', 'seat', SEAT_GRID, layout.seats.map((pos, i) => ({ i, pos })));
-  instances('seat_end', 'seat', SEAT_GRID, layout.seatEnds.map((pos, i) => ({ i: n + i, pos })));
+  // 客席は前後左右の4つに分け、画面に入らないかたまりは描かない
+  const zs = layout.seats.map((p) => p[2]), middle = (Math.min(...zs) + Math.max(...zs)) / 2;
+  const blocks = (name, items) => {
+    for (const x of [-1, 1]) for (const z of [-1, 1]) {
+      const part = items.filter(({ pos }) => (pos[0] < 0 ? -1 : 1) === x && (pos[2] < middle ? -1 : 1) === z);
+      if (part.length) instances(name, 'seat', SEAT_GRID, part);
+    }
+  };
+  blocks('seat', layout.seats.map((pos, i) => ({ i, pos })));
+  blocks('seat_end', layout.seatEnds.map((pos, i) => ({ i: n + i, pos })));
   world.keys = [0, 1].map((black) => {
     const items = layout.keys.map((k, i) => ({ i, midi: k[0], black: k[1], pos: k.slice(2) })).filter((k) => k.black === black);
     return { mesh: instances(black ? 'key_black' : 'key_white', 'keys', KEY_GRID, items)[0], items };
@@ -95,6 +103,12 @@ export async function loadWorld(renderer, scene, { quality, onProgress }) {
     node.position.set(side * layout.door.halfWidth, 0, layout.door.z);
     world.doors.push({ node, side });
   }
+
+  /** 壁の向こうで見えない部屋は描かない。at はカメラの場所、shut は扉が閉まっているか */
+  world.cull = (at, shut) => {
+    byName.backstage.visible = !(shut && at.z > 9.3);
+    byName.lobby.visible = !(shut && at.x < -6.4 && at.z < -8.9);
+  };
 
   await Promise.all(textures);
   if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));

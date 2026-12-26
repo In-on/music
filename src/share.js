@@ -107,27 +107,33 @@ export function scoreCard({ title, marks, back }) {
 
 export const message = (title, total) => `「${title}」を弾いて${total}点でした！🎹✨\n#妄想ピアノ\n`;
 
+/** X の投稿画面のアドレス。文とゲームのリンクが入った状態で開く。投稿するかどうかは、本人がその画面で決める */
+export const postUrl = (title, total) => `https://x.com/intent/post?text=${encodeURIComponent(message(title, total))}&url=${encodeURIComponent(SITE)}`;
+
 /**
- * 投稿の画面を開く。投稿するかどうかは、本人がその画面で決める。
- * スマホは共有の一覧(X を選ぶと画像と文が入る)、パソコンは画像をコピーして X の投稿画面を開く。戻り値は画面に出す案内
+ * X の画面へは画像を直接渡せないので、貼り付けられるようコピーしておく。戻り値は画面に出す案内。
+ * X を開くのは本物のリンクに任せる。画像を待ってから開くと、スマホでは勝手に開く窓とみなされて止められる
  */
-export async function postToX({ title, total, blob, phone }) {
-  const text = message(title, total), file = blob && new File([blob], 'score.png', { type: 'image/png' });
-  if (phone && file && navigator.canShare?.({ files: [file] })) {
-    try { await navigator.share({ files: [file], text: text + SITE }); return ''; } catch (e) { if (e.name === 'AbortError') return ''; }
-  }
-  const intent = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(SITE)}`;
-  let copied = false;
-  if (blob && !phone) try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]); copied = true; } catch { /* コピーできなければ保存する */ }
-  if (blob && !copied) {
+export async function copyCard({ blob, phone }) {
+  if (!blob) return '';
+  try {
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return phone ? 'スコア画像をコピーしました。Xの文字を書く所を長押しして「ペースト」で付けられます' : 'スコア画像をコピーしました。Xの投稿画面で貼り付け(Ctrl+V)してください';
+  } catch {
+    if (phone) return !canSend(blob) ? '' : '画像も付けたいときは「画像を共有」から X を選んでください';
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'score.png';
     a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+    return 'スコア画像を保存しました。Xの投稿画面で画像を選んで付けてください';
   }
-  const opened = window.open(intent, '_blank');
-  if (opened) opened.opener = null;
-  if (!opened) return 'Xを開けませんでした。ポップアップを許可してください';
-  return copied ? 'スコア画像をコピーしました。Xの投稿画面で貼り付け(Ctrl+V)してください' : 'スコア画像を保存しました。Xの投稿画面で画像を選んで付けてください';
+}
+
+const file = (blob) => new File([blob], 'score.png', { type: 'image/png' });
+/** 共有の一覧に画像を渡せる機種か */
+export const canSend = (blob) => !!navigator.canShare?.({ files: [file(blob)] });
+/** 共有の一覧を開く。X などを選ぶと、画像と文が入った状態になる */
+export async function sendCard({ title, total, blob }) {
+  try { await navigator.share({ files: [file(blob)], text: message(title, total) + SITE }); return ''; } catch (e) { return e.name === 'AbortError' ? '' : '共有を開けませんでした。もう一度押してください'; }
 }

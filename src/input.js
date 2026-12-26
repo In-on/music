@@ -16,7 +16,7 @@ export class Input {
       if (!this.enabled || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.code === 'Escape') { on.leave(); return; }
       if (e.repeat) return;
-      if (on.key(e.code, true)) return;
+      if (on.key(e.code, true)) { if (e.code === 'Space') e.preventDefault(); return; }      // 選ばれているボタンまで押さない
       this.down.add(e.code);
       if (e.code === 'KeyE') on.act();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();

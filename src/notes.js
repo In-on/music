@@ -54,7 +54,9 @@ function atlas() {
 }
 
 export class Notes {
-  constructor(scene) {
+  /** light は、光の粒を少なめにする(スマホ) */
+  constructor(scene, light = false) {
+    this.light = light;
     const g = new THREE.InstancedBufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3));
     g.setIndex([0, 1, 2, 0, 2, 3]);
@@ -123,7 +125,7 @@ export class Notes {
       const p = r(), kind = p < .22 ? 3 : p < .5 ? 1 : p < .8 ? 2 : 0;
       this.one(x, y, z, (r() - .62) * .7, .75 + vel * .6 + r() * .3, (r() - .42) * .8, 2.6 + r() * 1.4, kind, (kind === 3 ? .125 : .092) * (.8 + vel * .35 + r() * .2), (r() - .5) * .4, color);
     }
-    const n = 2 + Math.round(vel * 4);
+    const n = this.light ? 1 + Math.round(vel * 2.5) : 2 + Math.round(vel * 4);
     for (let i = 0; i < n; i++) {
       this.one(i % 2 ? -.86 + r() * .08 : x, i % 2 ? 1.27 : y, z + (r() - .5) * .08, (r() - .5) * .8, .35 + r() * .9, (r() - .5) * .8, 1 + r() * 1.3, r() < .6 ? 4 : 5, .012 + r() * .024, r(), r() < .4 ? COLORS[5] : color);
     }

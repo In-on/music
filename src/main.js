@@ -9,7 +9,7 @@ import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Best, Score, gaps, pace } from './score.js';
-import { postToX, scoreCard } from './share.js';
+import { canSend, copyCard, postUrl, scoreCard, sendCard } from './share.js';
 import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
@@ -80,11 +80,16 @@ function note(text) {
   noteTimer = setTimeout(() => $('note').classList.remove('on'), 3200);
 }
 
-$('view').addEventListener('webglcontextlost', () => {
+/** 続けられなくなったとき。ホーム画面から開くと再読み込みのボタンが無いので、押したら読み込み直せるようにする */
+let broken = false;
+function giveUp(text) {
+  broken = true;
   $('start').hidden = false;
-  $('go').disabled = true;
-  $('go').textContent = '表示が止まりました。ページを再読み込みしてください';
-});
+  $('go').disabled = false;
+  $('go').textContent = text;
+  $('go').onclick = () => location.reload();
+}
+$('view').addEventListener('webglcontextlost', () => giveUp('表示が止まりました。押すと読み込み直します'));
 
 async function boot() {
   const world = await loadWorld(renderer, scene, {
@@ -100,7 +105,7 @@ async function boot() {
   const steps = new Steps(sound);
   const piano = new Piano(world, sound);
   // ピアノを弾くキャラクター。ホールを先に見せ、裏で読み込む。読み込めなくても演奏はできる
-  const avatar = new Avatar(world, piano, quality), stage = new Stage(), notes = new Notes(scene);
+  const avatar = new Avatar(world, piano, quality), stage = new Stage(), notes = new Notes(scene, phone);
   scene.add(avatar.root);
   const avatarReady = avatar.load(world.base).then(() => renderer.compileAsync(avatar.root, camera, scene)).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
   let target = null;
@@ -134,6 +139,7 @@ async function boot() {
   addEventListener('resize', () => sparkle.resize(view.w, view.h));
   sparkle.resize(view.w, view.h);
   let pads = new Map();         // n -> ボタン
+  const spots = new Map();      // ボタン -> [位置と大きさ, 色]
 
   function pad(k) {
     const el = document.createElement('button');
@@ -170,6 +176,7 @@ async function boot() {
     pads = new Map(LAYOUTS[name].keys.map((k) => [k.n, pad(k)]));
     $('pads').className = name;
     $('pads').replaceChildren(...pads.values());
+    spots.clear();
     tools();
     for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
     shift(0);
@@ -316,12 +323,16 @@ async function boot() {
     card = null;
     renderer.render(scene, camera);
     const made = { title, total: r.total, phone };
-    scoreCard({ title, marks: r, back: renderer.domElement }).then((blob) => { made.blob = blob; }).catch(() => {});
+    scoreCard({ title, marks: r, back: renderer.domElement }).then((blob) => { made.blob = blob; if (card === made) $('send').hidden = !(phone && canSend(blob)); }).catch(() => {});
     card = made;
+    $('send').hidden = true;
+    $('post').href = postUrl(title, r.total);
     audience.applaud(3.5 + r.total / 33, .4 + r.total / 170);
   }
   let card = null;               // 投稿する結果 {title, total, blob}
-  $('post').addEventListener('click', async () => { const said = card && await postToX(card); if (said) $('words').firstElementChild.textContent = said; });
+  const tell = (text) => { if (text) $('words').firstElementChild.textContent = text; };
+  $('post').addEventListener('click', async () => tell(await copyCard(card)));      // X はリンクとして開く
+  $('send').addEventListener('click', async () => tell(await sendCard(card)));
   $('again').addEventListener('click', () => playDream(dreamed, false));
   $('other').addEventListener('click', () => { $('result').hidden = true; panel('dreams'); });
   $('shut').addEventListener('click', () => { $('result').hidden = true; });
@@ -370,7 +381,7 @@ async function boot() {
   });
   function play(s, listen, more = []) {
     panel(null);
-    setLayout('simple');        // 曲は15個の配置用
+    setLayout('simple', false);        // 曲は15個の配置用。選んである配置は変えない
     song = s;
     rest = more;
     $('note').classList.remove('on');
@@ -394,9 +405,14 @@ async function boot() {
   // パネルの外に触れたら閉じる
   addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick, #dream')) panel(null); }, true);
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { piano.release('pad' + e.pointerId); untap('pad' + e.pointerId); });
+  // ボタンの位置と色は、押すたびに測ると画面の並べ直しが起きて遅れるので、覚えておく
+  addEventListener('resize', () => spots.clear());
   function glitter(id, el) {
-    const box = $('pads');
-    sparkle.burst(id, { x: (view.w - box.offsetWidth) / 2 + el.offsetLeft, y: box.offsetTop + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, getComputedStyle(el).getPropertyValue('--c').trim());
+    if (!spots.has(el)) {
+      const box = $('pads');
+      spots.set(el, [{ x: (view.w - box.offsetWidth) / 2 + el.offsetLeft, y: box.offsetTop + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, getComputedStyle(el).getPropertyValue('--c').trim()]);
+    }
+    sparkle.burst(id, ...spots.get(el));
   }
   // song は妄想モードの曲が鳴らした音。ボタンを光らせるだけにする
   piano.onKey = (midi, on, song, vel) => {
@@ -466,7 +482,7 @@ async function boot() {
     leave: stand,
     blur: () => {
       // お手本はやめる。自分で弾いている曲は、戻ってから続きを弾ける
-      if (guide.listen || (dream.song && dreamListen)) halt(); else if (dream.song) { dream.rest(); judge?.rest(); }
+      if ((guide.song && guide.listen) || gap || (dream.song && dreamListen)) halt(); else if (dream.song) { dream.rest(); judge?.rest(); }
       piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who);
     },
     playing: () => piano.active,
@@ -527,7 +543,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -546,7 +562,7 @@ async function boot() {
   function step(now) {
     const ms = now - last;
     // スマホで弾いている間は、描く回数を1秒30回までにして、タップをすぐ受け取れるようにする
-    if (playing && (ms < [28, 36, 48][relief] || (now < quietUntil && ms < 90))) return;
+    if (playing && (ms < [28, 36, 48][relief] || (now < quietUntil && ms < 60))) return;
     last = now;
     const dt = Math.min(ms / 1000, 0.05);
     if (started) {
@@ -577,15 +593,18 @@ async function boot() {
       sparkle.update(dt);
     }
     else player.apply(camera);
+    world.cull(camera.position, door.t === 0);
     renderer.render(scene, camera);
   }
   // 準備完了の知らせが届かない環境があるので、待つのは最長5秒。間に合わなくても最初の描画で用意される
   await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 5000))]);
   renderer.setAnimationLoop(step);
 
+  if (broken) return;
   $('go').textContent = 'ホールに入る';
   $('go').disabled = false;
   $('go').addEventListener('click', () => {
+    if (broken) return;
     started = input.enabled = true;
     sound.start();
     steps.prepare();
@@ -597,5 +616,5 @@ async function boot() {
 
 boot().catch((e) => {
   console.error(e);
-  $('go').textContent = '読み込めませんでした。再読み込みしてください';
+  giveUp('読み込めませんでした。押すと読み込み直します');
 });

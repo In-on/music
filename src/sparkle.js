@@ -1,3 +1,27 @@
+const DOT = 96;                  // 星の絵の大きさ(px)
+const drawn = new Map();         // 色 -> 星の絵
+/** 四方に光がのびる星と、まわりのにじみ。毎回形から描くと重いので、色ごとに1度だけ描いて使い回す */
+function star(color) {
+  if (drawn.has(color)) return drawn.get(color);
+  const c = document.createElement('canvas'), g = c.getContext('2d'), s = DOT / 2 / 1.4;
+  c.width = c.height = DOT;
+  g.translate(DOT / 2, DOT / 2);
+  g.fillStyle = color;
+  g.globalAlpha = .19;
+  g.beginPath();
+  g.arc(0, 0, s * .95, 0, 7);
+  g.fill();
+  g.globalAlpha = 1;
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const r = i % 2 ? s * .17 : s * 1.35, a = i * Math.PI / 4;
+    g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.fill();
+  drawn.set(color, c);
+  return c;
+}
+
 /** 押したボタンの縁から、小さな星がこぼれるエフェクト。1枚のcanvasにまとめて描く */
 export class Sparkle {
   /** light は、軽さを優先して細かさと星の数を抑える(スマホ) */
@@ -60,18 +84,8 @@ export class Sparkle {
       const s = p.size * (0.45 + 0.55 * Math.abs(Math.sin(p.age * p.blink))) * (1.1 - 0.5 * t);
       const c = Math.cos(p.spin + p.age) * k, n = Math.sin(p.spin + p.age) * k;
       ctx.setTransform(c, n, -n, c, p.x * k, p.y * k);
-      ctx.fillStyle = p.color;
-      ctx.globalAlpha = fade * 0.28;       // まわりのにじみ
-      ctx.beginPath();
-      ctx.arc(0, 0, s * 0.95, 0, 7);
-      ctx.fill();
       ctx.globalAlpha = Math.min(1, fade * 1.5);
-      ctx.beginPath();                     // 四方に光がのびる星
-      for (let i = 0; i < 8; i++) {
-        const r = i % 2 ? s * 0.17 : s * 1.35, a = i * Math.PI / 4;
-        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-      }
-      ctx.fill();
+      ctx.drawImage(star(p.color), -s * 1.4, -s * 1.4, s * 2.8, s * 2.8);
     }
     ctx.globalAlpha = 1;
   }
