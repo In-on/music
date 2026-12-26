@@ -42,7 +42,7 @@ export function perform(notes, song) {
     if (lead) {
       line = line === null ? n.midi : line + (n.midi - line) * .12;
       g += Math.max(-2, Math.min(2, (n.midi - line) * .22));       // 上がるとふくらみ、下がるとしぼむ
-      if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 5;
+      if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 4;
     }
     g += on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5;
     g += (noise(i) - .5) * 1.2;
