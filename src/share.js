@@ -100,12 +100,12 @@ export function scoreCard({ title, marks, back }) {
     c.fill();
   }
   c.globalAlpha = 1;
-  text('音楽ホール', 78, 598, 32, '#ffe9bd', 'left');
+  text('妄想ピアノ', 78, 598, 32, '#ffe9bd', 'left');
   text(SITE.replace(/^https:\/\/|\/$/g, ''), 1122, 598, 26, '#ffcf70', 'right');
   return new Promise((done, fail) => canvas.toBlob((b) => (b ? done(b) : fail(new Error('画像を作れません'))), 'image/png'));
 }
 
-export const message = (title, total) => `「${title}」を弾いて${total}点でした！🎹✨\n#音楽ホール\n`;
+export const message = (title, total) => `「${title}」を弾いて${total}点でした！🎹✨\n#妄想ピアノ\n`;
 
 /**
  * 投稿の画面を開く。投稿するかどうかは、本人がその画面で決める。
