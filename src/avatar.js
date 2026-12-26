@@ -5,14 +5,14 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 // ピアノを弾くペンギン。形は blender/penguin.py、動きは全部ここで付ける。
 // モデルの向き: 顔が +z、本人の左が +x。大きさは SIZE 倍して椅子にのせ、+x(ピアノ)を向かせる
 const SIZE = 0.46;
-const SEAT = { x: -1.33, y: 1.0 - 0.055 * SIZE, z: -7.05 };
+const SEAT = { x: -1.21, y: 1.0 - 0.055 * SIZE, z: -7.05 };
 const KEY_X = -0.835, KEY_Y = 1.235;       // 手が触れる所(白鍵の中ほどの上)
 
 // 骨: [親, 位置]
 const BONES = {
   hip: [null, [0, 0.10, 0]], tail: ['hip', [0, 0.55, -0.30]], chest: ['hip', [0, 0.42, 0]], head: ['chest', [0, 0.86, 0.02]],
   eyeL: ['head', [0.19, 1.118, 0.40]], eyeR: ['head', [-0.19, 1.118, 0.40]],
-  ballL: ['chest', [0.03, 0.665, 0.60]], ballR: ['chest', [-0.03, 0.665, 0.60]],
+  ballL: ['chest', [0.03, 0.665, 0.485]], ballR: ['chest', [-0.03, 0.665, 0.485]],
   footL: ['hip', [0.235, 0.07, 0.24]], footR: ['hip', [-0.235, 0.07, 0.24]],
 };
 const NAMES = Object.keys(BONES), ID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
@@ -30,6 +30,33 @@ function follow(name, x, y, z) {
   return [['chest', 1]];            // えり、フード、留め具
 }
 
+// ケープのすその高さ。[正面から横へ何度, もとの高さ, 腕の上にかぶせた高さ]
+const HEM = [[0, .745, .755], [30, .70, .755], [53, .60, .750], [74, .47, .705], [97, .34, .48], [116, .23, .25], [150, .20, .20], [181, .20, .20]];
+
+/** ケープが腕の上に乗るように、腕の通る所のすそを持ち上げる。p はモデルの座標 */
+export function drape(p) {
+  const a = Math.atan2(Math.abs(p.x), p.z) * 180 / Math.PI, i = Math.max(1, HEM.findIndex(([d]) => d > a)), A = HEM[i - 1], B = HEM[i];
+  const k = (a - A[0]) / (B[0] - A[0]), h = A[1] + (B[1] - A[1]) * k, to = A[2] + (B[2] - A[2]) * k;
+  const s = Math.min(1, Math.max(0, (1 - p.y) / (1 - h))), out = 1 + .5 * (to - h) * ramp(.35, 1, s);     // 腕の分だけ外へもふくらませる
+  p.y += (to - h) * s;
+  p.x *= out;
+  p.z *= out;
+  return p;
+}
+
+// 首との間にすき間ができないよう、前の方を体へ寄せる長さ。[正面から横へ何度, 長さ]
+const FIT = [[0, .115], [22, .112], [48, .078], [75, .030], [105, 0], [181, 0]];
+
+/** えりとケープの前と留め具を、首と胸に沿わせる。hang は留め具から下がるひもとポンポン */
+export function fit(p, hang) {
+  if (hang) { p.z -= FIT[0][1]; return p; }
+  const a = Math.atan2(Math.abs(p.x), p.z) * 180 / Math.PI, i = Math.max(1, FIT.findIndex(([d]) => d > a)), A = FIT[i - 1], B = FIT[i];
+  const r = Math.hypot(p.x, p.z), k = 1 - (A[1] + (B[1] - A[1]) * (a - A[0]) / (B[0] - A[0])) * ramp(.45, .68, p.y) / r;
+  p.x *= a < 22 ? 1 - (1 - k) * a / 22 : k;      // 正面は、横に縮めずまっすぐ寄せる
+  p.z *= k;
+  return p;
+}
+
 /** 目標へなめらかに追いつく値。k が大きいほど速く、d が小さいほど余韻でゆれる */
 class Spring {
   constructor(k, d = 1, x = 0) { this.k = k; this.d = d; this.x = this.to = x; this.v = 0; }
@@ -38,7 +65,7 @@ class Spring {
 
 const RINGS = 26, SEG = 16;
 const shape = (pts, t) => { let i = pts.findIndex(([a]) => a > t); if (i < 0) i = pts.length - 1; const [a, x] = pts[i - 1], [b, y] = pts[i]; return x + (y - x) * ramp(a, b, t); };
-const WIDE = [[0, .090], [.18, .130], [.45, .150], [.72, .142], [.86, .118], [.94, .086], [.985, .046], [1, .008]], THICK = [[0, .066], [.3, .060], [.7, .048], [.93, .034], [1, .005]];
+const WIDE = [[0, .070], [.25, .100], [.5, .126], [.74, .136], [.86, .118], [.94, .086], [.985, .046], [1, .008]], THICK = [[0, .066], [.3, .060], [.7, .048], [.93, .034], [1, .005]];
 
 export class Avatar {
   constructor(world, piano, quality) {
@@ -61,7 +88,7 @@ export class Avatar {
     this.lean = new Spring(5.5, .8); this.slide = new Spring(5, .9); this.nod = new Spring(9, .45); this.bow = new Spring(7, .55);
     this.turn = new Spring(5, .8); this.tilt = new Spring(4, .7); this.ball = new Spring(7, .16); this.ball2 = new Spring(7.6, .16); this.sway = new Spring(4, .4);
     this.lid = 0; this.blink = 2; this.pedal = new Spring(16, .8);
-    this.v = Array.from({ length: 8 }, () => new THREE.Vector3());
+    this.v = Array.from({ length: 9 }, () => new THREE.Vector3());
   }
 
   async load(base) {
@@ -75,6 +102,21 @@ export class Avatar {
       const mat = o.material;
       if (mat.name === 'wing') { this.wingMat ??= this.material(mat); return; }
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld), p = g.attributes.position, n = p.count;
+      const hang = /^(pompom|cord|cap_|brooch|gem|bead)/.test(from);
+      if (hang || /^(cape|trim|collar)/.test(from)) {
+        const shape = /^(cape(?!let)|trim)/.test(from) ? (q) => fit(drape(q)) : (q) => fit(q, hang);
+        const nor = g.attributes.normal, [a, b, c, u, v, w] = Array.from({ length: 6 }, () => new THREE.Vector3());
+        for (let i = 0; i < n; i++) {
+          w.fromBufferAttribute(nor, i);
+          u.set(-w.z, 0, w.x); if (u.lengthSq() < .01) u.set(1, 0, 0); u.normalize();
+          v.crossVectors(w, u);
+          a.fromBufferAttribute(p, i); b.copy(a).addScaledVector(u, .002); c.copy(a).addScaledVector(v, .002);
+          shape(a); shape(b).sub(a); shape(c).sub(a);
+          p.setXYZ(i, a.x, a.y, a.z);
+          b.cross(c).normalize();
+          nor.setXYZ(i, b.x, b.y, b.z);
+        }
+      }
       const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
       for (let i = 0; i < n; i++) follow(from, p.getX(i), p.getY(i), p.getZ(i)).forEach(([b, w], k) => { si[i * 4 + k] = ID[b]; sw[i * 4 + k] = w; });
       g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
@@ -194,7 +236,7 @@ export class Avatar {
       h.last += dt;
       const z = this.piano.state.get(Math.max(21, Math.min(108, Math.round(h.midi))))?.pos[2] ?? SEAT.z;
       const rest = h.last > 3.5;                         // 休んでいる手は、ひざの上へ
-      h.x.to = rest ? -h.side * .30 : THREE.MathUtils.clamp(-(z - SEAT.z) / SIZE, -.98, .98);
+      h.x.to = rest ? -h.side * .30 : THREE.MathUtils.clamp(-(z - SEAT.z) / SIZE, -.88, .88);
       if (!rest && h.x.to * -h.side < .05) h.x.to = h.x.to * .6 - h.side * .05;
       h.press = h.held ? Math.max(.75, h.press * Math.exp(-dt * 5)) : h.press * Math.exp(-dt * 9);
       h.y.to = rest ? -.17 : .115 * (1 - h.press) + (h.last > .5 ? .03 * Math.sin(t * 2.1 + h.side) : 0);
@@ -202,7 +244,7 @@ export class Avatar {
       h.x.update(dt); h.y.update(dt); h.z.update(dt);
     }
     const mid = (l.x.x + r.x.x) / 2, e = this.energy;
-    this.slide.to = mid * .16;
+    this.slide.to = mid * .20;
     this.lean.to = -mid * .17 + playing * (.035 + .05 * e) * Math.sin(t * 1.7);
     this.bow.to = .05 + playing * (.07 + .10 * e + .03 * Math.sin(t * .83));
     this.nod.to = playing * (.12 + .05 * Math.sin(t * 1.7 + .6)) - (playing ? .16 * ramp(.35, .7, e) * Math.max(0, Math.sin(t * .37)) : 0);
@@ -238,17 +280,20 @@ export class Avatar {
   }
 
   reach(h, mesh, chest) {
-    const [S, T, C, P, D, F, N, Q] = this.v, side = -h.side;      // 左手(-1)は模型の +x 側
-    S.set(side * .335, .635 - BONES.chest[1][1], -.02).applyMatrix4(chest.matrixWorld).applyMatrix4(this.unroot);
+    const [S, T, C, P, D, F, N, Q, E] = this.v, side = -h.side;      // 左手(-1)は模型の +x 側
+    // 肩から、ケープのすその下(E)を通って鍵盤へ。E までは体と一緒に動くので、腕がケープを突き抜けない
+    const local = (v, x, y, z) => v.set(side * x, y - BONES.chest[1][1], z).applyMatrix4(chest.matrixWorld).applyMatrix4(this.unroot);
+    local(S, .30, .56, -.02);
+    local(E, .49, .565, .20);
     T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
-    C.addVectors(S, T).multiplyScalar(.5); C.x += side * .17; C.y += .10 + h.y.x * .3; C.z += .02;
+    C.set(side * .47 * .55 + T.x * .45, T.y + .07 + h.y.x * .2, E.z + (T.z - E.z) * .52);
     const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
     const press = h.press * .05;
     for (let i = 0; i < RINGS; i++) {
-      const u = i / (RINGS - 1), a = (1 - u) * (1 - u), c = 2 * u * (1 - u), d = u * u;
-      P.set(a * S.x + c * C.x + d * T.x, a * S.y + c * C.y + d * T.y, a * S.z + c * C.z + d * T.z);
-      D.set((1 - u) * (C.x - S.x) + u * (T.x - C.x), (1 - u) * (C.y - S.y) + u * (T.y - C.y), (1 - u) * (C.z - S.z) + u * (T.z - C.z)).normalize();
-      P.y += .055 * Math.sin(Math.PI * ramp(.55, 1, u)) - press * ramp(.8, 1, u) * .3;       // 手首をふっくら上げ、先を鍵へ下ろす
+      const u = i / (RINGS - 1), m = 1 - u, a = m * m * m, e = 3 * m * m * u, c = 3 * m * u * u, d = u * u * u;
+      P.set(0, 0, 0).addScaledVector(S, a).addScaledVector(E, e).addScaledVector(C, c).addScaledVector(T, d);
+      D.set(0, 0, 0).addScaledVector(S, -m * m).addScaledVector(E, m * m - 2 * m * u).addScaledVector(C, 2 * m * u - u * u).addScaledVector(T, u * u).normalize();
+      P.y += .035 * Math.sin(Math.PI * ramp(.6, 1, u)) - press * ramp(.8, 1, u) * .3;       // 手首をふっくら上げ、先を鍵へ下ろす
       Q.set(side * .55 * (1 - ramp(0, .5, u)), 1, 0);
       F.crossVectors(D, Q).normalize();
       N.crossVectors(F, D).normalize();

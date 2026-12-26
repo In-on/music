@@ -17,7 +17,7 @@ export function groupNotes(notes, tap) {
 }
 
 export class Dream {
-  /** on: { now() 音の時計(秒), strike(midi, vel, いつ) → {release(いつ), cancel()}, show(何番目, 全部で), end(最後まで行ったか) } */
+  /** on: { now() 音の時計(秒), strike(midi, vel, いつ) → {release(いつ), cancel()}, show(何番目, 全部で), tapped() 押されて進んだ, end(最後まで行ったか) } */
   constructor(on) { this.on = on; this.song = null; }
 
   start(song, listen) {
@@ -52,7 +52,11 @@ export class Dream {
   }
 
   /** ボタンが押された */
-  tap() { if (this.song && !this.listen) this.advance(this.on.now()); }
+  tap() {
+    if (!this.song || this.listen) return;
+    this.advance(this.on.now());
+    this.on.tapped?.();
+  }
 
   advance(now) {
     const { groups } = this, g = groups[this.at];

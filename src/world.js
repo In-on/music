@@ -6,6 +6,7 @@ import { Materials, cell, glass } from './materials.js';
 // Viteを通さずに配信されたときは import.meta.env が無く、public フォルダーがそのまま見える
 const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
 const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby', 'backstage'];
+const BENCH_EDGE = -1.12, BENCH_SHIFT = .12;      // この x より手前が椅子。寄せる長さ(m)
 const SEAT_GRID = 13, KEY_GRID = 10;
 
 /** モデルと焼き込んだ光を読み込んで scene に組み立てる */
@@ -53,6 +54,14 @@ export async function loadWorld(renderer, scene, { quality, onProgress }) {
       scene.add(node);
     }
   });
+
+  // 椅子を、弾きやすいようにピアノへ寄せる。椅子はピアノと同じモデルに入っている
+  byName.piano.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position, v = new THREE.Vector3(), back = o.matrixWorld.clone().invert();
+    for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).x < BENCH_EDGE) { v.x += BENCH_SHIFT; v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
+  });
+  for (const b of layout.colliders) if (b.tag === 'bench') { b.x0 += BENCH_SHIFT; b.x1 += BENCH_SHIFT; }
 
   // 同じ形の物(客席・鍵盤)はまとめて描く
   const instances = (name, group, grid, items) => {

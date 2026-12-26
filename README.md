@@ -47,7 +47,9 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
-- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符)
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`audience.js` 採点モードの観客と拍手)
+
+採点モードは、左上のボタン(パソコンでは C キー)で始まる。妄想モードの曲を、お手本(「聴く」の演奏)とのリズムの近さ50点、途切れのなさ30点、速さ20点で採点し、曲ごとの最高点をブラウザの localStorage に残す
 
 ## 変更するとき
 

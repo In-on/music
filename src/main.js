@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Audience } from './audience.js';
 import { Avatar, Stage } from './avatar.js';
 import { Door } from './door.js';
 import { Guide } from './guide.js';
@@ -7,6 +8,7 @@ import { Notes } from './notes.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
+import { Best, Score, pace } from './score.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
 import { Dream } from './dream.js';
@@ -89,6 +91,10 @@ async function boot() {
   scene.add(avatar.root);
   const avatarReady = avatar.load(world.base).then(() => renderer.compileAsync(avatar.root, camera, scene)).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
   let target = null;
+  // 採点モード。home は元のボタンの配置、greeted はステージに出て拍手をもらったか
+  let contest = null, audience = null, store = null;
+  try { store = localStorage; } catch { /* 保存できない環境 */ }
+  const best = new Best(store);
 
   // 音のボタン。n は真ん中のドからの半音、oct はオクターブ(色分けに使う)、x と y は並べる升目
   const STEPS = [0, 2, 4, 5, 7, 9, 11], NAMES = ['ド', 'レ', 'ミ', 'ファ', 'ソ', 'ラ', 'シ'];
@@ -139,17 +145,27 @@ async function boot() {
     });
     return el;
   }
-  function setLayout(name) {
+  /** ボタンの配置を変える。採点モードの間だけの切り替え(keep が false)は保存しない */
+  function setLayout(name, keep = true) {
     halt();
     piano.releaseAll();
     layoutName = name;
-    try { localStorage.setItem('pads', name); } catch { /* 同上 */ }
+    if (keep) {
+      if (contest) contest.home = name;
+      try { localStorage.setItem('pads', name); } catch { /* 同上 */ }
+    }
     pads = new Map(LAYOUTS[name].keys.map((k) => [k.n, pad(k)]));
     $('pads').className = name;
     $('pads').replaceChildren(...pads.values());
-    $('dream').hidden = name !== 'full';
+    tools();
     for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
     shift(0);
+  }
+  /** 曲を選ぶボタンの出し分け。採点モードでは妄想モードの曲だけを選べる */
+  function tools() {
+    $('dream').hidden = layoutName !== 'full' && !contest;
+    $('pick').hidden = !!contest;
+    $('pick').textContent = '♪ 曲を選ぶ';
   }
   /** 開くパネルの id。null なら全部閉じる */
   function panel(id) {
@@ -179,9 +195,8 @@ async function boot() {
     keepAwake(false);
     light([], []);
     $('pads').classList.remove('guided', 'dreaming', 'watch');
-    $('dream').hidden = layoutName !== 'full';
     $('now').hidden = true;
-    $('pick').textContent = '♪ 曲を選ぶ';
+    tools();
   }
   function halt() { if (guide.song) guide.stop(); else if (gap || loading) finish(); dream.stop(); }
 
@@ -205,16 +220,26 @@ async function boot() {
     now: () => sound.ctx.currentTime,
     strike: (midi, vel, at) => piano.strike(midi, vel * (.95 + Math.random() * .08), at),
     show(at, total) { $('now').textContent = `${dream.listen ? '♪' : '✦'} ${dream.song.title}　${Math.round(at / total * 100)}%`; },
+    tapped() {
+      if (!judge) return;
+      const how = judge.tap(performance.now() / 1000);
+      $('now').textContent += '　' + { good: 'ぴったり', fast: '少し早い', slow: '少し遅い', break: '途切れた' }[how];
+    },
     end(finished) {
-      const { title } = dreamed;
+      const { title } = dreamed, scored = judge;
+      judge = null;
       finish();
+      if (finished && scored) { showResult(title, scored.result()); return; }
+      if (finished && contest) audience.applaud(4, .7);
       if (finished) note(dreamListen ? '演奏はここまでです' : `ブラボー！「${title}」を弾ききりました`);
     },
   });
-  let dreamed = null, dreamListen = false;
+  let dreamed = null, dreamListen = false, judge = null;      // judge は採点中の記録
   async function playDream(s, listen) {
     panel(null);
     halt();
+    $('result').hidden = true;
+    audience?.quiet();
     piano.releaseAll();
     dreamed = s;
     dreamListen = listen;
@@ -222,6 +247,7 @@ async function boot() {
     $('now').hidden = false;
     $('now').textContent = '音を準備しています';
     $('dream').hidden = true;
+    $('pick').hidden = false;
     $('pick').textContent = '■ やめる';
     $('pads').classList.add('dreaming');
     $('pads').classList.toggle('watch', listen);
@@ -237,18 +263,71 @@ async function boot() {
     if (!loading || dreamed !== s) return;
     loading = false;
     dream.start(s, listen);
-    if (!listen) $('now').textContent = `${s.title}　好きなボタンをリズムよく押してください`;
+    if (contest && !listen) judge = new Score(pace(dream));
+    if (!listen) $('now').textContent = `${s.title}　${contest ? 'お手本と同じ速さで、途切れずに押してください' : '好きなボタンをリズムよく押してください'}`;
   }
   let loading = false;           // 妄想モードの音を準備している間
   $('dream').addEventListener('click', () => panel($('dreams').hidden ? 'dreams' : null));
+  const rows = new Map();        // 曲名 -> 一覧の行
   for (const s of DREAMS) {
     const li = document.createElement('div');
-    li.innerHTML = `<p>${s.title}<small>${s.by}</small></p><button aria-label="${s.title}を聴く">▶ 聴く</button><button aria-label="${s.title}を妄想モードで弾く">弾く</button>`;
+    li.innerHTML = `<p>${s.title}<b class="best"></b><small>${s.by}</small></p><button aria-label="${s.title}を聴く">▶ 聴く</button><button class="go">弾く</button>`;
     const [hear, go] = li.querySelectorAll('button');
     hear.addEventListener('click', () => playDream(s, true));
     go.addEventListener('click', () => playDream(s, false));
     $('dreamlist').append(li);
+    rows.set(s.title, li);
   }
+  /** 曲名の横の最高点と、ボタンの言葉を今の状態に合わせる */
+  function listScores() {
+    for (const [title, li] of rows) {
+      const top = best.get(title), go = li.querySelector('.go');
+      li.querySelector('.best').textContent = top === null ? '' : `最高${top}点`;
+      go.textContent = contest ? '採点' : '弾く';
+      go.setAttribute('aria-label', title + (contest ? 'を弾いて採点する' : 'を妄想モードで弾く'));
+    }
+    $('dreamhint').textContent = contest ? '「聴く」のお手本と同じリズムと速さで、途切れずに押すほど高得点。最高100点です。どのボタンを押しても大丈夫です。'
+      : 'どのボタンを押しても、お手本どおりの音で曲が進みます。リズムよく押すだけで演奏できます。';
+  }
+  function showResult(title, r) {
+    const before = best.get(title), record = best.put(title, r.total);
+    listScores();
+    panel(null);
+    $('rtitle').textContent = title;
+    $('total').firstElementChild.textContent = r.total;
+    $('rbest').textContent = record ? (before === null ? '初めての記録です' : `最高記録を更新！(前回まで${before}点)`) : `最高${best.get(title)}点`;
+    for (const m of document.querySelectorAll('[data-mark]')) { m.value = r[m.dataset.mark]; m.nextElementSibling.textContent = r[m.dataset.mark]; }
+    $('result').hidden = false;
+    audience.applaud(3.5 + r.total / 33, .4 + r.total / 170);
+  }
+  $('again').addEventListener('click', () => playDream(dreamed, false));
+  $('other').addEventListener('click', () => { $('result').hidden = true; panel('dreams'); });
+  $('shut').addEventListener('click', () => { $('result').hidden = true; });
+
+  /** 採点モードに入る・やめる。入ると舞台裏から始まり、客席に観客が座る */
+  function toggleContest() {
+    if (piano.active) return;
+    if (contest) {
+      layoutName = contest.home;
+      contest = null;
+      audience.show(false);
+      note('採点モードを終わりました');
+    } else {
+      contest = { home: layoutName, greeted: false };
+      audience ??= new Audience(world, scene, quality);
+      audience.prepare(sound);
+      audience.show(true);
+      player.teleport(...layout.spawn);
+      player.yaw = layout.spawnYaw;
+      player.pitch = 0;
+      note('採点モード: ステージに出て、ピアノを弾いてください');
+    }
+    $('contest').textContent = contest ? '採点をやめる' : '採点モード';
+    $('contest').setAttribute('aria-pressed', !!contest);
+    listScores();
+  }
+  listScores();
+  $('contest').addEventListener('click', () => { toggleContest(); $('contest').blur(); if (!phone) input.lock(); });
   const guide = new Guide({
     show(now, next, at, total) {
       light(now, next);
@@ -321,10 +400,11 @@ async function boot() {
     piano.octave = 0;
     resize();
     sound.start();
-    setLayout(layoutName);
-    panel(null);
+    if (contest) setLayout('full', false); else setLayout(layoutName);
+    panel(contest ? 'dreams' : null);
     $('play').hidden = false;
-    note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
+    $('contest').hidden = true;
+    if (!contest) note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
     piano.releaseAll();
@@ -347,7 +427,8 @@ async function boot() {
     player.teleport(...layout.piano.leave);
     player.yaw = -Math.PI / 2;
     player.pitch = -0.1;
-    $('play').hidden = true;
+    $('play').hidden = $('result').hidden = true;
+    $('contest').hidden = false;
     resize();
   }
   function act() {
@@ -363,7 +444,11 @@ async function boot() {
     blur: () => { if (guide.listen || dream.song) halt(); piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who); },
     playing: () => piano.active,
     key: (code, down) => {
-      if (!piano.active) return false;
+      if (!piano.active) {
+        if (code !== 'KeyC') return false;
+        if (down) toggleContest();
+        return true;
+      }
       if (down && (code === 'ArrowLeft' || code === 'ArrowRight')) { shift(code === 'ArrowLeft' ? -1 : 1); return true; }
       if (dream.song && (/^(Key|Digit|Semicolon|Comma|Period)/.test(code) || code === 'Space')) {
         if (down) tapDream(code, null); else untap(code);
@@ -405,7 +490,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -431,6 +516,14 @@ async function boot() {
         const { x, z } = player.pos;
         player.update(dt, a.x, a.z, a.run);
         steps.update(dt, player.pos, Math.hypot(player.pos.x - x, player.pos.z - z));
+      }
+      if (contest) {
+        const { x, y, z } = player.pos;
+        if (!contest.greeted && y > .4 && x > -3.9 && z > -8.4) {
+          contest.greeted = true;
+          audience.applaud(6);
+        }
+        audience.update(dt);
       }
       updateTarget();
       if (ms < 200) avg += (ms - avg) * 0.05;

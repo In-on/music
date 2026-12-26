@@ -1,13 +1,13 @@
 import { highpass } from './sound.js';
 
-// 足音。かかと・つま先が床を打つ音と、板の響き・布のこすれを計算で作る。毎回少しずつ違う音にする
+// 足音。革靴(ローファー)の硬いかかとが「コツッ」と重く当たり、つま先が続く音を計算で作る。毎回少しずつ違う音にする
 const FLOORS = {
   // 床下が空いたステージと舞台裏の板: 低く響く
-  stage: { modes: [[92, 1, .075], [148, .8, .06], [236, .5, .045], [395, .3, .03], [690, .16, .018], [1180, .08, .011]], tap: .5, bright: 3400, rub: .05, level: .34, room: .1 },
+  stage: { modes: [[122, 1, .05], [178, 1.15, .046], [262, .95, .036], [420, .55, .022], [810, .34, .012], [1480, .24, .008], [2450, .13, .005]], tap: .8, bright: 5200, rub: .03, level: .42, room: .13 },
   // 客席まわりの硬い木の床
-  wood: { modes: [[128, .8, .045], [215, .7, .036], [370, .45, .026], [640, .3, .017], [1120, .18, .011], [1900, .09, .007]], tap: .42, bright: 4600, rub: .05, level: .36, room: .12 },
+  wood: { modes: [[138, 1, .042], [205, 1.1, .038], [330, .8, .027], [560, .5, .017], [1020, .36, .010], [1850, .26, .007], [2900, .14, .004]], tap: .85, bright: 6000, rub: .03, level: .42, room: .14 },
   // じゅうたん: 打つ音がこもり、布のこすれが混じる
-  carpet: { modes: [[74, 1, .042], [118, .6, .034], [180, .25, .024]], tap: .07, bright: 750, rub: .1, level: .24, room: .04 },
+  carpet: { modes: [[112, 1, .040], [168, .8, .034], [250, .35, .022]], tap: .1, bright: 1000, rub: .08, level: .40, room: .04 },
 };
 const KINDS = 6;                 // 床ごとに作っておく数
 
@@ -23,7 +23,7 @@ export function floorAt({ x, y, z }) {
 export function makeStep(d, sr, f, rnd = Math.random) {
   const vary = (a) => 1 + (rnd() * 2 - 1) * a;
   // かかと、少し遅れてつま先
-  for (const [at, force, dull] of [[.004, 1, 1], [.004 + .085 * vary(.18), .42 * vary(.25), .7]]) {
+  for (const [at, force, dull] of [[.004, 1, 1], [.004 + .105 * vary(.15), .4 * vary(.25), .8]]) {
     const i0 = Math.floor(at * sr);
     for (const [hz, amp, decay] of f.modes) {
       const w = 2 * Math.PI * hz * vary(.05) / sr, a = amp * force * vary(.3) * .5, k = 1 / (decay * vary(.2) * sr), rise = sr * .0012;
@@ -56,8 +56,8 @@ export class Steps {
   prepare() {
     const { ctx, out } = this.sound;
     if (!ctx || this.bank.stage) return;
-    // 床の低いうなりは、続けて歩くとゴーという雑音に聞こえるので取り除き、コツコツという音だけ残す
-    const cut = highpass(ctx, 210);
+    // 床の低いうなりは、続けて歩くとゴーという雑音に聞こえるので取り除く。靴の重みになる120Hzあたりから上は残す
+    const cut = highpass(ctx, 115);
     cut[1].connect(out);
     this.bus = cut[0];
     for (const [name, f] of Object.entries(FLOORS)) {
