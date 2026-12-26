@@ -2,8 +2,23 @@
 const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
 const FILES = new Map();         // midi -> ファイル名
 for (let o = 1; o <= 7; o++) ['C', 'Ds', 'Fs', 'A'].forEach((n, i) => FILES.set(12 * (o + 1) + i * 3, n + o));
-const LEVEL = 0.9, WET = 1, LIMIT = -9;
+const LEVEL = 0.9, WET = 0.5, LIMIT = -9;
 const TRIM = { 75: 1.3, 81: 1.15, 84: 1.4 };   // 隣より弱く録れている音の補正
+
+/** hz より低い音を取り除く(1オクターブ下がるごとに24dB) */
+function cutLow(d, hz, sr) {
+  const w = 2 * Math.PI * hz / sr, cos = Math.cos(w);
+  for (const q of [0.5412, 1.3066]) {
+    const al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = (1 + cos) / 2 / a0, a1 = -2 * cos / a0, a2 = (1 - al) / a0;
+    let z1 = 0, z2 = 0;
+    for (let i = 0; i < d.length; i++) {
+      const x = d[i], y = b0 * x + z1;
+      z1 = -2 * b0 * x - a1 * y + z2;
+      z2 = b0 * x - a2 * y;
+      d[i] = y;
+    }
+  }
+}
 
 export class PianoSound {
   constructor() {
@@ -50,7 +65,15 @@ export class PianoSound {
     const rev = this.rev = ctx.createConvolver(), wet = this.wet = ctx.createGain();
     rev.buffer = ir;
     wet.gain.value = WET;
-    this.dry.connect(rev).connect(wet).connect(out);
+    // 打鍵の「コツ」という低い成分まで響かせると、風のような雑音になるので、響きには入れない
+    const low = [0.5412, 1.3066].map((q) => {
+      const f = ctx.createBiquadFilter();
+      f.type = 'highpass';
+      f.frequency.value = 280;
+      f.Q.value = 20 * Math.log10(q);
+      return f;
+    });
+    this.dry.connect(low[0]).connect(low[1]).connect(rev).connect(wet).connect(out);
   }
 
   file(root) {
@@ -84,6 +107,7 @@ export class PianoSound {
     ch.forEach((src, c) => {
       const d = buf.getChannelData(c);
       d.set(src.subarray(at, at + n));
+      cutLow(d, Math.min(400, 440 * 2 ** ((root - 69) / 12) * 0.6), sr);   // 録音に入っている、部屋の低いうなりを消す
       for (let i = 0; i < head; i++) d[i] *= i / head;
       for (let i = Math.max(0, Math.floor(n - fade)); i < n; i++) d[i] *= (n - i) / fade;
     });
