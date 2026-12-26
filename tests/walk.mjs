@@ -62,5 +62,5 @@ const count = (from, yaw, sec, run) => {
   return got.length;
 };
 const slow = count([-2.2, 0, 7], N, 4), fast = count([-2.2, 0, 7], N, 2.5, true);
-ok('歩くと毎秒2歩前後、走るともっと速い', slow / 4 > 1.8 && slow / 4 < 2.7 && fast / 2.5 > slow / 4, { slow: slow / 4, fast: fast / 2.5 });
+ok('よちよちと毎秒2〜3歩、走るともっと速い', slow / 4 > 2.2 && slow / 4 < 3.1 && fast / 2.5 > slow / 4, { slow: slow / 4, fast: fast / 2.5 });
 ok('壁に当たっている間は足音が続かない', count([-2.2, 0, -4.4], N, 6) <= 3);

@@ -1,13 +1,14 @@
 import { highpass } from './sound.js';
 
-// 足音。革靴(ローファー)の硬いかかとが「コツッ」と重く当たり、つま先が続く音を計算で作る。毎回少しずつ違う音にする
+// 足音。ペンギンの平たい水かきが、かかと・指の順に「ぺたっ」と床をたたく音を計算で作る。毎回少しずつ違う音にする
 const FLOORS = {
-  // 床下が空いたステージと舞台裏の板: 低く響く
-  stage: { modes: [[122, 1, .05], [178, 1.15, .046], [262, .95, .036], [420, .55, .022], [810, .34, .012], [1480, .24, .008], [2450, .13, .005]], tap: .8, bright: 5200, rub: .03, level: .42, room: .13 },
-  // 客席まわりの硬い木の床
-  wood: { modes: [[138, 1, .042], [205, 1.1, .038], [330, .8, .027], [560, .5, .017], [1020, .36, .010], [1850, .26, .007], [2900, .14, .004]], tap: .85, bright: 6000, rub: .03, level: .42, room: .14 },
-  // じゅうたん: 打つ音がこもり、布のこすれが混じる
-  carpet: { modes: [[112, 1, .040], [168, .8, .034], [250, .35, .022]], tap: .1, bright: 1000, rub: .08, level: .40, room: .04 },
+  // slap 水かきが当たる音の [中心の高さHz, 強さ, 短さ秒]、body 足のやわらかい重みの [始めの高さHz, 終わりの高さHz, 強さ, 短さ秒]、peel 足をはがす音
+  // 床下が空いたステージと舞台裏の板: 板が少し響く
+  stage: { slap: [1500, 1, .017], body: [390, 210, .62, .034], board: [[235, .20, .045], [510, .10, .025]], peel: .055, level: .50, room: .13 },
+  // 客席まわりの硬い木の床: 明るくはっきり
+  wood: { slap: [1850, 1.05, .015], body: [430, 235, .55, .030], board: [[320, .16, .035], [690, .09, .020]], peel: .065, level: .48, room: .14 },
+  // じゅうたん: 「ぽふっ」とこもる
+  carpet: { slap: [620, .55, .022], body: [300, 170, .70, .038], board: [], peel: 0, level: .46, room: .04 },
 };
 const KINDS = 6;                 // 床ごとに作っておく数
 
@@ -21,29 +22,39 @@ export function floorAt({ x, y, z }) {
 
 /** 1歩ぶんの波形。d に書き込む */
 export function makeStep(d, sr, f, rnd = Math.random) {
-  const vary = (a) => 1 + (rnd() * 2 - 1) * a;
-  // かかと、少し遅れてつま先
-  for (const [at, force, dull] of [[.004, 1, 1], [.004 + .105 * vary(.15), .4 * vary(.25), .8]]) {
-    const i0 = Math.floor(at * sr);
-    for (const [hz, amp, decay] of f.modes) {
-      const w = 2 * Math.PI * hz * vary(.05) / sr, a = amp * force * vary(.3) * .5, k = 1 / (decay * vary(.2) * sr), rise = sr * .0012;
-      for (let i = 0; i + i0 < d.length; i++) d[i + i0] += a * Math.sin(w * i) * Math.exp(-i * k) * Math.min(1, i / rise);
+  const vary = (a) => 1 + (rnd() * 2 - 1) * a, TAU = 2 * Math.PI;
+  // かかとが軽く「ぺ」、すぐあとに広い指が「たっ」
+  for (const [at, force, high] of [[.004, .45 * vary(.2), .8], [.004 + .040 * vary(.2), 1, 1]]) {
+    const i0 = Math.floor(at * sr), rise = sr * .0008;
+    // 水かきの平手打ち: 中ほどの高さに山のある短い雑音
+    const [hz, amp, short] = f.slap, w = TAU * Math.min(hz * high * vary(.12), sr * .2) / sr, q = .55;
+    const al = Math.sin(w) / (2 * q), b0 = al / (1 + al), a1 = -2 * Math.cos(w) / (1 + al), a2 = (1 - al) / (1 + al), k = 1 / (short * vary(.2) * sr);
+    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    for (let i = 0; i + i0 < d.length && i < sr * .14; i++) {
+      const x = (rnd() * 2 - 1) * Math.exp(-i * k) * Math.min(1, i / rise), y = b0 * (x - x2) - a1 * y1 - a2 * y2;
+      x2 = x1; x1 = x; y2 = y1; y1 = y;
+      d[i + i0] += y * amp * force * 1.5;
     }
-    // 靴底が当たる短い音
-    const c = 1 - Math.exp(-2 * Math.PI * f.bright * dull * vary(.15) / sr);
-    let l1 = 0, l2 = 0, low = 0;
-    for (let i = 0; i < sr * .04 && i + i0 < d.length; i++) {
-      l1 += ((rnd() * 2 - 1) - l1) * c; l2 += (l1 - l2) * c; low += (l2 - low) * .03;
-      d[i + i0] += (l2 - low) * f.tap * force * 1.6 * Math.exp(-i / (sr * .0055)) * Math.min(1, i / (sr * .0006));
+    // やわらかい足の重み: 高さがすっと下がる「ぽっ」
+    const [from, to, heavy, long] = f.body, up = vary(.08), kb = 1 / (long * vary(.15) * sr);
+    let ph = 0;
+    for (let i = 0; i + i0 < d.length && i < sr * .25; i++) {
+      ph += TAU * (to + (from - to) * Math.exp(-i / (sr * .014))) * up * high ** -.3 / sr;
+      d[i + i0] += Math.sin(ph) * heavy * force * .5 * Math.exp(-i * kb) * Math.min(1, i / (sr * .0015));
+    }
+    for (const [h, a, len] of f.board) {
+      const wb = TAU * h * vary(.05) / sr, kl = 1 / (len * sr);
+      for (let i = 0; i + i0 < d.length; i++) d[i + i0] += Math.sin(wb * i) * a * force * Math.exp(-i * kl) * Math.min(1, i / (sr * .001));
     }
   }
-  // かかとからつま先へ体重が移る間のこすれ
-  let hi = 0, lo = 0;
-  const len = Math.floor(sr * .19);
-  for (let i = 0; i < len && i < d.length; i++) {
-    const r = rnd() * 2 - 1;
-    hi += (r - hi) * .22; lo += (hi - lo) * .05;
-    d[i] += (hi - lo) * f.rub * Math.sin(Math.PI * i / len) ** 2 * (.7 + .3 * Math.sin(i / sr * 160));
+  // 足をはがす、ごく小さな「きゅ」
+  if (f.peel) {
+    const i0 = Math.floor(sr * .15 * vary(.1)), n = Math.floor(sr * .045), base = 720 * vary(.15);
+    let ph = 0;
+    for (let i = 0; i < n && i + i0 < d.length; i++) {
+      ph += TAU * (base + 520 * (i / n) ** 1.5) / sr;
+      d[i + i0] += (Math.sin(ph) + .3 * Math.sin(ph * 2)) * f.peel * Math.sin(Math.PI * i / n) ** 2 * (.8 + .2 * rnd());
+    }
   }
   const fade = Math.floor(sr * .03);
   for (let i = 0; i < fade; i++) d[d.length - 1 - i] *= i / fade;
@@ -56,7 +67,7 @@ export class Steps {
   prepare() {
     const { ctx, out } = this.sound;
     if (!ctx || this.bank.stage) return;
-    // 床の低いうなりは、続けて歩くとゴーという雑音に聞こえるので取り除く。靴の重みになる120Hzあたりから上は残す
+    // 床の低いうなりは、続けて歩くとゴーという雑音に聞こえるので取り除く。足の重みになる170Hzあたりから上は残す
     const cut = highpass(ctx, 115);
     cut[1].connect(out);
     this.bus = cut[0];
@@ -84,7 +95,7 @@ export class Steps {
     this.foot = -this.foot;       // 左右の足
     if (ctx.createStereoPanner) {
       const pan = ctx.createStereoPanner();
-      pan.pan.value = this.foot * .14;
+      pan.pan.value = this.foot * .18;
       g.connect(pan).connect(bus);
     } else g.connect(bus);
     g.connect(room).connect(send);
@@ -101,7 +112,7 @@ export class Steps {
     }
     if (!this.gone) this.gone = .4;                       // 歩き出しの1歩目は早めに
     this.gone += moved;
-    const pace = .42 + v * .2;                            // 速いほど歩幅が広い
+    const pace = .42 + v * .16;                           // よちよち歩き。歩幅は小さく、速いほど少し広い
     if (this.gone < pace) return;
     this.gone = .001;
     this.play(floorAt(pos), Math.min(1.35, .55 + v * .21));

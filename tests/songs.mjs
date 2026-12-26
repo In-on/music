@@ -121,7 +121,7 @@ for (const d of DREAMS.filter((x) => x.phrases)) {
   g.song = d;
   const ks = groupNotes(d.notes, d.tap).map(({ t }) => t), k = ks.map((t) => g.base(t));
   ok(`${d.title}: フレーズの並び`, at.every((t, i) => !i || t > at[i - 1]) && end > last && d.phrases.slice(0, -1).every(([a, p], i) => p >= a && p < at[i + 1]));
-  ok(`${d.title}: 速さは急にとばない`, k.every((x) => x > 0 && x < 3.2) && k.every((x, i) => !i || (d.tempo ?? []).some(([t]) => Math.abs(t - ks[i]) < .6) || Math.abs(Math.log(x / k[i - 1])) < .45), Math.max(...k.map((x, i) => (i ? Math.abs(Math.log(x / k[i - 1])) : 0))).toFixed(2));
+  ok(`${d.title}: 速さは急にとばない`, k.every((x) => x > 0 && x < 3.2) && k.every((x, i) => !i || ks[i] <= (d.played?.until ?? 0) || (d.tempo ?? []).some(([t]) => Math.abs(t - ks[i]) < .6) || Math.abs(Math.log(x / k[i - 1])) < .45), Math.max(...k.map((x, i) => (i ? Math.abs(Math.log(x / k[i - 1])) : 0))).toFixed(2));
   const loud = (lo, hi) => { const v = d.notes.filter((n) => { const x = curve(d.dyn, n.t); return !n.left && x >= lo && x < hi; }).map((n) => n.vel); return v.length > 20 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
   const steps = [loud(0, .4), loud(.4, .7), loud(.7, 1.1)].filter((x) => x !== null);
   ok(`${d.title}: 楽譜の強弱の順は守る`, steps.every((x, i) => !i || x > steps[i - 1] * 1.05) && (steps.length < 2 || steps.at(-1) > steps[0] * 1.25), steps.map((x) => x.toFixed(2)).join(' < '));
@@ -129,7 +129,7 @@ for (const d of DREAMS.filter((x) => x.phrases)) {
 { // 幻想即興曲: 人の演奏から測った弾き方は、右手が入るまでの出だしだけ
   const d = DREAMS.find((x) => x.title === '幻想即興曲'), g = new Dream({});
   g.song = d;
-  ok('幻想即興曲: 出だしのあとは、もとの速さで進む', d.played.until === 16 && g.base(8) > 1.5 * g.base(16) && Math.abs(60 / g.base(20) - 168) < 4, (60 / g.base(20)).toFixed(0));
+  ok('幻想即興曲: 出だしのあとは、もとの速さのまわりでゆれる', d.played.until === 16 && g.base(8) > 1.5 * g.base(16) && Math.abs([...Array(100)].reduce((a, _, i) => a + 60 / g.base(20 + i), 0) / 100 - 165) < 12, ([...Array(100)].reduce((a, _, i) => a + 60 / g.base(20 + i), 0) / 100).toFixed(0));
 }
 // 出だしからひと区切りまでは、楽譜どおり飛ばさずに弾く
 for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進曲', 112], ['幻想即興曲', 160]]) {

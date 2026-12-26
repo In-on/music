@@ -79,6 +79,7 @@ export class Avatar {
     this.root.visible = false;
     this.ready = false;
     this.time = 0;
+    this.glow = { value: 0 };    // くちばしの虹が流れる時刻
     this.energy = 0;             // いまの演奏の激しさ 0〜1
     this.quiet = 9;              // 最後の音からの秒数
     this.hands = [-1, 1].map((side) => ({
@@ -166,16 +167,33 @@ export class Avatar {
     if (rich) { m.sheen = .35; m.sheenColor.set(0x8fb0ff); m.sheenRoughness = .5; }
     const fur = src.name.startsWith('fur_');
     if (fur) { m.emissiveIntensity = .05; m.side = THREE.FrontSide; }
+    const beak = src.name === 'beak';
     m.envMap = this.env;
-    m.envMapIntensity = /gold|gem/.test(src.name) ? 1.8 : 1.75;
+    m.envMapIntensity = beak ? .5 : /gold|gem/.test(src.name) ? 1.8 : 1.75;
+    if (beak) { m.color.set(0x16161c); m.roughness = .3; m.side = THREE.DoubleSide; }     // 模型の面が裏向きなので、両面を描く
     m.onBeforeCompile = (sh) => {
+      if (beak) this.rainbow(sh);
       sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 L = normalize( ( viewMatrix * vec4( -0.25, 0.85, 0.60, 0.0 ) ).xyz ), B = normalize( ( viewMatrix * vec4( 0.5, 0.35, -0.8, 0.0 ) ).xyz );
           float wrap = max( 0.0, ( dot( normal, L ) + 0.25 ) / 1.25 ), rim = pow( 1.0 - max( 0.0, dot( normal, normalize( vViewPosition ) ) ), 3.0 );
           totalEmissiveRadiance += diffuseColor.rgb * ( vec3( 1.0, 0.86, 0.68 ) * wrap * 0.42 + vec3( 0.45, 0.62, 1.0 ) * max( 0.0, dot( normal, B ) ) * 0.14 + vec3( 0.7, 0.8, 1.0 ) * rim * 0.16 ); }`);
     };
-    m.customProgramCacheKey = () => 'avatar';
+    m.customProgramCacheKey = () => (beak ? 'avatar_beak' : 'avatar');
     return m;
+  }
+
+  /** くちばし: 虹色の光の帯がななめに流れ続ける、ゲーミング模様 */
+  rainbow(sh) {
+    sh.uniforms.glow = this.glow;
+    sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest = position;');
+    sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float glow;\nvarying vec3 vRest;')
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { float across = vRest.x * 4.2 + vRest.y * 2.6 - vRest.z * 1.2, hue = fract( across - glow * 0.22 );
+          vec3 c = clamp( abs( fract( hue + vec3( 0.0, 0.6667, 0.3333 ) ) * 6.0 - 3.0 ) - 1.0, 0.0, 1.0 );
+          c = pow( mix( c, vec3( 1.0 ), 0.06 ), vec3( 1.7 ) );
+          float bar = abs( fract( across * 5.0 - glow * 0.5 ) - 0.5 ) * 2.0, line = smoothstep( 0.72, 0.92, bar );
+          float edge = pow( 1.0 - max( 0.0, dot( normal, normalize( vViewPosition ) ) ), 2.0 );
+          totalEmissiveRadiance += c * ( 0.50 + 0.06 * sin( glow * 2.4 ) + 0.40 * line + 0.15 * edge ); }`);
   }
 
   /** 羽(手)。毎回、肩から鍵盤までの曲線に沿って形を作り直す */
@@ -262,6 +280,7 @@ export class Avatar {
   }
 
   pose() {
+    this.glow.value = this.time % 600;
     const b = (n) => this.bones[ID[n]], t = this.time, breathe = Math.sin(t * 1.5) * .006;
     const hip = b('hip'), chest = b('chest'), head = b('head');
     hip.position.set(this.rest.hip[0] + this.slide.x, this.rest.hip[1], this.rest.hip[2]);

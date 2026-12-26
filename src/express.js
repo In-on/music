@@ -149,7 +149,7 @@ export function perform(notes, song) {
       const { gain, wave } = sway(song, t);
       if (lead) {
         g += gain;
-        if (last && !n.light) {
+        if (last && !n.light && !voice) {
           const jump = n.midi - last.midi;
           g += Math.min(1.4, Math.max(0, jump - 4) * .2);                        // 大きく跳び上がった音は、心をこめて
           if (jump === 0 && t - last.t < 1) g -= .7 * (1 - wave) - .5 * wave;     // 同じ音のくり返しを、同じ強さで弾かない
