@@ -65,6 +65,7 @@ export function perform(notes, song) {
       if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 4;
     }
     g += on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5;
+    if (n.light) g -= 4;                                // トリルの細かい音は軽く
     if (hit(sf)) g += 1.5; else if (hit(accent)) g += 2.5;
     g += (noise(i) - .5) * 1.2;
     n.vel = Math.min(1.15, 1.08 * db(g));

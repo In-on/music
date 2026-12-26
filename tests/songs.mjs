@@ -60,14 +60,14 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
 ok('カノン: 出だしの旋律', head('カノン', 8) === '78,76,74,73,71,69,71,73');
 const ground = DREAMS.find((d) => d.title === 'カノン').notes.filter((n) => n.left);
 ok('カノン: 低音は同じ8音のくり返し', ground.length === 73 && ground.every((n, i) => n.t === i && n.midi === [50, 45, 47, 42, 43, 38, 43, 45][i % 8]));
-for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= 115), secs(d) + '秒');
+for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 140 : 115)), secs(d) + '秒');
 ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of DREAMS.filter((x) => x.parts)) {
   const all = readScore(await d.load()), kept = d.parts.reduce((n, [a, b]) => n + all.filter((x) => x.t >= a - .01 && x.t < b - .01).length, 0);
   let at = 0, gap = 0;
   for (const [a, b] of d.parts.slice(0, -1)) { at += b - a; const near = d.notes.map((n) => n.t); gap = Math.max(gap, Math.min(...near.filter((t) => t >= at - .01)) - Math.max(...near.filter((t) => t < at - .01))); }
-  ok(`${d.title}: つなぎ目`, kept === d.notes.length && gap <= 1, `最大の間 ${gap.toFixed(2)}拍`);
+  ok(`${d.title}: つなぎ目`, kept === d.notes.filter((n) => !n.light).length && gap <= 1, `最大の間 ${gap.toFixed(2)}拍`);
 }
 // 強弱が付いている: 強い所と弱い所で、はっきり差がある。旋律は伴奏より大きい
 for (const d of DREAMS) {
@@ -98,7 +98,7 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
 { // 楽譜の強弱記号の位置で、そのとおりの強さになる
   const LEVEL = { ppp: .08, pp: .2, p: .36, mf: .6, f: .8, ff: 1 };
   for (const [title, want] of [
-    ['エリーゼのために', '0 pp, 93.6 pp'], ['幻想即興曲', '9 f, 16 p, 32 p, 48 f, 64 p, 96 p, 136 f, 145 ff, 164 p, 197 ff, 202 p, 205 ff, 222 p, 228 pp, 260 ppp'],
+    ['エリーゼのために', '0 pp, 93.6 pp'], ['幻想即興曲', '9 f, 16 p, 32 p, 48 f, 64 p, 96 p, 136 f, 145 ff, 164 p, 197 p, 208 p, 236 f, 245 ff, 266 p, 269 ff, 286 p, 292 pp, 324 ppp'],
     ['愛の挨拶', '0 mf, 4 p, 60 p, 68 pp, 81 f, 84 mf, 95 pp, 112 pp, 128 p, 136 pp, 144 ff, 151 p, 158 ff, 164 p, 168 pp, 176 ppp, 190 pp'],
     ['月光 第3楽章', '0 p, 32 f, 56 p, 88 f, 104 p, 108.5 f, 112.5 p, 116.5 f, 120.5 p, 144 p, 188 f, 202 ff'], ['ラ・カンパネラ', '0 p, 36 p, 87 ff, 117 ff'],
   ]) {
@@ -107,4 +107,10 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
   }
   const m = DREAMS.find((x) => x.title === '月光 第3楽章'), loud = (t) => Math.max(...m.notes.filter((n) => Math.abs(n.t - t) < .02).map((n) => n.vel));
   ok('月光: sf はその和音だけ強い', [7, 15, 23, 27, 31, 151, 159].every((t) => loud(t) > 1.6 * loud(t - .25) && loud(t) > 1.3 * loud(t + .5)));
+}
+{ // 幻想即興曲: 転調のあとは、出だしの速い部分が小さい音で戻り、そのまま終わりへ続く
+  const d = DREAMS.find((x) => x.title === '幻想即興曲'), key = (a, b) => d.notes.filter((n) => n.t > a - .01 && n.t < b - .01).map((n) => Math.round((n.t - a) * 96) + ':' + n.midi).sort().join();
+  ok('幻想即興曲: 転調のあとに出だしが戻る', key(196, 211) === key(16, 31));
+  const run = (t) => d.notes.filter((n) => !n.left && n.t > t - .01 && n.t < t + .49).map((n) => n.midi).join();
+  ok('幻想即興曲: 転調した所のトリル', run(166) === '70,72,70,72,70' && run(182) === '71,73,71,73,71', run(166) + ' / ' + run(182));
 }

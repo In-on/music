@@ -77,9 +77,19 @@ export function readScore({ data }, parts) {
   });
 }
 
+/** 楽譜の tr の所(拍の一覧)を、1つ上の音と行き来する軽いトリルにする */
+function trill(notes, at = []) {
+  for (const t of at) {
+    const n = notes.filter((x) => !x.left && Math.abs(x.t - t) < .01).sort((a, b) => b.midi - a.midi)[0], step = .5 / 5;
+    n.dur = step;
+    for (let k = 1; k < 5; k++) notes.push({ ...n, t: t + k * step, midi: n.midi + (k % 2 ? 2 : 0), light: true });
+  }
+  return notes;
+}
+
 /** 妄想モードの曲を、弾ける形にする */
 export async function openDream(song) {
-  song.notes ??= perform(readScore(await song.load(), song.parts), song);
+  song.notes ??= perform(trill(readScore(await song.load(), song.parts), song.trill), song);
   return song.notes;
 }
 
@@ -103,12 +113,13 @@ export const DREAMS = [
   },
   {
     title: '幻想即興曲', by: 'ショパン', bpm: 168, tap: 1, load: () => import('./scores/impromptu.js'),
-    parts: [[0, 164], [168, 200], [472, 480], [488, 552]], beats: 4, pedal: 2, low: [[228, 253]], sing: [[48, 64, 0, 3, 4], [64, 80, .25, 4.5, 5], [80, 96, .25, 3, 3.5]],
-    tempo: [[160, 60], [164, 88], [196, 168], [256, 116]],
+    parts: [[0, 164], [168, 200], [408, 480], [488, 552]], beats: 4, pedal: 2, low: [[292, 317]], sing: [[48, 64, 0, 3, 4], [64, 80, .25, 4.5, 5], [80, 96, .25, 3, 3.5]],
+    trill: [166, 182], tempo: [[160, 60], [164, 88], [196, 152], [199, 168], [320, 116]],
     dyn: marks('0 f, 8 >p, 16 p, 24.25 <mf, 26 >p, 28 p, 36 <mf, 40 <f, 42 >mf, 44 >p, 48 f, 64 p, 68 <f, 74 f, 76 >mp, 88 mp, 92.5 >p, 96 p, 104.25 <mf, 106 >p, 108 p, 136 f, 140 <ff, 144 ff,'
-      + '160 p, 160.1 <mp, 162 >p, 164 p, 167 <mf, 170 mf, 172 >p, 175 p, 181.5 <mf, 184 mf, 188 >p, 191 p, 196 ff, 202 p, 205 ff, 212 >p, 222 p, 228 pp, 234 <p, 236 p, 240 >pp, 244 pp, 260 ppp'),
-    sf: [0, 144],
-    breath: [[8, 4, .15], [16, 3, .12], [48, 2, .1], [64, 1, .07], [80, 1.5, .06], [96, 3, .14], [128, 2, .16], [144, 2, .1], [160, 4, .22], [172, 2, .16], [180, 2, .2], [188, 2, .16], [196, 3, .32], [228, 3, .1], [260, 6, .15], [269, 9, .35]],
+      + '160 p, 160.1 <mp, 162 >p, 164 p, 167 <mf, 170 mf, 172 >p, 175 p, 181.5 <mf, 184 mf, 188 >p, 191 p, 192 >pp, 196 p,'
+      + '204.25 <mf, 206 >p, 208 p, 236 f, 240 <ff, 244 ff, 266 p, 269 ff, 276 >p, 286 p, 292 pp, 298 <p, 300 p, 304 >pp, 308 pp, 324 ppp'),
+    sf: [0, 144, 244],
+    breath: [[8, 4, .15], [16, 3, .12], [48, 2, .1], [64, 1, .07], [80, 1.5, .06], [96, 3, .14], [128, 2, .16], [144, 2, .1], [160, 4, .22], [172, 2, .16], [180, 2, .2], [188, 2, .16], [196, 3, .32], [244, 2, .1], [260, 1, .06], [292, 3, .1], [324, 6, .15], [333, 9, .35]],
   },
   {
     title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, load: () => import('./scores/salut.js'), beats: 2,
