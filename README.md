@@ -64,3 +64,5 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 ## 使用した素材
 
 ピアノの音は Alexander Holm さんの [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(ヤマハC5の録音、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))。MP3は Tone.js が配布しているものをそのまま置き、鳴らすときに頭の無音と長い余韻を切り、間の音は速さを変えて作り、残響を足している。
+
+妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省いてあり、強弱は `songs.js` の `openScore` で付けている。

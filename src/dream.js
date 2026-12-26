@@ -24,12 +24,12 @@ export class Dream {
     this.listen = listen;
     this.groups = groupNotes(song.notes, song.tap);
     this.at = 0;
-    this.spb = 60 / song.bpm;     // 1拍の秒数。押す速さに合わせて変わる
+    this.rate = 1;                // 元の速さに対する1拍の長さ。押す速さに合わせて変わる
     this.last = null;
     this.held = [];               // 鳴っている音 {end: 終わる拍, voice}
     this.wait = [];               // このまとまりの、まだ鳴っていない音
     this.on.show(0, this.groups.length);
-    if (listen) { this.origin = this.on.now() + 0.7 - this.groups[0].t * this.spb; this.auto(); }
+    if (listen) { this.due = this.on.now() + 0.7; this.auto(); }
   }
 
   stop() {
@@ -42,24 +42,34 @@ export class Dream {
     this.on.end(false);
   }
 
+  /** その拍での、元の速さの1拍の秒数。tempo は途中で速さが変わる曲の [拍, 速さ] */
+  base(t) {
+    let { bpm } = this.song;
+    for (const [at, b] of this.song.tempo ?? []) if (t >= at - 0.2) bpm = b;
+    return 60 / bpm;
+  }
+
   /** ボタンが押された */
   tap() { if (this.song && !this.listen) this.advance(this.on.now()); }
 
   advance(now) {
-    const { groups, song } = this, g = groups[this.at];
+    const { groups } = this, g = groups[this.at];
     if (!g) return;
     if (this.last !== null && !this.listen) {
       // 押した間隔から速さを読む。長く止まったときは、元の速さのまま待つ
-      const beats = g.t - groups[this.at - 1].t, base = 60 / song.bpm, spb = (now - this.last) / beats;
-      if (spb < base * 2.4) this.spb += (Math.max(base * 0.5, Math.min(base * 1.9, spb)) - this.spb) * 0.55;
+      const before = groups[this.at - 1].t, rate = (now - this.last) / ((g.t - before) * this.base(before));
+      if (rate < 2.4) this.rate += (Math.max(0.5, Math.min(1.9, rate)) - this.rate) * 0.55;
       // 早めに押されたら、残りの細かい音を飛ばさずすぐ鳴らす
       for (const w of this.wait) if (w.at > now + 0.001) {
         w.voice.cancel();
         const voice = this.on.strike(w.n.midi, w.n.vel * 0.8, now);
-        this.held.find((h) => h.voice === w.voice).voice = voice;
+        const h = this.held.find((x) => x.voice === w.voice);
+        if (h) h.voice = voice;
+        else voice.release(now + Math.max(0.06, w.n.dur * this.base(w.n.t) * this.rate));   // すぐ終わる短い音
       }
     }
     this.last = now;
+    const spb = this.base(g.t) * this.rate;
     const next = groups[this.at + 1], until = next ? next.t : Infinity;
     // 楽譜の長さが終わった音を止める。ゆっくり押しても、次を押すまでは響かせておく
     this.held = this.held.filter((h) => {
@@ -69,12 +79,12 @@ export class Dream {
     });
     this.wait = [];
     for (const n of g.notes) {
-      const at = now + (n.t - g.t) * this.spb, end = n.t + n.dur;
+      const at = now + (n.t - g.t) * spb, end = n.t + n.dur;
       // 同じ鍵を打ち直すときは、前の音を止める
       this.held = this.held.filter((h) => { if (h.midi !== n.midi) return true; h.voice.release(at); return false; });
       const voice = this.on.strike(n.midi, n.vel, at);
       this.wait.push({ n, at, voice });
-      if (end < until - 0.02) voice.release(now + (end - g.t) * this.spb);
+      if (end < until - 0.02) voice.release(now + (end - g.t) * spb);
       else this.held.push({ midi: n.midi, end, voice });
     }
     this.at++;
@@ -86,16 +96,19 @@ export class Dream {
       for (const h of this.held) h.voice.release(this.on.now());
       this.song = null;
       this.on.end(true);
-    }, (now - this.on.now() + left * this.spb) * 1000);
+    }, (now - this.on.now() + left * spb) * 1000);
   }
 
   /** 自動演奏。画面の描画で遅れないよう、少し先の時刻を指定して鳴らす */
   auto() {
     const g = this.groups[this.at];
     if (!this.song || !g) return;
-    const at = this.origin + g.t * this.spb, ahead = at - this.on.now() - 0.12;
+    const ahead = this.due - this.on.now() - 0.12;
     if (ahead > 0) { this.timer = setTimeout(() => this.auto(), ahead * 1000); return; }
-    this.advance(Math.max(at, this.on.now()));
-    if (this.at < this.groups.length) this.auto();
+    this.advance(Math.max(this.due, this.on.now()));
+    const next = this.groups[this.at];
+    if (!next) return;
+    this.due += (next.t - g.t) * this.base(g.t);
+    this.auto();
   }
 }

@@ -1,6 +1,6 @@
 // 曲のデータと妄想モードの自動テスト
 import assert from 'node:assert/strict';
-import { SONGS, DREAMS } from '../src/songs.js';
+import { SONGS, DREAMS, openScore } from '../src/songs.js';
 import { Dream, groupNotes } from '../src/dream.js';
 const ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
 const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
@@ -14,7 +14,8 @@ for (const s of canon.steps) { if (Number.isInteger(t) && s.notes.length < 3) th
 ok('カノンの拍の頭にはすべて和音がある', thin === 0 && odd === 0, t + '拍');
 
 for (const s of DREAMS) {
-  ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.1 && Number.isFinite(n.t)), `${s.notes.length}音 ${groupNotes(s.notes, s.tap).length}回`);
+  s.notes ??= openScore(await s.load());
+  ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.2 && Number.isFinite(n.t)), `${s.notes.length}音 ${groupNotes(s.notes, s.tap).length}回`);
   // どんな押し方でも、楽譜の音が全部、順番どおりに1回ずつ鳴る
   for (const pace of [.4, 1, 3]) {
     let now = 0, end = null;
@@ -29,7 +30,7 @@ for (const s of DREAMS) {
     });
     d.start(s, false);
     const g = d.groups;
-    for (let i = 0; i < g.length; i++) { if (i) now += (g[i].t - g[i - 1].t) * 60 / s.bpm * pace; d.tap(); }
+    for (let i = 0; i < g.length; i++) { if (i) now += (g[i].t - g[i - 1].t) * d.base(g[i - 1].t) * pace; d.tap(); }
     clearTimeout(d.timer);
     const played = got.filter((v) => !v.dead);
     assert.equal(played.length, s.notes.length, s.title + pace);
@@ -40,3 +41,11 @@ for (const s of DREAMS) {
   }
 }
 console.log('OK   速く押しても遅く押しても、全部の音が1回ずつ鳴る');
+
+// 楽譜から取り込んだ曲の出だしが、原曲の音と合っているか
+const head = (title, n) => DREAMS.find((d) => d.title === title).notes.filter((x) => !x.left).slice(0, n).map((x) => x.midi).join();
+ok('エリーゼのために: 出だしの音', head('エリーゼのために', 9) === '76,75,76,75,76,71,74,72,69');
+ok('トルコ行進曲: 出だしの音', head('トルコ行進曲', 10) === '71,69,68,69,72,74,72,71,72,76');
+ok('幻想即興曲: 出だしの音', head('幻想即興曲', 8) === '68,69,68,67,68,73,76,75');
+const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = groupNotes(d.notes, d.tap); for (let i = 1; i < e.length; i++) s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); return Math.round(s); };
+for (const d of DREAMS) console.log('    ', d.title, secs(d) + '秒');

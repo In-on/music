@@ -88,5 +88,40 @@ export const SONGS = [
     G4D5 D5 E5 C5 G4D5 E5/.5 F5/.5 E5 C5 G4D5 E5/.5 F5/.5 E5 D5 C5 D5 G4/2 ${joy('G4D5/1.5 C5/.5 C4C5/2')}`) },
 ];
 
-/** 妄想モードの曲。tap は1回押すごとに進む拍 */
-export const DREAMS = SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, notes: s.piano ? s.piano() : widen(s.steps) }));
+/**
+ * 楽譜から取り込んだ曲を開く。楽譜データに強弱は無いので、演奏らしくなるように付ける:
+ * 旋律(右手のいちばん上)を立てて伴奏は控えめに、和音やオクターブが厚い所は強く、高く上がる所はふくらませる
+ */
+export function openScore({ data }) {
+  const notes = [];
+  for (let i = 0, t = 0; i < data.length; i += 4) {
+    t += data[i];
+    notes.push({ t: t / 96, midi: data[i + 1], dur: data[i + 2] / 96, left: data[i + 3] === 1 });
+  }
+  const thick = new Map(), top = new Map();
+  for (const n of notes) {
+    if (n.left) continue;
+    top.set(n.t, Math.max(top.get(n.t) ?? 0, n.midi));
+    const b = Math.floor(n.t / 2);
+    const c = thick.get(b) ?? { at: new Set(), n: 0 };
+    c.at.add(n.t); c.n++;
+    thick.set(b, c);
+  }
+  const chord = (b) => { const c = thick.get(b); return c ? c.n / c.at.size : 1; };
+  for (const n of notes) {
+    const b = Math.floor(n.t / 2);
+    const full = Math.min(1, ((chord(b - 1) + 2 * chord(b) + chord(b + 1)) / 4 - 1) * .8);
+    const rise = Math.max(-.08, Math.min(.12, (n.midi - 72) / 150));
+    const beat = Math.abs(n.t - Math.round(n.t)) < .01 ? .04 : 0;
+    n.vel = n.left ? .46 + .16 * full + beat : (n.midi === top.get(n.t) ? .8 : .58) + .16 * full + rise + beat;
+  }
+  return notes;
+}
+
+/** 妄想モードの曲。tap は1回押すごとに進む拍。load のある曲は、選んだときに楽譜を読み込む */
+export const DREAMS = [
+  { title: 'エリーゼのために', by: 'ベートーヴェン', bpm: 72, tap: .5, load: () => import('./scores/elise.js') },
+  { title: 'トルコ行進曲', by: 'モーツァルト', bpm: 126, tap: 1, load: () => import('./scores/turca.js') },
+  { title: '幻想即興曲', by: 'ショパン', tap: 1, bpm: 168, tempo: [[160, 60], [168, 90], [328, 168], [540, 120]], load: () => import('./scores/impromptu.js') },
+  ...SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, notes: s.piano ? s.piano() : widen(s.steps) })),
+];

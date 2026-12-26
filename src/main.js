@@ -6,7 +6,7 @@ import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Steps } from './steps.js';
-import { SONGS, DREAMS } from './songs.js';
+import { SONGS, DREAMS, openScore } from './songs.js';
 import { Dream } from './dream.js';
 import { Sparkle } from './sparkle.js';
 import { loadWorld } from './world.js';
@@ -221,6 +221,11 @@ async function boot() {
     keepAwake(true);
     // 曲で使う音を先に開く。通信が遅くても、待つのは最長4秒
     loading = true;
+    try { s.notes ??= openScore(await s.load()); } catch {
+      if (loading && dreamed === s) { halt(); note('楽譜を読み込めませんでした。もう一度選んでください'); }
+      return;
+    }
+    if (!loading || dreamed !== s) return;
     await Promise.race([sound.prepare(s.notes.map((n) => n.midi)), new Promise((ok) => setTimeout(ok, 4000))]);
     if (!loading || dreamed !== s) return;
     loading = false;
