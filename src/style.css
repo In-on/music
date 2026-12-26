@@ -43,7 +43,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
   --fit: calc((var(--long) - 2 * var(--side) + var(--g)) / var(--cols)); --Y: calc((var(--short) - 64px - var(--low) + var(--g)) / 3);
   --S: calc(min(var(--fit), var(--Y)) - var(--g)); --X: min(var(--fit), calc(var(--S) * 1.24)); --F: calc(var(--S) * .42);
   position: absolute; left: 50%; transform: translateX(-50%); width: calc(var(--X) * (var(--cols) - 1) + var(--S)); top: 64px; bottom: var(--low); }
-#pads.full { --cols: 8; --g: 6px; --F: calc(var(--S) * .34); }
+/* 3オクターブは、鍵盤のようにすき間なく並べる。余った高さは上下に分ける */
+#pads.full { --cols: 8; --g: 0px; --high: calc((var(--short) - 64px - var(--low)) / 3); --S: min(var(--fit), var(--high)); --X: var(--S); --Y: var(--S); --F: calc(var(--S) * .34); top: calc(64px + (var(--high) - var(--S)) * 1.5); }
 /* 縁の光の色で、オクターブを見分ける */
 #pads button { --c: #ffc861; }
 #pads .o-1 { --c: #4fe3bd; }
@@ -51,6 +52,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #pads .o2 { --c: #b795ff; }
 #play #pads button { position: absolute; left: calc(var(--X) * var(--x)); top: calc(var(--Y) * var(--y)); width: var(--S); height: var(--S); padding: 0; touch-action: none; line-height: 1;
   border: 2px solid #fff; border-radius: 10px; color: #fff; background: rgb(255 255 255 / .24); box-shadow: 0 0 12px 1px var(--c), inset 0 0 12px -1px var(--c); }
+#play #pads.full button:not(.black) { border-width: 1px; border-radius: 0; box-shadow: inset 0 0 14px 1px var(--c); }
 #play #pads button.black { --D: calc(var(--S) * .48); left: calc(var(--X) * var(--x) + (var(--S) - var(--D)) / 2); width: var(--D); height: var(--D); z-index: 1; border-radius: 7px; background: rgb(14 9 8 / .8); box-shadow: 0 0 8px var(--c); }
 #pads button::after { content: ""; position: absolute; inset: calc((var(--S) - var(--Y)) / 2) calc((var(--S) - var(--X)) / 2); }   /* すき間でも反応する */
 #pads button.black::after { inset: -4px; }
