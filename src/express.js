@@ -23,10 +23,11 @@ const db = (x) => 10 ** (x / 20);
 /**
  * 曲(DREAMS の1つ)の弾き方を音に書き込む。vel 強さ、late 遅れ(秒)、dur ペダルで伸びた長さ(拍)。
  * dyn 強弱 [[拍, 0(とても弱い)〜1(とても強い)], …]、beats 1小節の拍、from 最初の小節の頭、
- * pedal 踏みかえる間隔(拍)、low 左手が旋律の所 [[始まり, 終わり], …]、bells 裏の鐘の音を控えめにする所
+ * pedal 踏みかえる間隔(拍)、low 左手が旋律の所 [[始まり, 終わり], …]、bells 裏の鐘の音を控えめにする所、
+ * sing 速い音の中の1つをメロディーとして響かせる所 [始まり, 終わり, 拍の中の位置, 上げる量dB, ほかを下げる量dB]
  */
 export function perform(notes, song) {
-  const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [] } = song;
+  const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [], sing = [] } = song;
   const inside = (list, t) => list.some(([a, b]) => t >= a - .01 && t < b - .01);
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
   // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律。inner は旋律を追いかけるほかの声
@@ -38,9 +39,11 @@ export function perform(notes, song) {
     const loud = curve(dyn, t), beat = (((t - from) % beats) + beats) % beats, on = (x) => Math.abs(beat - x) < .03 || Math.abs(beat - x - beats) < .03;
     let g = -13 * (1 - loud);
     if (!lead) g -= (inside(low, t) ? 7 : n.left ? 5.5 : 4) - 2.5 * loud + (n.left && on(0) ? -2 : 0);
+    const voice = n.left ? null : sing.find(([a, b]) => t >= a - .01 && t < b - .01);
+    if (voice) g += Math.abs(t - Math.floor(t + .01) - voice[2]) < .02 ? voice[3] : -voice[4];
     if (lead) {
       line = line === null ? n.midi : line + (n.midi - line) * .12;
-      g += Math.max(-2, Math.min(2, (n.midi - line) * .22));       // 上がるとふくらみ、下がるとしぼむ
+      if (!voice) g += Math.max(-2, Math.min(2, (n.midi - line) * .22));       // 上がるとふくらみ、下がるとしぼむ
       if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 4;
     }
     g += on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5;

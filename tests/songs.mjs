@@ -89,3 +89,8 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
   const end = right.filter((n) => n.t > 30.9 && n.t < 32.3).map((n) => n.t + ':' + n.midi).join(' ');
   ok('エリーゼのために: シドレミは1回だけ', times === 1 && !/71 .*72 .*74/.test(end), end);
 }
+{ // 幻想即興曲: 同じメロディーの1回目は親指(低い方)、2回目は小指(高い方)が響く
+  const right = DREAMS.find((x) => x.title === '幻想即興曲').notes.filter((n) => !n.left);
+  const at = (from, part) => { const ns = right.filter((n) => n.t > from - .01 && n.t < from + 15.9 && Math.abs(n.t % 1 - part) < .01); return ns.reduce((a, n) => a + n.vel, 0) / ns.length; };
+  ok('幻想即興曲: 2回目は小指にアクセント', at(48, 0) > 1.6 * at(48, .25) && at(64, .25) > 1.8 * at(64, 0), [at(48, 0), at(48, .25), at(64, 0), at(64, .25)].map((v) => v.toFixed(2)).join(' '));
+}
