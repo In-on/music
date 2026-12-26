@@ -1,7 +1,9 @@
 import * as THREE from 'three';
+import { Avatar, Stage } from './avatar.js';
 import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
+import { Notes } from './notes.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
@@ -82,6 +84,10 @@ async function boot() {
   sound.fetchAll();
   const steps = new Steps(sound);
   const piano = new Piano(world, sound);
+  // ピアノを弾くキャラクター。ホールを先に見せ、裏で読み込む。読み込めなくても演奏はできる
+  const avatar = new Avatar(world, piano, quality), stage = new Stage(), notes = new Notes(scene);
+  scene.add(avatar.root);
+  const avatarReady = avatar.load(world.base).then(() => renderer.compileAsync(avatar.root, camera, scene)).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
   let target = null;
 
   // 音のボタン。n は真ん中のドからの半音、oct はオクターブ(色分けに使う)、x と y は並べる升目
@@ -172,7 +178,7 @@ async function boot() {
     loading = false;
     keepAwake(false);
     light([], []);
-    $('pads').classList.remove('guided', 'dreaming');
+    $('pads').classList.remove('guided', 'dreaming', 'watch');
     $('dream').hidden = layoutName !== 'full';
     $('now').hidden = true;
     $('pick').textContent = '♪ 曲を選ぶ';
@@ -218,6 +224,7 @@ async function boot() {
     $('dream').hidden = true;
     $('pick').textContent = '■ やめる';
     $('pads').classList.add('dreaming');
+    $('pads').classList.toggle('watch', listen);
     keepAwake(true);
     // 曲で使う音を先に開く。通信が遅くても、待つのは最長4秒
     loading = true;
@@ -291,7 +298,9 @@ async function boot() {
     sparkle.burst(id, { x: (view.w - box.offsetWidth) / 2 + el.offsetLeft, y: box.offsetTop + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, getComputedStyle(el).getPropertyValue('--c').trim());
   }
   // song は妄想モードの曲が鳴らした音。ボタンを光らせるだけにする
-  piano.onKey = (midi, on, song) => {
+  piano.onKey = (midi, on, song, vel) => {
+    avatar.key(midi, on, vel);
+    if (on && !calm) notes.play(piano.state.get(midi).pos[2], vel);
     const el = pads.get(midi - midiOf(0));
     if (!el) return;
     el.classList.toggle('on', on);
@@ -305,6 +314,9 @@ async function boot() {
 
   function sit() {
     piano.active = true;
+    avatar.show(true);
+    stage.reset();
+    notes.mesh.visible = true;
     input.unlock();
     piano.octave = 0;
     resize();
@@ -329,6 +341,9 @@ async function boot() {
     piano.active = false;
     piano.releaseAll();
     sparkle.clear();
+    avatar.show(false);
+    notes.clear();
+    notes.mesh.visible = false;
     player.teleport(...layout.piano.leave);
     player.yaw = -Math.PI / 2;
     player.pitch = -0.1;
@@ -390,7 +405,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { player, door, piano, sound, steps, guide, dream, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -423,7 +438,12 @@ async function boot() {
     }
     door.update(dt);
     piano.update(dt);
-    if (piano.active) { piano.view(camera); sparkle.update(dt); }
+    if (piano.active) {
+      avatar.update(dt);
+      notes.update(dt);
+      stage.update(dt, camera, avatar.quiet < 4, calm);
+      sparkle.update(dt);
+    }
     else player.apply(camera);
     renderer.render(scene, camera);
   }

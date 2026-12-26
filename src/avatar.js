@@ -1,0 +1,296 @@
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+
+// ピアノを弾くペンギン。形は blender/penguin.py、動きは全部ここで付ける。
+// モデルの向き: 顔が +z、本人の左が +x。大きさは SIZE 倍して椅子にのせ、+x(ピアノ)を向かせる
+const SIZE = 0.56;
+const SEAT = { x: -1.37, y: 1.0 - 0.055 * SIZE, z: -7.05 };
+const KEY_X = -0.835, KEY_Y = 1.235;       // 手が触れる所(白鍵の中ほどの上)
+
+// 骨: [親, 位置]
+const BONES = {
+  hip: [null, [0, 0.10, 0]], tail: ['hip', [0, 0.55, -0.30]], chest: ['hip', [0, 0.42, 0]], head: ['chest', [0, 0.86, 0.02]],
+  eyeL: ['head', [0.19, 1.118, 0.40]], eyeR: ['head', [-0.19, 1.118, 0.40]],
+  ballL: ['chest', [0.03, 0.665, 0.60]], ballR: ['chest', [-0.03, 0.665, 0.60]],
+  footL: ['hip', [0.235, 0.07, 0.24]], footR: ['hip', [-0.235, 0.07, 0.24]],
+};
+const NAMES = Object.keys(BONES), ID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
+const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+/** どの骨にどれだけついて動くか。[[骨, 重み], …] */
+function follow(name, x, y, z) {
+  if (/^(eye|shine)_/.test(name)) return [[name.endsWith('-1') ? 'eyeR' : 'eyeL', 1]];
+  if (name.startsWith('beak')) return [['head', 1]];
+  if (/^(pompom|cord|cap)_/.test(name) && !name.startsWith('cape')) return [[x < 0 ? 'ballR' : 'ballL', 1]];
+  if (name.startsWith('foot')) return [[x < 0 ? 'footR' : 'footL', 1]];
+  const up = ramp(0.22, 0.62, y);
+  if (/^(cape(?!let)|trim)/.test(name)) { const back = (1 - up) * ramp(0.1, 0.5, -z); return [['chest', up], ['tail', back], ['hip', 1 - up - back]]; }
+  if (name === 'body') { const h = ramp(0.74, 1.0, y); return [['head', h], ['chest', up * (1 - h)], ['hip', (1 - up) * (1 - h)]]; }
+  return [['chest', 1]];            // えり、フード、留め具
+}
+
+/** 目標へなめらかに追いつく値。k が大きいほど速く、d が小さいほど余韻でゆれる */
+class Spring {
+  constructor(k, d = 1, x = 0) { this.k = k; this.d = d; this.x = this.to = x; this.v = 0; }
+  update(dt) { this.v += ((this.to - this.x) * this.k * this.k - 2 * this.d * this.k * this.v) * dt; this.x += this.v * dt; return this.x; }
+}
+
+const RINGS = 26, SEG = 16;
+const shape = (pts, t) => { let i = pts.findIndex(([a]) => a > t); if (i < 0) i = pts.length - 1; const [a, x] = pts[i - 1], [b, y] = pts[i]; return x + (y - x) * ramp(a, b, t); };
+const WIDE = [[0, .090], [.18, .130], [.45, .150], [.72, .142], [.86, .118], [.94, .086], [.985, .046], [1, .008]], THICK = [[0, .066], [.3, .060], [.7, .048], [.93, .034], [1, .005]];
+
+export class Avatar {
+  constructor(world, piano, quality) {
+    this.piano = piano;
+    this.env = world.env.hall;
+    this.quality = quality;
+    this.root = new THREE.Group();
+    this.root.position.set(SEAT.x, SEAT.y, SEAT.z);
+    this.root.rotation.y = Math.PI / 2;
+    this.root.scale.setScalar(SIZE);
+    this.root.visible = false;
+    this.ready = false;
+    this.time = 0;
+    this.energy = 0;             // いまの演奏の激しさ 0〜1
+    this.quiet = 9;              // 最後の音からの秒数
+    this.hands = [-1, 1].map((side) => ({
+      side, midi: side < 0 ? 53 : 67, x: new Spring(17, 1), y: new Spring(34, .8, .1), z: new Spring(12, 1), press: 0, held: 0, last: 9, curl: 0,
+    }));
+    this.hold = new Map();       // midi -> その鍵を弾いた手
+    this.lean = new Spring(5.5, .8); this.slide = new Spring(5, .9); this.nod = new Spring(9, .45); this.bow = new Spring(7, .55);
+    this.turn = new Spring(5, .8); this.tilt = new Spring(4, .7); this.ball = new Spring(7, .16); this.ball2 = new Spring(7.6, .16); this.sway = new Spring(4, .4);
+    this.lid = 0; this.blink = 2; this.pedal = new Spring(16, .8);
+    this.v = Array.from({ length: 8 }, () => new THREE.Vector3());
+  }
+
+  async load(base) {
+    const gltf = await new GLTFLoader().loadAsync(base + 'models/penguin.glb');
+    const groups = new Map();
+    gltf.scene.updateMatrixWorld(true);
+    gltf.scene.traverse((o) => {
+      if (!o.isMesh) return;
+      const name = o.name.replace(/_\d+$/, (m) => (/^(eye|shine|foot|pompom|cord|cap|knob|wing)/.test(o.name) && m.length < 3 && !o.parent?.isMesh ? m : '')) || o.name;
+      const from = o.parent && o.parent !== gltf.scene && o.parent.name ? o.parent.name : name;
+      const mat = o.material;
+      if (mat.name === 'wing') { this.wingMat ??= this.material(mat); return; }
+      const g = o.geometry.clone().applyMatrix4(o.matrixWorld), p = g.attributes.position, n = p.count;
+      const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) follow(from, p.getX(i), p.getY(i), p.getZ(i)).forEach(([b, w], k) => { si[i * 4 + k] = ID[b]; sw[i * 4 + k] = w; });
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      if (!groups.has(mat.name)) groups.set(mat.name, { mat, geos: [] });
+      groups.get(mat.name).geos.push(g);
+    });
+    // 骨を組む
+    this.bones = NAMES.map(() => new THREE.Bone());
+    this.rest = {};
+    NAMES.forEach((n, i) => {
+      const [parent, at] = BONES[n], up = parent ? BONES[parent][1] : [0, 0, 0];
+      this.rest[n] = at.map((v, k) => v - up[k]);
+      this.bones[i].position.set(...this.rest[n]);
+      (parent ? this.bones[ID[parent]] : this.root).add(this.bones[i]);
+    });
+    this.root.updateMatrixWorld(true);
+    const inverse = this.root.matrixWorld.clone().invert();
+    const skeleton = new THREE.Skeleton(this.bones, this.bones.map((b) => inverse.clone().multiply(b.matrixWorld).invert()));
+    for (const { mat, geos } of groups.values()) {
+      const m = new THREE.SkinnedMesh(mergeGeometries(geos), this.material(mat));
+      m.frustumCulled = false;
+      m.bind(skeleton, new THREE.Matrix4());
+      m.name = mat.name;
+      m.renderOrder = mat.name.startsWith('fur_') ? 1 + +mat.name.slice(4) * .01 : 0;
+      this.root.add(m);
+    }
+    // 骨の行列は世界の座標で計算されるので、模型の座標に戻す
+    this.unroot = inverse;
+    this.wings = this.hands.map(() => this.wing());
+    this.ready = true;
+    this.update(0.016);
+  }
+
+  /** 会場の光は焼き込みなので、映り込み用の画像を環境光に使い、舞台の照明をひとつ足す */
+  material(src) {
+    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body/.test(src.name);
+    const m = rich ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
+    m.name = 'avatar_' + src.name;
+    for (const k of ['map', 'normalMap', 'roughness', 'metalness', 'side', 'alphaTest', 'emissiveIntensity']) if (src[k] !== undefined && src[k] !== null) m[k] = src[k];
+    m.color.copy(src.color);
+    m.emissive.copy(src.emissive);
+    if (m.map) m.map.anisotropy = 4;
+    if (m.normalMap) m.normalScale.copy(src.normalScale);
+    if (rich) { m.sheen = .35; m.sheenColor.set(0x8fb0ff); m.sheenRoughness = .5; }
+    const fur = src.name.startsWith('fur_');
+    if (fur) { m.emissiveIntensity = .05; m.side = THREE.FrontSide; }
+    m.envMap = this.env;
+    m.envMapIntensity = /gold|gem/.test(src.name) ? 1.8 : 1.75;
+    m.onBeforeCompile = (sh) => {
+      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+        { vec3 L = normalize( ( viewMatrix * vec4( -0.25, 0.85, 0.60, 0.0 ) ).xyz ), B = normalize( ( viewMatrix * vec4( 0.5, 0.35, -0.8, 0.0 ) ).xyz );
+          float wrap = max( 0.0, ( dot( normal, L ) + 0.25 ) / 1.25 ), rim = pow( 1.0 - max( 0.0, dot( normal, normalize( vViewPosition ) ) ), 3.0 );
+          totalEmissiveRadiance += diffuseColor.rgb * ( vec3( 1.0, 0.86, 0.68 ) * wrap * 0.42 + vec3( 0.45, 0.62, 1.0 ) * max( 0.0, dot( normal, B ) ) * 0.14 + vec3( 0.7, 0.8, 1.0 ) * rim * 0.16 ); }`);
+    };
+    m.customProgramCacheKey = () => 'avatar';
+    return m;
+  }
+
+  /** 羽(手)。毎回、肩から鍵盤までの曲線に沿って形を作り直す */
+  wing() {
+    const g = new THREE.BufferGeometry(), n = RINGS * SEG, uv = [], index = [];
+    for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEG; j++) {
+      uv.push(Math.abs(j / SEG * 2 - 1), 1 - i / (RINGS - 1));
+      if (i < RINGS - 1) { const a = i * SEG + j, b = i * SEG + (j + 1) % SEG; index.push(a, b, a + SEG, b, b + SEG, a + SEG); }
+    }
+    g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('normal', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
+    g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    g.setIndex(index);
+    const m = new THREE.Mesh(g, this.wingMat);
+    m.frustumCulled = false;
+    this.root.add(m);
+    return m;
+  }
+
+  /** 鍵が押された・離された */
+  key(midi, on, vel = .6) {
+    if (!on) { const h = this.hold.get(midi); if (h) { h.held = Math.max(0, h.held - 1); this.hold.delete(midi); } return; }
+    // 近い方の手で弾く。左右の手は交差しない
+    const [l, r] = this.hands;
+    const h = Math.abs(midi - l.midi) - (l.last > 1.2 ? 6 : 0) < Math.abs(midi - r.midi) - (r.last > 1.2 ? 6 : 0) ? l : r;
+    h.midi += (midi - h.midi) * (Math.abs(midi - h.midi) > 9 ? .85 : .55);
+    if (l.midi > r.midi - 7) { if (h === l) r.midi = l.midi + 7; else l.midi = r.midi - 7; }
+    if (!this.hold.has(midi)) { h.held++; this.hold.set(midi, h); }
+    h.press = 1;
+    h.last = 0;
+    this.quiet = 0;
+    this.energy += (Math.min(1, vel) - this.energy) * .12;
+    this.nod.v += .30 * vel;
+    this.bow.v += .22 * vel;
+    this.ball.v += (Math.random() - .5) * 2.2 * vel;
+    this.ball2.v += (Math.random() - .5) * 2.2 * vel;
+    if (h === l) this.pedal.v += 1.2;
+  }
+
+  show(on) {
+    this.root.visible = on;
+    if (!on) { this.hold.clear(); for (const h of this.hands) h.held = 0; this.quiet = 9; this.energy = 0; }
+  }
+
+  update(dt) {
+    if (!this.ready) return;
+    const steps = Math.max(1, Math.ceil(dt / .012));
+    for (let i = 0; i < steps; i++) this.move(dt / steps);
+    this.pose();
+  }
+
+  move(dt) {
+    this.time += dt;
+    this.quiet += dt;
+    const t = this.time, [l, r] = this.hands, playing = this.quiet < 2.2 ? 1 : 0;
+    if (!playing) this.energy *= Math.exp(-dt * .8);
+    for (const h of this.hands) {
+      h.last += dt;
+      const z = this.piano.state.get(Math.max(21, Math.min(108, Math.round(h.midi))))?.pos[2] ?? SEAT.z;
+      const rest = h.last > 3.5;                         // 休んでいる手は、ひざの上へ
+      h.x.to = rest ? -h.side * .30 : THREE.MathUtils.clamp(-(z - SEAT.z) / SIZE, -.98, .98);
+      if (!rest && h.x.to * -h.side < .05) h.x.to = h.x.to * .6 - h.side * .05;
+      h.press = h.held ? Math.max(.75, h.press * Math.exp(-dt * 5)) : h.press * Math.exp(-dt * 9);
+      h.y.to = rest ? -.17 : .115 * (1 - h.press) + (h.last > .5 ? .03 * Math.sin(t * 2.1 + h.side) : 0);
+      h.z.to = rest ? -.36 : -.02 * h.press;
+      h.x.update(dt); h.y.update(dt); h.z.update(dt);
+    }
+    const mid = (l.x.x + r.x.x) / 2, e = this.energy;
+    this.slide.to = mid * .16;
+    this.lean.to = -mid * .17 + playing * (.035 + .05 * e) * Math.sin(t * 1.7);
+    this.bow.to = .05 + playing * (.07 + .10 * e + .03 * Math.sin(t * .83));
+    this.nod.to = playing * (.12 + .05 * Math.sin(t * 1.7 + .6)) - (playing ? .16 * ramp(.35, .7, e) * Math.max(0, Math.sin(t * .37)) : 0);
+    this.turn.to = playing ? -mid * -.42 + .10 * Math.sin(t * .61) : .30 * Math.sin(t * .45);
+    this.tilt.to = playing * (.07 + .05 * e) * Math.sin(t * 1.7 + .9) + (playing ? 0 : .06 * Math.sin(t * .6));
+    this.sway.to = this.lean.x * -.9;
+    this.pedal.to = playing ? .10 : 0;
+    this.ball.to = -this.lean.x; this.ball2.to = -this.lean.x;
+    for (const s of [this.slide, this.lean, this.bow, this.nod, this.turn, this.tilt, this.sway, this.ball, this.ball2, this.pedal]) s.update(dt);
+    // まばたき。静かな曲では、うっとり目を閉じる
+    this.blink -= dt;
+    if (this.blink < -.14) this.blink = 1.8 + Math.random() * 3.2;
+    const dreamy = playing && e < .42 && Math.sin(t * .29) > .55;
+    this.lid += ((this.blink < 0 || dreamy ? 1 : 0) - this.lid) * (1 - Math.exp(-dt * (dreamy ? 9 : 34)));
+  }
+
+  pose() {
+    const b = (n) => this.bones[ID[n]], t = this.time, breathe = Math.sin(t * 1.5) * .006;
+    const hip = b('hip'), chest = b('chest'), head = b('head');
+    hip.position.set(this.rest.hip[0] + this.slide.x, this.rest.hip[1], this.rest.hip[2]);
+    hip.rotation.set(this.bow.x * .35, 0, this.lean.x * .45);
+    chest.rotation.set(this.bow.x * .65, this.turn.x * .22, this.lean.x * .55);
+    chest.scale.setScalar(1 + breathe);
+    head.rotation.set(this.nod.x, this.turn.x, this.tilt.x, 'YXZ');
+    b('tail').rotation.set(-this.bow.x * .35, 0, this.sway.x * .5);
+    b('ballL').rotation.set(-this.bow.x - .04 + this.ball.x * .25, 0, this.ball.x * .8 - this.lean.x);
+    b('ballR').rotation.set(-this.bow.x - .04 + this.ball2.x * .25, 0, this.ball2.x * .8 - this.lean.x);
+    b('footL').rotation.set(.38 + .05 * Math.sin(t * 1.7), 0, 0);
+    b('footR').rotation.set(.38 + this.pedal.x, 0, 0);
+    for (const n of ['eyeL', 'eyeR']) b(n).scale.set(1 + this.lid * .06, 1 - this.lid * .90, 1);
+    this.root.updateMatrixWorld(true);
+    this.hands.forEach((h, i) => this.reach(h, this.wings[i], chest));
+  }
+
+  reach(h, mesh, chest) {
+    const [S, T, C, P, D, F, N, Q] = this.v, side = -h.side;      // 左手(-1)は模型の +x 側
+    S.set(side * .335, .635 - BONES.chest[1][1], -.02).applyMatrix4(chest.matrixWorld).applyMatrix4(this.unroot);
+    T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
+    C.addVectors(S, T).multiplyScalar(.5); C.x += side * .17; C.y += .10 + h.y.x * .3; C.z += .02;
+    const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
+    const press = h.press * .05;
+    for (let i = 0; i < RINGS; i++) {
+      const u = i / (RINGS - 1), a = (1 - u) * (1 - u), c = 2 * u * (1 - u), d = u * u;
+      P.set(a * S.x + c * C.x + d * T.x, a * S.y + c * C.y + d * T.y, a * S.z + c * C.z + d * T.z);
+      D.set((1 - u) * (C.x - S.x) + u * (T.x - C.x), (1 - u) * (C.y - S.y) + u * (T.y - C.y), (1 - u) * (C.z - S.z) + u * (T.z - C.z)).normalize();
+      P.y += .055 * Math.sin(Math.PI * ramp(.55, 1, u)) - press * ramp(.8, 1, u) * .3;       // 手首をふっくら上げ、先を鍵へ下ろす
+      Q.set(side * .55 * (1 - ramp(0, .5, u)), 1, 0);
+      F.crossVectors(D, Q).normalize();
+      N.crossVectors(F, D).normalize();
+      const w = shape(WIDE, u + 1e-4), k = shape(THICK, u + 1e-4);
+      for (let j = 0; j < SEG; j++) {
+        const g = j / SEG * Math.PI * 2, x = Math.cos(g), y = Math.sin(g), at = i * SEG + j;
+        pos.setXYZ(at, P.x + F.x * x * w + N.x * y * k, P.y + F.y * x * w + N.y * y * k, P.z + F.z * x * w + N.z * y * k);
+        const nx = x * k, ny = y * w, len = Math.hypot(nx, ny) || 1, tip = u > .9 ? (u - .9) * 7 : 0;
+        nor.setXYZ(at, (F.x * nx + N.x * ny) / len + D.x * tip, (F.y * nx + N.y * ny) / len + D.y * tip, (F.z * nx + N.z * ny) / len + D.z * tip);
+      }
+    }
+    pos.needsUpdate = nor.needsUpdate = true;
+  }
+}
+
+/** 演奏中の姿を、角度を変えながら映すカメラ */
+export class Stage {
+  // [向き(度。0 がピアノ側の正面、90 が客席側、180 が背中), 高さ(度), 距離, 狙う点の x, y, z のずれ, 秒]
+  static SHOTS = [
+    [62, 14, 2.2, .22, .30, 0, 8], [48, 16, 1.75, .18, .30, 0, 8], [25, 26, 1.7, .10, .28, 0, 8], [68, 8, 1.4, .16, .24, 0, 8], [112, 9, 2.0, .24, .26, 0, 9], [150, 24, 2.6, .30, .12, 0, 8],
+    [205, 34, 2.7, .40, .02, 0, 8], [262, 22, 1.6, .18, .26, 0, 8], [308, 18, 1.55, .14, .28, 0, 9], [280, 34, 2.3, .30, .12, 0, 8], [200, 40, 3.0, .45, .0, 0, 8], [128, 12, 3.1, .45, .25, 0, 9],
+  ];
+
+  constructor() { this.home = [150, 30, 2.75, .34, .10, 0]; this.reset(); }
+
+  reset() { this.now = [...this.home]; this.i = -1; this.left = 0; this.from = this.to = this.home; this.t = 1; this.span = 1; }
+
+  update(dt, camera, playing, still) {
+    if (playing && !still) {
+      this.left -= dt;
+      if (this.left <= 0) { this.i = (this.i + 1) % Stage.SHOTS.length; this.go(Stage.SHOTS[this.i], this.left = Stage.SHOTS[this.i][6]); }
+    } else if (this.i >= 0) { this.i = -1; this.left = 0; this.go(this.home, 5); }
+    this.t = Math.min(1, this.t + dt / this.span);
+    // 次の角度へずっとゆっくり動き続ける。両端は少しだけゆるめる
+    const k = this.t * .45 + ramp(0, 1, this.t) * .55;
+    for (let i = 0; i < 6; i++) this.now[i] = this.from[i] + (this.to[i] - this.from[i]) * k;
+    const [az, el, d, x, y, z] = this.now, a = az * Math.PI / 180, e = el * Math.PI / 180;
+    const wide = Math.max(1, 1.25 / camera.aspect), D = d * wide, cx = SEAT.x + x, cy = 1.32 + y, cz = SEAT.z + z;
+    camera.position.set(cx + Math.cos(a) * Math.cos(e) * D, cy + Math.sin(e) * D, Math.max(-8.35, cz + Math.sin(a) * Math.cos(e) * D));
+    camera.lookAt(cx, cy, cz);
+    if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
+  }
+
+  go(shot, seconds) { this.from = [...this.now]; this.to = shot; this.t = 0; this.span = seconds; }
+}

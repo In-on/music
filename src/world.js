@@ -40,7 +40,7 @@ export async function loadWorld(renderer, scene, { quality, onProgress }) {
     },
   });
 
-  const world = { layout, doors: [] };
+  const world = { layout, env, base: BASE, doors: [] };
   const byName = {};
   files.forEach((f, i) => {
     const group = GLB[i];

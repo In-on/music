@@ -109,4 +109,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 .panel .hint { margin: 0; font-size: 13px; line-height: 1.55; }
 /* 妄想モード: 曲の音のボタンは色の光、押したボタンは白く光る */
 #play #pads.dreaming button.on:not(.tap) { background: color-mix(in srgb, var(--c) 45%, transparent); color: #fff; box-shadow: 0 0 20px 2px var(--c); }
+/* 演奏する姿が見えるよう、曲の間はボタンを薄くする。聴くだけのときはほとんど消す */
+#play #pads.dreaming button:not(.tap, .on) { opacity: .38; }
+#pads { transition: opacity .8s; }
+#pads.watch { opacity: .10; }
 #pads.dreaming .on:not(.tap) span { text-shadow: 0 1px 3px #000; }

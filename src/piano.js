@@ -31,7 +31,7 @@ export class Piano {
     if (!this.state.has(midi)) return;
     this.state.get(midi).held++;
     this.stops.set(who, { midi, stop: this.sound.play(midi, ring, vel) });
-    this.onKey?.(midi, true);
+    this.onKey?.(midi, true, false, vel);
   }
 
   release(who) {
@@ -56,7 +56,7 @@ export class Piano {
       clearTimeout(timer);
       if (down && s && !--s.held) this.onKey?.(midi, false, true);
     };
-    const timer = later(at, () => { down = true; if (s) { s.held++; this.onKey?.(midi, true, true); } });
+    const timer = later(at, () => { down = true; if (s) { s.held++; this.onKey?.(midi, true, true, vel); } });
     return {
       release: (t) => { stop(Math.max(t, at)); later(Math.max(t, at + 0.09), lift); },
       cancel: () => { stop.cancel(); lift(); },
@@ -70,14 +70,6 @@ export class Piano {
     if (i < 0) return false;
     if (down) this.press(code, 60 + 12 * this.octave + i); else this.release(code);
     return true;
-  }
-
-  /** 椅子の斜め後ろから、ピアノを画面の上半分に収めるカメラ */
-  view(camera) {
-    camera.position.set(this.at.x - 1.75, 2.75, this.at.z - 0.95);
-    camera.lookAt(this.at.x + 0.25, 0.62, this.at.z);
-    camera.fov = 2 * Math.atan(Math.max(0.62, 0.8 / camera.aspect)) * 180 / Math.PI;
-    camera.updateProjectionMatrix();
   }
 
   /** 画面上の位置(-1..1)にある鍵。無ければ null */
