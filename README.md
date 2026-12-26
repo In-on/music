@@ -78,4 +78,6 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 ラ・カンパネラ(リスト)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/36690) にあるパブリックドメインの楽譜(Augener 社、E. Pauer 版)の画像を見て、冒頭と終わりの部分を書き写した短い版。`tools/campanella.txt` を `tools/notes.py` で `src/scores/campanella.js` にする。
 
+ハンガリー舞曲 第5番(ブラームス)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/103981) にあるパブリックドメインの楽譜(作曲者自身のピアノ独奏版、Breitkopf & Härtel 社の全集 第15巻)の画像を見て書き写したもの。`tools/hungarian.txt` を `tools/notes.py` で `src/scores/hungarian.js` にする。くり返しは少し省き、`songs.js` の `parts` で並べている。
+
 妄想モードのカノン(パッヘルベル)は、Mutopia Project の [#2047](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2047)(バイオリン3つと低音の原曲、Michael Fischer v. Mollard さん入力、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))をピアノ独奏に編曲したもの。`tools/canon.py` で3〜8、11〜12、15〜22小節を選んで並べ、右手に1つ目と2つ目のバイオリン、左手に低音の和音の分散和音を置いた。速さと強弱の流れは、演奏動画を測って近づけた。できた `src/scores/canon.js` も同じ CC BY 4.0 で配布する。

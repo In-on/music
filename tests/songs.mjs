@@ -82,8 +82,16 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
   ok('カノン: 低音は同じ8音のくり返しで、分散和音が途切れない', Array.from({ length: 256 }, (_, i) => i / 4).every((t) => beat(t).length) && Array.from({ length: 64 }, (_, i) => i).every((i) => beat(i).every((n) => n.midi % 12 === [2, 9, 11, 6, 7, 2, 7, 9][i % 8])));
   ok('カノン: 右手は片手で届く', [...new Set(notes.map((n) => n.t))].every((t) => { const m = notes.filter((n) => n.t === t && !n.left).map((n) => n.midi); return m.length <= 4 && (!m.length || Math.max(...m) - Math.min(...m) <= 16); }));
 }
+{ // 楽譜から書き写した主題と、くり返しの並び
+  const { notes } = DREAMS.find((d) => d.title === 'ハンガリー舞曲 第5番');
+  const tops = (from, to) => { const m = new Map(); for (const n of notes) if (!n.left && n.t > from - .01 && n.t < to - .01) { const k = Math.round(n.t * 24); m.set(k, Math.max(m.get(k) ?? 0, n.midi)); } return [...m].sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(); };
+  const theme = '61,66,69,66,65,66,68,66,62,64,66,61';
+  ok('ハンガリー舞曲: 主題の旋律と、その戻り', tops(0, 12) === theme && tops(152, 164) === theme, tops(0, 12));
+  ok('ハンガリー舞曲: Vivace の頭のくり返し', tops(96, 108) === tops(108, 120) && tops(96, 98) === '78,73,73,73', tops(96, 98));
+  ok('ハンガリー舞曲: 左手は低音のあとに和音', [0, 2, 4, 6].every((t) => notes.filter((n) => n.left && Math.abs(n.t - t) < .01).length === 1 && notes.filter((n) => n.left && n.t > t + .4 && n.t < t + .6).length === 3));
+}
 for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 140 : 115)), secs(d) + '秒');
-ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン');
+ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン,ハンガリー舞曲 第5番');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of DREAMS.filter((x) => x.parts)) {
   const all = readScore(await d.load()), kept = d.parts.reduce((n, [a, b]) => n + all.filter((x) => x.t >= a - .01 && x.t < b - .01).length, 0);
@@ -124,6 +132,7 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
     ['トルコ行進曲', '0 p, 16 mp, 32 p, 39.6 p, 48 f, 64 p, 73 p, 80 f, 96 p, 109 p, 112 f, 153 f, 154 p, 168 f, 189 ff'],
     ['愛の挨拶', '0 mf, 4 p, 60 p, 68 pp, 81 f, 84 mf, 95 pp, 112 pp, 128 p, 136 pp, 144 ff, 151 p, 158 ff, 164 p, 168 pp, 176 ppp, 190 pp'],
     ['月光 第3楽章', '0 p, 32 f, 56 p, 88 f, 104 p, 108.5 f, 112.5 p, 116.5 f, 120.5 p, 144 p, 188 f, 202 ff'], ['ラ・カンパネラ', '0 p, 36 p, 87 ff, 117 ff'],
+    ['ハンガリー舞曲 第5番', '0 f, 24 p, 32 f, 56 p, 64 f, 80 p, 88 f, 96 f, 120 p, 140 p, 152 f, 176 p, 184 f, 200 p, 208 f, 219 f'],
   ]) {
     const d = DREAMS.find((x) => x.title === title), bad = want.split(', ').filter((x) => { const [at, l] = x.split(' '); return Math.abs(curve(d.dyn, +at) - LEVEL[l]) > (title === '幻想即興曲' && at === '9' ? .1 : .02); });
     ok(title + ': 強弱記号どおり', !bad.length, bad.join());
