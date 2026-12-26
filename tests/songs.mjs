@@ -75,7 +75,7 @@ for (const d of DREAMS) {
   ok(`${d.title}: 強弱`, range > 8 && avg(d.notes) > .3 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
 }
 // 出だしからひと区切りまでは、楽譜どおり飛ばさずに弾く
-for (const [title, end] of [['エリーゼのために', 59], ['幻想即興曲', 160]]) {
+for (const [title, end] of [['エリーゼのために', 59], ['トルコ行進曲', 112], ['幻想即興曲', 160]]) {
   const d = DREAMS.find((x) => x.title === title), key = (ns) => ns.filter((n) => n.t < end - .1).map((n) => n.t.toFixed(3) + ':' + n.midi).sort().join();
   ok(`${title}: 最初の部分はカットなし`, key(d.notes) === key(readScore(await d.load())));
 }
