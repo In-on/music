@@ -1,37 +1,97 @@
-// 音源ファイルを使わず、倍音を重ねてピアノらしい音を作る
+// グランドピアノ(ヤマハC5)を短3度おきに録音した Salamander Grand Piano を鳴らす。間の音は近い録音の速さを変えて作る
+const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
+const FILES = new Map();         // midi -> ファイル名
+for (let o = 1; o <= 7; o++) ['C', 'Ds', 'Fs', 'A'].forEach((n, i) => FILES.set(12 * (o + 1) + i * 3, n + o));
+const LEVEL = 0.9, WET = 1, LIMIT = -9;
+const TRIM = { 75: 1.3, 81: 1.15, 84: 1.4 };   // 隣より弱く録れている音の補正
+
 export class PianoSound {
-  constructor() { this.notes = new Map(); }
+  constructor() {
+    this.notes = new Map();      // 計算で作った音
+    this.files = new Map();      // 録音の midi -> 届いたファイル(Promise)
+    this.taps = new Map();       // 録音の midi -> 鳴らせる状態の音
+    this.queue = Promise.resolve();
+  }
 
   // スマホでは画面に触れた瞬間にしか音を始められないので、最初の操作で呼ぶ
   start() {
     if (this.ctx) { this.ctx.resume(); return; }
     // iPhoneの消音モードでも鳴るようにする(対応しているiOSのみ)
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    const ctx = this.ctx = new (window.AudioContext || window.webkitAudioContext)();
-    const out = ctx.createDynamicsCompressor();
+    this.connect(new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
+    this.prepare(Array.from({ length: 25 }, (_, i) => 60 + i));   // ピアノに着くまでに、最初に使う音を開いておく
+  }
+
+  connect(ctx) {
+    this.ctx = ctx;
+    // 和音で割れないようにだけ抑え、弾いた瞬間の強さは残す
+    const out = this.out = ctx.createDynamicsCompressor();
+    out.threshold.value = LIMIT;
+    out.knee.value = 8;
+    out.ratio.value = 6;
+    out.attack.value = 0.004;
+    out.release.value = 0.2;
     out.connect(ctx.destination);
     this.dry = ctx.createGain();
-    this.dry.gain.value = 0.55;
+    this.dry.gain.value = LEVEL;
     this.dry.connect(out);
-    // 小ホールの残響
-    const len = ctx.sampleRate * 1.9;
-    const ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    // 小ホールの残響。高い音ほど早く消える
+    const sr = ctx.sampleRate, len = Math.floor(sr * 1.9), pre = Math.floor(sr * 0.014);
+    const ir = ctx.createBuffer(2, len, sr);
     for (let c = 0; c < 2; c++) {
       const d = ir.getChannelData(c);
       let lp = 0;
-      for (let i = 0; i < len; i++) {
-        const t = i / len;
-        lp += ((Math.random() * 2 - 1) - lp) * (0.55 - 0.4 * t);
-        d[i] = lp * Math.exp(-6 * t) * (i < 500 ? i / 500 : 1);
+      for (let i = pre; i < len; i++) {
+        const t = (i - pre) / len;
+        lp += ((Math.random() * 2 - 1) - lp) * (0.5 - 0.42 * Math.sqrt(t));
+        d[i] = lp * Math.exp(-6.5 * t) * Math.min(1, (i - pre) / 400);
       }
     }
-    const rev = ctx.createConvolver(), wet = ctx.createGain();
+    const rev = this.rev = ctx.createConvolver(), wet = this.wet = ctx.createGain();
     rev.buffer = ir;
-    wet.gain.value = 0.32;
+    wet.gain.value = WET;
     this.dry.connect(rev).connect(wet).connect(out);
   }
 
-  buffer(midi) {
+  file(root) {
+    if (!this.files.has(root)) {
+      this.files.set(root, fetch(`${BASE}piano/${FILES.get(root)}.mp3`).then((r) => {
+        if (!r.ok) throw new Error(r.status);
+        return r.arrayBuffer();
+      }).catch(() => { this.files.delete(root); return null; }));   // 次に必要になったとき取り直す
+    }
+    return this.files.get(root);
+  }
+
+  /** 通信だけ先に済ませる。真ん中の音から順に */
+  async fetchAll() {
+    for (const root of [...FILES.keys()].sort((a, b) => Math.abs(a - 72) - Math.abs(b - 72))) await this.file(root);
+  }
+
+  async decode(root) {
+    if (this.taps.has(root)) return;
+    const data = await this.file(root);
+    if (!data) return;
+    const full = await this.ctx.decodeAudioData(data.slice(0));
+    const sr = full.sampleRate, ch = [0, 1].map((c) => full.getChannelData(Math.min(c, full.numberOfChannels - 1)));
+    let peak = 0, from = 0;
+    for (let i = 0; i < full.length; i++) peak = Math.max(peak, Math.abs(ch[0][i]));
+    while (Math.abs(ch[0][from]) < peak * 0.02 && Math.abs(ch[1][from]) < peak * 0.02) from++;
+    // 頭の無音を切って押した瞬間に鳴らし、長すぎる余韻も切ってスマホのメモリを抑える
+    const head = Math.floor(sr * 0.002), at = Math.max(0, from - head);
+    const n = Math.min(full.length - at, Math.floor(sr * (root < 48 ? 10 : root < 72 ? 8 : 6))), fade = sr * 1.5;
+    const buf = this.ctx.createBuffer(2, n, sr);
+    ch.forEach((src, c) => {
+      const d = buf.getChannelData(c);
+      d.set(src.subarray(at, at + n));
+      for (let i = 0; i < head; i++) d[i] *= i / head;
+      for (let i = Math.max(0, Math.floor(n - fade)); i < n; i++) d[i] *= (n - i) / fade;
+    });
+    this.taps.set(root, buf);
+  }
+
+  /** 録音が届いていないときの代わり。倍音を重ねて作る */
+  synth(midi) {
     if (this.notes.has(midi)) return this.notes.get(midi);
     const sr = this.ctx.sampleRate;
     const f0 = 440 * 2 ** ((midi - 69) / 12);
@@ -62,19 +122,34 @@ export class PianoSound {
     return buf;
   }
 
-  /** 弾いた瞬間に遅れないよう、音を先に作っておく */
+  static root(midi) { return Math.max(24, Math.min(105, Math.round(midi / 3) * 3)); }
+
+  /** 弾いた瞬間に遅れないよう、使う音を先に開いておく */
   prepare(midis) {
-    const next = () => { if (this.ctx && midis.length) { this.buffer(midis.shift()); setTimeout(next, 10); } };
-    next();
+    if (!this.ctx) return this.queue;
+    for (const root of new Set(midis.map(PianoSound.root))) this.queue = this.queue.then(() => this.decode(root)).catch(() => {});
+    return this.queue;
   }
 
-  play(midi, ring = 0.12) {
+  /** ring は離したあと弦が止まるまでの長さ(秒)、vel は強さ(1が標準) */
+  play(midi, ring = 0.12, vel = 1, when = 0) {
     const { ctx } = this;
     if (!ctx) return () => {};
+    // ちょうどの録音がまだなら、5半音以内の録音で代える
+    const want = PianoSound.root(midi);
+    const root = [0, -3, 3].map((d) => want + d).find((r) => this.taps.has(r));
     const src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = this.buffer(midi);
+    if (root === undefined) {
+      if (!this.notes.has(midi)) this.synth(midi);
+      src.buffer = this.notes.get(midi);
+      g.gain.value = 0.45 * vel;
+    } else {
+      src.buffer = this.taps.get(root);
+      g.gain.value = vel * (TRIM[root] ?? 1);
+      src.playbackRate.value = 2 ** ((midi - root) / 12);
+    }
     src.connect(g).connect(this.dry);
-    src.start();
-    return () => { g.gain.setTargetAtTime(0, ctx.currentTime, ring); src.stop(ctx.currentTime + ring * 8); };
+    src.start(when);
+    return (at = ctx.currentTime) => { g.gain.setTargetAtTime(0, at, ring); src.stop(at + ring * 8); };
   }
 }

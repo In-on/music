@@ -1,0 +1,5 @@
+Salamander Grand Piano V2 (Yamaha C5)
+Author: Alexander Holm
+License: CC BY 3.0  https://creativecommons.org/licenses/by/3.0/
+Source: https://github.com/Tonejs/audio/tree/master/salamander (MP3, unmodified)
+The game trims, fades, repitches and adds reverb at playback.

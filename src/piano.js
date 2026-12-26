@@ -24,13 +24,13 @@ export class Piano {
   near(p) { return p.y > 0.4 && Math.hypot(p.x - this.at.x, p.z - this.at.z) < 1.9; }
 
   /** ring は離したあとの響きの長さ(秒) */
-  press(who, midi, ring) {
+  press(who, midi, ring, vel) {
     const cur = this.stops.get(who);
     if (cur?.midi === midi) return;
     this.release(who);
     if (!this.state.has(midi)) return;
     this.state.get(midi).held++;
-    this.stops.set(who, { midi, stop: this.sound.play(midi, ring) });
+    this.stops.set(who, { midi, stop: this.sound.play(midi, ring, vel) });
     this.onKey?.(midi, true);
   }
 

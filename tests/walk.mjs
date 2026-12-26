@@ -46,3 +46,21 @@ door.closed.forEach((b) => { b.off = true; });
 door.open.forEach((b) => { b.off = false; });
 p = walk([0, 0, 7.9], S, 2);
 ok('開いた扉からロビーに出られる', p.z > 10.5, p);
+
+// 足音: 床の見分けと、歩数・壁ぎわ
+const { Steps, floorAt } = await import('../src/steps.js');
+ok('床の種類を見分ける', [[-2, 0, 0], [5.4, 0, 0], [0, .5, -6], [-7.6, .5, -10], [-5, .5, -8], [0, 0, 11], [2, 0, 11]].map(([x, y, z]) => floorAt({ x, y, z })).join() === 'carpet,wood,stage,carpet,stage,carpet,wood');
+const count = (from, yaw, sec, run) => {
+  const q = new Player(boxes, from), s = new Steps({}), got = [];
+  q.yaw = yaw;
+  s.play = (f) => got.push(f);
+  for (let i = 0; i < sec * 60; i++) {
+    const { x, z } = q.pos;
+    q.update(1 / 60, 0, 1, run);
+    s.update(1 / 60, q.pos, Math.hypot(q.pos.x - x, q.pos.z - z));
+  }
+  return got.length;
+};
+const slow = count([-2.2, 0, 7], N, 4), fast = count([-2.2, 0, 7], N, 2.5, true);
+ok('歩くと毎秒2歩前後、走るともっと速い', slow / 4 > 1.8 && slow / 4 < 2.7 && fast / 2.5 > slow / 4, { slow: slow / 4, fast: fast / 2.5 });
+ok('壁に当たっている間は足音が続かない', count([-2.2, 0, -4.4], N, 6) <= 3);

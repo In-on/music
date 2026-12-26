@@ -1,6 +1,6 @@
 /** 曲のお手本。次に押すボタンを光らせる。play は正しく押すまで待ち、listen は自動で弾く */
 export class Guide {
-  /** on: { show(今の音[], 次の音[], 何番目, 全部で), press(音), release(音), end(最後まで行ったか) } */
+  /** on: { show(今の音[], 次の音[], 何番目, 全部で), press(音, 強さ), release(音), end(最後まで行ったか) } */
   constructor(on) { this.on = on; this.song = null; }
 
   start(song, listen) {
@@ -49,7 +49,9 @@ export class Guide {
     const { steps, bpm } = this.song;
     const s = steps[this.at];
     this.held = s.notes;
-    for (const n of s.notes) this.on.press(n);
+    // 旋律(いちばん高い音)を立たせ、低音は控えめに。拍ごとに少し揺らして機械っぽさを減らす
+    const top = Math.max(...s.notes);
+    for (const n of s.notes) this.on.press(n, (n === top ? 1 : .62) * (.94 + Math.random() * .1));
     this.due += s.beats * 60000 / bpm;       // 遅れがたまらないよう、予定の時刻から数える
     const wait = this.due - performance.now();
     this.timer = setTimeout(() => {

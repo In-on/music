@@ -5,6 +5,7 @@ import { Input } from './input.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
+import { Steps } from './steps.js';
 import { SONGS } from './songs.js';
 import { Sparkle } from './sparkle.js';
 import { loadWorld } from './world.js';
@@ -77,6 +78,8 @@ async function boot() {
   const player = new Player(boxes, layout.spawn, layout.spawnYaw);
   const door = new Door(world, boxes);
   const sound = new PianoSound();
+  sound.fetchAll();
+  const steps = new Steps(sound);
   const piano = new Piano(world, sound);
   let target = null;
 
@@ -128,7 +131,7 @@ async function boot() {
     return el;
   }
   function setLayout(name) {
-    guide.stop();
+    halt();
     piano.releaseAll();
     layoutName = name;
     try { localStorage.setItem('pads', name); } catch { /* 同上 */ }
@@ -148,46 +151,66 @@ async function boot() {
   $('gear').addEventListener('click', () => panel($('settings').hidden ? 'settings' : null));
 
   // 曲の練習
-  let listen = false, song = null;
+  let song = null, rest = [], gap = 0, awake = null;      // rest は続けて聴く残りの曲、gap は曲間の待ち時間
   const light = (now, next) => pads.forEach((el, n) => {
     el.classList.toggle('now', now.includes(n));
     el.classList.toggle('soon', next.includes(n) && !now.includes(n));
   });
+  /** 聴いている間は触らないので、スマホの画面が消えないようにする */
+  function keepAwake(on) {
+    awake?.then((l) => l?.release()).catch(() => {});
+    awake = on && navigator.wakeLock ? navigator.wakeLock.request('screen').catch(() => null) : null;
+  }
+  function finish() {
+    clearTimeout(gap);
+    gap = 0;
+    rest = [];
+    keepAwake(false);
+    light([], []);
+    $('pads').classList.remove('guided');
+    $('now').hidden = true;
+    $('pick').textContent = '♪ 曲を選ぶ';
+  }
+  function halt() { if (guide.song) guide.stop(); else if (gap) finish(); }
   const guide = new Guide({
     show(now, next, at, total) {
       light(now, next);
-      $('now').textContent = `${song.title}　${at + 1} / ${total}`;
+      $('now').textContent = `${guide.listen ? '♪ ' : ''}${song.title}　${at + 1} / ${total}`;
     },
-    press: (n) => piano.press('demo' + n, midiOf(n), 0.45),
+    press: (n, vel) => piano.press('demo' + n, midiOf(n), 0.45, vel),
     release: (n) => piano.release('demo' + n),
     end(finished) {
-      light([], []);
-      $('pads').classList.remove('guided');
-      $('now').hidden = true;
-      $('pick').textContent = '♪ 曲を選ぶ';
-      if (finished) note(guide.listen ? 'お手本はここまでです。次は弾いてみましょう' : `「${song.title}」を最後まで弾けました！`);
+      if (finished && rest.length) {
+        light([], []);
+        $('now').textContent = `つぎは「${rest[0].title}」`;
+        gap = setTimeout(() => play(rest[0], true, rest.slice(1)), 2400);
+        return;
+      }
+      finish();
+      if (finished) note(guide.listen ? '演奏はここまでです' : `「${song.title}」を最後まで弾けました！`);
     },
   });
-  function play(s) {
+  function play(s, listen, more = []) {
     panel(null);
-    setLayout('simple');        // お手本は15個の配置用
+    setLayout('simple');        // 曲は15個の配置用
     song = s;
+    rest = more;
     $('note').classList.remove('on');
     $('now').hidden = false;
     $('pick').textContent = '■ やめる';
     $('pads').classList.add('guided');
+    if (listen) keepAwake(true);
     guide.start(s, listen);
   }
-  $('pick').addEventListener('click', () => { if (guide.song) guide.stop(); else panel($('songs').hidden ? 'songs' : null); });
-  for (const b of document.querySelectorAll('[data-listen]')) b.addEventListener('click', () => {
-    listen = !!b.dataset.listen;
-    for (const o of document.querySelectorAll('[data-listen]')) o.setAttribute('aria-pressed', o === b);
-  });
+  $('pick').addEventListener('click', () => { if (guide.song || gap) halt(); else panel($('songs').hidden ? 'songs' : null); });
+  $('all').addEventListener('click', () => play(SONGS[0], true, SONGS.slice(1)));
   for (const s of SONGS) {
-    const b = document.createElement('button');
-    b.innerHTML = `${s.title}<small>${s.by}</small>`;
-    b.addEventListener('click', () => play(s));
-    $('list').append(b);
+    const li = document.createElement('div');
+    li.innerHTML = `<p>${s.title}<small>${s.by}</small></p><button aria-label="${s.title}を聴く">▶ 聴く</button><button aria-label="${s.title}を弾く">弾く</button>`;
+    const [hear, go] = li.querySelectorAll('button');
+    hear.addEventListener('click', () => play(s, true));
+    go.addEventListener('click', () => play(s, false));
+    $('list').append(li);
   }
   for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); panel(null); });
   // パネルの外に触れたら閉じる
@@ -227,7 +250,7 @@ async function boot() {
   }
   function stand() {
     if (!piano.active) return;
-    guide.stop();
+    halt();
     piano.active = false;
     piano.releaseAll();
     sparkle.clear();
@@ -247,7 +270,7 @@ async function boot() {
     look: (x, y) => { if (!piano.active) player.look(x, y); },
     act,
     leave: stand,
-    blur: () => { if (guide.listen) guide.stop(); piano.releaseAll(); },
+    blur: () => { if (guide.listen) halt(); piano.releaseAll(); },
     playing: () => piano.active,
     key: (code, down) => {
       if (!piano.active) return false;
@@ -287,7 +310,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { player, door, piano, sound, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { player, door, piano, sound, steps, guide, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -309,7 +332,11 @@ async function boot() {
     const dt = Math.min(ms / 1000, 0.05);
     if (started) {
       const a = piano.active ? { x: 0, z: 0 } : input.axes();
-      if (!piano.active) player.update(dt, a.x, a.z, a.run);
+      if (!piano.active) {
+        const { x, z } = player.pos;
+        player.update(dt, a.x, a.z, a.run);
+        steps.update(dt, player.pos, Math.hypot(player.pos.x - x, player.pos.z - z));
+      }
       updateTarget();
       if (ms < 200) avg += (ms - avg) * 0.05;
       if (adapt) tune(dt);
@@ -329,6 +356,7 @@ async function boot() {
   $('go').addEventListener('click', () => {
     started = input.enabled = true;
     sound.start();
+    steps.prepare();
     $('start').hidden = true;
     $('hud').hidden = false;
     if (phone) landscape(); else input.lock();

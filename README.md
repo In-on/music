@@ -29,7 +29,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 | 扉・ピアノ | E | 右下のボタン |
 | 演奏 | 音のボタンをクリック、A〜K(黒鍵は W E T Y U) | 音のボタンを押す(横持ち) |
 | ボタンの配置(15個 / 黒鍵つき37個) | 右上の歯車 | 右上の歯車 |
-| 曲の練習(光るボタンを順に押す)・お手本 | 右上の「曲を選ぶ」 | 右上の「曲を選ぶ」 |
+| 曲を聴く(自動演奏・全曲続けて)、曲の練習(光るボタンを順に押す) | 右上の「曲を選ぶ」 | 右上の「曲を選ぶ」 |
 | 音域を変える | ← →、右上の歯車 | 右上の歯車 |
 | 席を立つ | Esc | 「席を立つ」 |
 
@@ -44,7 +44,8 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `blender/preview.py` Blender側での試し描き
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
-- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`guide.js` `songs.js` 曲の練習、`sparkle.js` ボタンのキラキラ)
+- `public/assets/piano` グランドピアノの録音(短3度おき28個)
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`sparkle.js` ボタンのキラキラ)
 
 ## 変更するとき
 
@@ -58,3 +59,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `npm test` 歩行と当たり判定のテスト
 - `http://localhost:5180/?debug=box` 当たり判定の箱を表示
 - `?q=lo` / `?q=hi` 画質を固定
+
+## 使用した素材
+
+ピアノの音は Alexander Holm さんの [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(ヤマハC5の録音、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))。MP3は Tone.js が配布しているものをそのまま置き、鳴らすときに頭の無音と長い余韻を切り、間の音は速さを変えて作り、残響を足している。

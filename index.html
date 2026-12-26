@@ -32,10 +32,7 @@
     <div id="pads"></div>
     <canvas id="sparkle"></canvas>
     <div id="songs" class="panel" role="group" aria-label="曲を選ぶ" hidden>
-      <div class="row">
-        <button data-listen="" aria-pressed="true">光に合わせて弾く</button>
-        <button data-listen="1" aria-pressed="false">お手本を聴く</button>
-      </div>
+      <button id="all">▶ ぜんぶ続けて聴く</button>
       <div id="list"></div>
     </div>
     <div id="settings" class="panel" role="group" aria-label="設定" hidden>
@@ -50,6 +47,7 @@
         <output id="pitch"></output>
         <button id="higher" aria-label="1オクターブ高くする">高く</button>
       </div>
+      <p class="credit">ピアノの音: <a href="https://github.com/Tonejs/audio/tree/master/salamander" target="_blank" rel="noopener">Salamander Grand Piano</a>(Alexander Holm、<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)を加工して使用</p>
     </div>
   </div>
   <p id="note" role="status"></p>
