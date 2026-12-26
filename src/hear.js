@@ -167,7 +167,7 @@ function tuning(specs) {
   return Math.atan2(b, a) / (2 * Math.PI);
 }
 
-export const PARAMS = { sense: 1.5, rise: 1.7, apart: 7, least: 1.1, seen: 2, again: .5, hold: 1.05, octave: .45, gain: .02, most: 6, weak: .15, real: .6, soft: .8 };
+export const PARAMS = { sense: 1.5, rise: 1.7, apart: 7, least: 1.1, seen: 2, again: .5, hold: 1.05, octave: .45, gain: .02, most: 6, weak: .15, real: .6, pure: .4, soft: .8 };
 
 /**
  * 録音 x(RATE、1ch)から音を読み取る。戻り値は {t: 秒, midi: [低い順], power, end} の一覧。
@@ -228,12 +228,14 @@ async function read(x, found, progress, params) {
       notes = least.rest;
       r = fit(v, notes, shapes, s.L, before, 18);
     }
-    const top = Math.max(...r.power, 0), midi = notes.map((m, k) => [m, r.power[k]]).filter(([, p]) => p > top * params.weak && p > r.total * .02).filter(([m, p]) => {
+    const peak = v.reduce((a, b) => Math.max(a, b), 0), top = Math.max(...r.power, 0), midi = notes.map((m, k) => [m, r.power[k]]).filter(([, p]) => p > top * params.weak && p > r.total * .02).filter(([m, p]) => {
       // その音の低い方の倍音が、本当に鳴っているか。別の音の倍音をつなぎ合わせただけの音は外す
       const { at, val } = shapes.get(m, s.L)[0], end = freq(m + tune) * 6.5 * N / RATE;
       let want = 0, is = 0;
       for (let j = 0; j < at.length && at[j] < end; j++) { const w = p * val[j]; want += w; is += Math.min(w, v[at[j]]); }
-      return is > want * params.real;
+      // 澄んだ音は倍音がほとんど無い。いちばん低い成分がはっきり鳴っていれば本物とみる
+      const c = Math.round(freq(m + tune) * N / RATE);
+      return is > want * params.real || Math.max(v[c - 1], v[c], v[c + 1]) > peak * params.pure;
     }).sort((a, b) => a[0] - b[0]);
     // 高い音が、低い音の倍音を聞き間違えたものでないか
     for (let k = midi.length - 1; k > 0; k--) if (midi.slice(0, k).some(([m, p]) => [12, 19, 24, 28, 31].includes(midi[k][0] - m) && midi[k][1] < p * (m > 61 && midi[k][0] - m > 12 ? .7 : params.octave))) midi.splice(k, 1);

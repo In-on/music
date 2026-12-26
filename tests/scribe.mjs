@@ -46,3 +46,9 @@ ok('ゆれのある演奏でも、ほとんどの曲で長さが9割以上合う
   const w = write(rhythm(got), { layout: 'full', beat: 4 });
   ok('4分音符か8分音符の並びとして書ける', new Set(w.pages.flat().slice(0, 11).map((s) => s.d)).size === 1, `速さ ${w.bpm}、${w.pages[0][0].d}拍`);
 }
+for (const [name, parts] of [['三角波', [[1, 1], [3, 1 / 9], [5, 1 / 25]]], ['倍音の無い音', [[1, 1]]], ['オルゴール風', [[1, 1], [2, .15], [4, .3]]]]) {   // 澄んだ音
+  const ms = [60, 64, 67, 72, 76, 74, 71, 72], x = new Float32Array(RATE * 5);
+  ms.forEach((m, i) => { const f = 440 * 2 ** ((m - 69) / 12), st = Math.floor((.3 + i * .5) * RATE); for (const [h, a] of parts) for (let j = 0; j < RATE * .48; j++) x[st + j] += .3 * a * Math.min(1, j / 100, (RATE * .48 - j) / 400) * Math.exp(-j / RATE * 4) * Math.sin(2 * Math.PI * f * h * j / RATE); });
+  const got = (await hear(x)).map((g) => g.midi.join('+'));
+  ok(`${name}でも高さを間違えない`, got.join() === ms.join(), got.join());
+}
