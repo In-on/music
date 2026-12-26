@@ -83,23 +83,33 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #dreams { width: 440px; }
 .best { margin-left: 8px; font-size: 14px; color: var(--brass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* 採点の結果 */
-#result { right: auto; left: 50%; transform: translateX(-50%); width: 620px; text-align: center; z-index: 3; }
-#result:not([hidden]) { display: grid; grid-template: 'title marks' auto 'total marks' auto 'best marks' 1fr 'words words' auto 'row row' auto / 190px 1fr; column-gap: 20px; }
-#rtitle { grid-area: title; } #total { grid-area: total; } #rbest { grid-area: best; } #marks { grid-area: marks; } #words { grid-area: words; } #result .row { grid-area: row; }
-#rtitle { font-size: 15px; font-weight: 700; }
-#total { font-size: 20px; font-weight: 700; line-height: 1.1; }
-#total b { font-size: 64px; margin-right: 4px; color: var(--brass); font-variant-numeric: tabular-nums; }
-#rbest { font-size: 14px; min-height: 1.5em; }
-#marks { flex-direction: column; gap: 4px; margin: 8px 0 12px; }
-#marks div { align-items: center; }
-#marks dt { width: 5em; text-align: left; }
-#marks dd { flex: 1; display: flex; align-items: center; gap: 10px; color: var(--ink); }
-#marks meter { flex: 1; height: 14px; }
-#marks meter::-webkit-meter-optimum-value { background: var(--brass); }
-#marks meter::-moz-meter-bar { background: var(--brass); }
-#marks output { width: 2.2em; text-align: right; font-variant-numeric: tabular-nums; }
-#words { margin: 0 0 10px; font-size: 14px; line-height: 1.5; text-align: left; }
+#result { right: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 660px; max-width: calc(100% - 20px); max-height: calc(var(--short) - 16px); padding: 16px 20px; text-align: center; z-index: 3; border: 1px solid #d9a85c; background: radial-gradient(circle at 72% 38%, #6b2a1c, #35120e 48%, #1a0a08 100%); box-shadow: 0 0 0 4px rgb(26 10 8 / .9), 0 0 0 5px rgb(217 168 92 / .55), 0 0 60px rgb(255 190 90 / .35); }
+#result:not([hidden]) { display: grid; grid-template: 'title web' auto 'total web' auto 'best web' auto 'words web' 1fr 'row row' auto / 1fr 300px; column-gap: 12px; animation: unveil .5s cubic-bezier(.2, 1.3, .4, 1); }
+#result > * { position: relative; }
+#rtitle { grid-area: title; font-size: 16px; font-weight: 700; color: #ffe9bd; }
+#rtitle::before { content: '✦ '; color: #ffcf70; } #rtitle::after { content: ' ✦'; color: #ffcf70; }
+#total { grid-area: total; font-size: 24px; font-weight: 700; line-height: 1.05; color: #ffd98a; filter: drop-shadow(0 0 12px rgb(255 190 80 / .65)); }
+#total b { display: inline-block; min-width: 1.1em; font-size: 76px; margin-right: 4px; font-variant-numeric: tabular-nums; }
+#total :is(b, span) { background: linear-gradient(100deg, #f3b14a 20%, #ffe9b0 38%, #fff 50%, #ffe9b0 62%, #f3b14a 80%) 0 0 / 250% 100%; background-clip: text; -webkit-background-clip: text; color: transparent; animation: shine 3.2s linear infinite; }
+#rbest { grid-area: best; font-size: 14px; color: #ffe9bd; }
+#rbest.new { font-weight: 700; color: #ffcf70; text-shadow: 0 0 10px rgb(255 190 80 / .8); }
+#words { grid-area: words; margin: 8px 0 10px; font-size: 14px; line-height: 1.5; text-align: left; }
 #words span { display: block; }
+#words span:first-child { font-weight: 700; color: #ffd98a; }
+#web { grid-area: web; width: 100%; align-self: center; }
+#web text { font-size: 13px; font-weight: 700; fill: #ffeed0; dominant-baseline: middle; }
+#web .v { fill: #ffcf70; font-size: 15px; }
+#web .ring { fill: rgb(0 0 0 / .12); stroke: rgb(255 226 170 / .35); stroke-width: 1; }
+#web .shape { animation: bloom 1.2s .25s cubic-bezier(.2, 1.1, .4, 1) backwards; filter: drop-shadow(0 0 6px rgb(255 190 80 / .8)); }
+#web .shape polygon { fill: url(#webfill); stroke: #ffd98a; stroke-width: 2; stroke-linejoin: round; }
+#web circle { fill: #fff8e4; }
+#gleam { position: absolute !important; inset: 0; overflow: hidden; pointer-events: none; }
+#gleam i { position: absolute; background: #ffe6a6; clip-path: polygon(50% 0, 56% 44%, 100% 50%, 56% 56%, 50% 100%, 44% 56%, 0 50%, 44% 44%); animation: twinkle 2.4s ease-in-out infinite; }
+#result .row { grid-area: row; }
+@keyframes unveil { from { opacity: 0; transform: translate(-50%, -46%) scale(.94); } }
+@keyframes shine { from { background-position: 100% 0; } to { background-position: -66% 0; } }
+@keyframes bloom { from { transform: scale(0); opacity: 0; } }
+@keyframes twinkle { 0%, 100% { opacity: 0; transform: scale(.3) rotate(0); } 50% { opacity: .85; transform: scale(1) rotate(45deg); } }
 #result .row button { flex: 1; padding: 6px 4px; }
 #songs #all { width: 100%; }
 :is(#list, #dreamlist) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }

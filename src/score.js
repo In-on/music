@@ -16,7 +16,8 @@ export class Score {
     const even = mean(want) / mean(beats);
     this.ways = [{ gaps: want, tempo: 1 }, { gaps: beats.map((b) => b * even), tempo: 1 }];
     this.i = -1;                 // 最後に押したまとまり
-    this.sum = this.breaks = 0;
+    this.breaks = 0;
+    this.hits = [];              // 1回ごとの、流れへの乗り方(0〜1)
     this.got = [];
   }
 
@@ -38,13 +39,13 @@ export class Score {
         way.tempo = clamp(way.tempo * Math.exp(clamp(off, -.6, .6) * (i < 4 ? .7 : .35)), .3, 3);   // 弾く人の速さについて行く
       }
     }
-    this.sum += clamp(1 - Math.max(0, miss - .1) / .6, 0, 1);
+    this.hits.push(clamp(1 - Math.max(0, miss - .1) / .6, 0, 1));
     if (cut) this.breaks++;
   }
 
-  /** 最後まで弾いたあとの点数。速度感 speed、表現力 feel、リズム感 rhythm、なめらかさ flow は0〜100、total は最高100点。words は講評 */
+  /** 最後まで弾いたあとの点数。速度感 speed、表現力 feel、リズム感 rhythm、なめらかさ flow、安定感 steady は0〜100、total は最高100点。words は講評 */
   result() {
-    const { got, beats, want } = this, n = got.length || 1, rhythm = this.sum / n;
+    const { got, beats, want } = this, n = got.length || 1, rhythm = mean(this.hits);
     // 全体の速さは自由。極端に速い・遅いときだけ下がる
     const ratio = mean(got) / mean(want.slice(0, n)), far = Math.abs(Math.log(ratio));
     const speed = clamp(1 - Math.max(0, far - .4) / 1.1, 0, 1);
@@ -54,8 +55,10 @@ export class Score {
     const third = Math.max(1, Math.floor(n / 3)), push = mean(quick.slice(-third)) - mean(quick.slice(0, third));
     const real = clamp(rhythm * 1.4, 0, 1) * speed;                     // でたらめな連打は、どの項目も高くしない
     const feel = (.86 + .14 * clamp(wave / .09, 0, 1)) * real, flow = clamp(1 - this.breaks * .05, .3, 1) * real;
-    const total = Math.floor(100 * (rhythm * .3 + feel * .25 + speed * .2 + flow * .25) + 1e-6), pct = (x) => Math.round(x * 100);
-    return { total, speed: pct(speed), feel: pct(feel), rhythm: pct(rhythm), flow: pct(flow), breaks: this.breaks, words: words({ total, ratio, wave, push, rhythm, breaks: this.breaks, speed }) };
+    // 曲を4つに分けて、いちばん崩れた所がどれだけ持ちこたえたか
+    const part = Math.ceil(n / 4), steady = Math.min(1, .1 + Math.min(...[0, 1, 2, 3].map((k) => mean(this.hits.slice(k * part, (k + 1) * part))).filter(Boolean), 1)) * real;
+    const total = Math.floor(100 * (rhythm * .25 + feel * .25 + speed * .15 + flow * .2 + steady * .15) + 1e-6), pct = (x) => Math.round(x * 100);
+    return { total, speed: pct(speed), feel: pct(feel), rhythm: pct(rhythm), flow: pct(flow), steady: pct(steady), breaks: this.breaks, words: words({ total, ratio, wave, push, rhythm, breaks: this.breaks, speed }) };
   }
 }
 

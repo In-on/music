@@ -42,15 +42,11 @@
       <div id="dreamlist"></div>
     </div>
     <div id="result" class="panel" role="dialog" aria-label="採点結果" hidden>
+      <div id="gleam" aria-hidden="true"></div>
       <p id="rtitle"></p>
-      <p id="total"><b></b>点</p>
+      <p id="total"><b></b><span>点</span></p>
       <p id="rbest"></p>
-      <dl id="marks">
-        <div><dt>速度感</dt><dd><meter min="0" max="100" data-mark="speed"></meter><output></output></dd></div>
-        <div><dt>表現力</dt><dd><meter min="0" max="100" data-mark="feel"></meter><output></output></dd></div>
-        <div><dt>リズム感</dt><dd><meter min="0" max="100" data-mark="rhythm"></meter><output></output></dd></div>
-        <div><dt>なめらかさ</dt><dd><meter min="0" max="100" data-mark="flow"></meter><output></output></dd></div>
-      </dl>
+      <svg id="web" viewBox="-150 -112 300 214" role="img"></svg>
       <p id="words"></p>
       <div class="row"><button id="again">もう一度</button><button id="other">曲を選ぶ</button><button id="shut">閉じる</button></div>
     </div>

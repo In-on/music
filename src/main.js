@@ -9,6 +9,7 @@ import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Best, Score, gaps, pace } from './score.js';
+import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
 import { Dream } from './dream.js';
@@ -292,9 +293,11 @@ async function boot() {
     listScores();
     panel(null);
     $('rtitle').textContent = title;
-    $('total').firstElementChild.textContent = r.total;
+    countUp($('total').firstElementChild, r.total, calm);
+    drawWeb($('web'), r);
+    gleam($('gleam'), r.total);
+    $('rbest').classList.toggle('new', record);
     $('rbest').textContent = record ? (before === null ? '初めての記録です' : `最高記録を更新！(前回${before}点)`) : `最高${best.get(title)}点`;
-    for (const m of document.querySelectorAll('[data-mark]')) { m.value = r[m.dataset.mark]; m.nextElementSibling.textContent = r[m.dataset.mark]; }
     $('words').replaceChildren(...r.words.map((w) => Object.assign(document.createElement('span'), { textContent: w })));
     $('result').hidden = false;
     audience.applaud(3.5 + r.total / 33, .4 + r.total / 170);
