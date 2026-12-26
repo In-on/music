@@ -75,11 +75,17 @@ for (const d of DREAMS) {
   ok(`${d.title}: 強弱`, range > 8 && avg(d.notes) > .3 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
 }
 // 出だしからひと区切りまでは、楽譜どおり飛ばさずに弾く
-for (const [title, end] of [['エリーゼのために', 59], ['トルコ行進曲', 112], ['幻想即興曲', 160]]) {
+for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進曲', 112], ['幻想即興曲', 160]]) {
   const d = DREAMS.find((x) => x.title === title), key = (ns) => ns.filter((n) => n.t < end - .1).map((n) => n.t.toFixed(3) + ':' + n.midi).sort().join();
   ok(`${title}: 最初の部分はカットなし`, key(d.notes) === key(readScore(await d.load())));
 }
 { // トルコ行進曲は、最後のサビから終わりまでも飛ばさない
   const d = DREAMS.find((x) => x.title === 'トルコ行進曲'), key = (ns, from) => ns.filter((n) => n.t > from - .001).map((n) => Math.round((n.t - from) * 96) + ':' + n.midi).sort().join();
   ok('トルコ行進曲: 最後の部分はカットなし', key(d.notes, 112) === key(readScore(await d.load()), 176));
+}
+{ // エリーゼのためには、くり返しに戻るときだけ弾く「シドレ」を挟まず、主題の終わりのラから次の部分へ進む
+  const right = DREAMS.find((x) => x.title === 'エリーゼのために').notes.filter((n) => !n.left);
+  const run = right.map((n) => n.midi).join(), times = run.split('71,72,74,76').length - 1;
+  const end = right.filter((n) => n.t > 30.9 && n.t < 32.3).map((n) => n.t + ':' + n.midi).join(' ');
+  ok('エリーゼのために: シドレミは1回だけ', times === 1 && !/71 .*72 .*74/.test(end), end);
 }
