@@ -79,3 +79,7 @@ for (const [title, end] of [['エリーゼのために', 59], ['トルコ行進�
   const d = DREAMS.find((x) => x.title === title), key = (ns) => ns.filter((n) => n.t < end - .1).map((n) => n.t.toFixed(3) + ':' + n.midi).sort().join();
   ok(`${title}: 最初の部分はカットなし`, key(d.notes) === key(readScore(await d.load())));
 }
+{ // トルコ行進曲は、最後のサビから終わりまでも飛ばさない
+  const d = DREAMS.find((x) => x.title === 'トルコ行進曲'), key = (ns, from) => ns.filter((n) => n.t > from - .001).map((n) => Math.round((n.t - from) * 96) + ':' + n.midi).sort().join();
+  ok('トルコ行進曲: 最後の部分はカットなし', key(d.notes, 112) === key(readScore(await d.load()), 176));
+}
