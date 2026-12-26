@@ -29,16 +29,15 @@ export function perform(notes, song) {
   const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [] } = song;
   const inside = (list, t) => list.some(([a, b]) => t >= a - .01 && t < b - .01);
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
-  // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律
+  // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律。inner は旋律を追いかけるほかの声
   const top = new Map();
-  for (const n of notes) if (!n.left) { const k = Math.round(n.t * 24); top.set(k, Math.max(top.get(k) ?? 0, n.midi)); }
+  for (const n of notes) if (!n.left && !n.inner) { const k = Math.round(n.t * 24); top.set(k, Math.max(top.get(k) ?? 0, n.midi)); }
   let line = null;                                      // 旋律のおおよその高さ
   notes.forEach((n, i) => {
-    const t = n.t, lead = inside(low, t) ? n.left : !n.left && n.midi === top.get(Math.round(t * 24));
+    const t = n.t, lead = inside(low, t) ? n.left : !n.left && !n.inner && n.midi === top.get(Math.round(t * 24));
     const loud = curve(dyn, t), beat = (((t - from) % beats) + beats) % beats, on = (x) => Math.abs(beat - x) < .03 || Math.abs(beat - x - beats) < .03;
     let g = -13 * (1 - loud);
-    if (n.part !== undefined) g += 20 * Math.log10(n.part);        // 編曲で決めてある声部のつり合い
-    else if (!lead) g -= (inside(low, t) ? 7 : n.left ? 5.5 : 4) - 2.5 * loud + (n.left && on(0) ? -2 : 0);
+    if (!lead) g -= (inside(low, t) ? 7 : n.left ? 5.5 : 4) - 2.5 * loud + (n.left && on(0) ? -2 : 0);
     if (lead) {
       line = line === null ? n.midi : line + (n.midi - line) * .12;
       g += Math.max(-2, Math.min(2, (n.midi - line) * .22));       // 上がるとふくらみ、下がるとしぼむ

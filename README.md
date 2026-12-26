@@ -72,3 +72,5 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 月光 第3楽章(ベートーヴェン)は、Mutopia Project の [#276](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276)(Stewart Holmes さん入力、[CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/))を短く編集したもの。`tools/moonlight.py` で1〜14、117〜128、144〜151、158〜167、189〜190、196〜201小節をつないだ。できた `src/scores/moonlight.js` も同じ CC BY-SA 2.5 で配布する。
 
 ラ・カンパネラ(リスト)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/36690) にあるパブリックドメインの楽譜(Augener 社、E. Pauer 版)の画像を見て、冒頭と終わりの部分を書き写した短い版。`tools/campanella.txt` を `tools/notes.py` で `src/scores/campanella.js` にする。
+
+妄想モードのカノン(パッヘルベル)は、Mutopia Project の [#2047](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=2047)(バイオリン3つと低音の原曲、Michael Fischer v. Mollard さん入力、[CC BY 4.0](https://creativecommons.org/licenses/by/4.0/))を短く編集したもの。`tools/canon.py` で3〜6、11〜12、15〜22、53〜57小節をつないだ。できた `src/scores/canon.js` も同じ CC BY 4.0 で配布する。

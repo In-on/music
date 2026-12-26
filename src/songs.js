@@ -44,23 +44,6 @@ const CANON = `
   A4/.5 C5/.25 B4/.25 A4/.5 G4/.25 F4/.25 G4/.25 F4/.25 E4/.25 F4/.25 G4/.25 A4/.25 B4/.25 C5/.25
   A4/.5 C5/.25 B4/.25 C5/.5 B4/.25 A4/.25 B4/.5 D5/.25 C5/.25 B4/.25 C5/.25 A4/.25 B4/.25`;
 
-/** 妄想モード用のピアノ編曲。左手に低音と分散和音を足す */
-function canonForPiano() {
-  const notes = [], add = (t, n, dur, vel) => notes.push({ t, midi: 60 + n, dur, part: vel });
-  let at = 0;
-  for (const s of harmonize(CANON)) {
-    for (const n of s.notes) add(at, n, n === s.lead ? Math.max(s.beats, .5) : 1, n === s.lead ? 1 : .42);
-    at += s.beats;
-  }
-  for (let t = 0; t < at; t += 2) {
-    const [, , , [low]] = CHORDS[(t / 2) % CHORDS.length], minor = low === -15 || low === -20;
-    [0, 7, 12, minor ? 15 : 16].forEach((d, i) => add(t + i * .5, low + d, 2 - i * .5, i ? .46 : .7));
-    if (t >= 32 && low - 12 >= -36) add(t, low - 12, 2, .5);
-  }
-  [-24, -12, -5, 0, 4, 7, 12].forEach((n, i) => add(at + i * .06, n, 4, n === 12 ? 1 : .6));
-  return notes;
-}
-
 const jingle = 'C4E5 E5 E5/2 C4E5 E5 E5/2 C4E5 G5 C5/1.5 D5/.5 C4E5/4 F4F5 F5 F5/1.5 F5/.5 C4F5 E5 E5 E5/.5 E5/.5';
 const star = 'C4C5 C5 C4G5 G5 F4A5 A5 C4G5/2 F4F5 F5 C4E5 E5 G4D5 D5 C4C5/2';
 const joy = (end) => `C4E5 E5 F5 G5 G4G5 F5 E5 D5 C4C5 C5 D5 E5 ${end}`;
@@ -82,7 +65,7 @@ export function readScore({ data }, parts) {
   const notes = [];
   for (let i = 0, t = 0; i < data.length; i += 4) {
     t += data[i];
-    notes.push({ t: t / 96, midi: data[i + 1], dur: data[i + 2] / 96, left: data[i + 3] === 1 });
+    notes.push({ t: t / 96, midi: data[i + 1], dur: data[i + 2] / 96, left: data[i + 3] === 1, inner: data[i + 3] === 2 });
   }
   if (!parts) return notes;
   let at = 0;
@@ -96,7 +79,7 @@ export function readScore({ data }, parts) {
 
 /** 妄想モードの曲を、弾ける形にする */
 export async function openDream(song) {
-  song.notes ??= perform(song.load ? readScore(await song.load(), song.parts) : song.arrange(), song);
+  song.notes ??= perform(readScore(await song.load(), song.parts), song);
   return song.notes;
 }
 
@@ -142,8 +125,8 @@ export const DREAMS = [
     breath: [[12, 1.5, .15], [24, 1.5, .12], [36, 2.5, .22], [48, 1.5, .12], [59, 2, .3], [63, 2, .15], [87, 2.5, .22], [117, 4, .25]],
   },
   {
-    title: 'カノン', by: 'パッヘルベル', bpm: 72, tap: .5, arrange: canonForPiano, beats: 4,
-    dyn: [[0, .34], [8, .45], [16, .4], [24, .52], [32, .5], [40, .66], [48, .6], [56, .8], [62, .88], [66, .7], [68, .55]],
-    breath: [[16, 2, .1], [32, 2, .12], [48, 2, .12], [68, 4, .35]],
+    title: 'カノン', by: 'パッヘルベル', bpm: 62, tap: .5, load: () => import('./scores/canon.js'), beats: 4, pedal: 1,
+    dyn: [[0, .3], [8, .42], [16, .4], [21, .55], [24, .44], [32, .64], [35, .74], [39.5, .66], [40, .86], [46, .8], [48, .92], [55, .98], [56, .8], [61, .9], [64, .72], [70, .6], [72, .66]],
+    breath: [[16, 1.5, .08], [24, 1.5, .1], [40, 2, .18], [56, 2, .12], [72, 5, .38]],
   },
 ];
