@@ -18,13 +18,15 @@ for (const d of DREAMS) {
   dream.stop();
   const r = {
     same: run(want, (w) => w), best: run(want, (w) => w * 1.01, .015), close: run(want, (w) => w * 1.04, .035), good: run(want, (w, i) => w * (1.05 + .05 * Math.sin(i / 9)), .05), fair: run(want, (w) => w * 1.12, .07), even: run(want, (w, i) => beats[i] * even, .05), quick: run(want, (w) => w * .7, .035), slow: run(want, (w) => w * 1.5, .035),
+    drag: run(want, (w) => w * 1.8, .05), loose: run(want, (w, i) => w * (1.15 + .15 * Math.sin(i / 7)), .1),
+    // 実際の人のように、速さの違いと指のぶれとゆれが重なった弾き方
+    late: run(want, (w, i) => beats[i] * even * 1.2, .08), rush: run(want, (w, i) => beats[i] * even * .7 * (1 + .12 * Math.sin(i / 8)), .06), shaky: run(want, (w, i) => w * (1.1 + .15 * Math.sin(i / 9)), .14),
     holes: run(want, (w, i) => w + (i % Math.floor(want.length / 6) === 3 ? 1.5 : 0), .035), rough: run(want, (w) => Math.max(.03, w * (1 + bell() * .7))), beat: run(want, () => mean, .04), mash: run(want, () => .07),
   }, p = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.total]));
   console.log(d.title, want.length + 1 + '回 平均' + mean.toFixed(2) + '秒', JSON.stringify(p));
   if (process.env.SHOW) { console.log(' even', JSON.stringify(r.even), '\n beat', JSON.stringify(r.beat)); continue; }
-  ok(`${d.title}: お手本に近ければ満点近く、離れるほど下がる`, p.same === 100 && p.best >= 98 && p.close >= 92 && p.close < 99 && p.good < 95 && p.fair < p.good && p.fair >= 60 && r.same.words.length === 3);
-  // トルコ行進曲のようにお手本のゆれが小さい曲では、一定の速さ(even, beat)でも近い点になる
-  ok(`${d.title}: 速さや間が違えば、100点にも高得点にもならない`, [p.quick, p.slow, p.holes].every((x) => x < 90) && p.even < 100 && p.rough < 65 && p.beat < 100 && p.mash <= 25);
+  ok(`${d.title}: お手本に近ければ満点近く、離れるほど下がる`, p.same === 100 && p.best >= 98 && p.close >= 95 && p.close < 100 && p.good >= 92 && p.good < p.close && p.fair < p.good && r.same.words.length === 3);
+  ok(`${d.title}: めちゃくちゃでなければ80点以上、でたらめな連打は低い`, [p.fair, p.even, p.quick, p.slow, p.drag, p.loose, p.holes, p.beat, p.late, p.rush, p.shaky].every((x) => x >= 80 && x < 100) && p.rough < p.loose && p.mash <= 20);
 }
 {
   const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, b = new Best(store);
