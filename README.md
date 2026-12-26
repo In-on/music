@@ -30,6 +30,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 | 演奏 | 音のボタンをクリック、A〜K(黒鍵は W E T Y U) | 音のボタンを押す(横持ち) |
 | ボタンの配置(15個 / 黒鍵つき37個) | 右上の歯車 | 右上の歯車 |
 | 曲を聴く(自動演奏・全曲続けて)、曲の練習(光るボタンを順に押す) | 右上の「曲を選ぶ」 | 右上の「曲を選ぶ」 |
+| 妄想モード(37個の配置。どのボタンでも楽譜どおりに曲が進む) | 右上の「妄想モード」 | 右上の「妄想モード」 |
 | 音域を変える | ← →、右上の歯車 | 右上の歯車 |
 | 席を立つ | Esc | 「席を立つ」 |
 
@@ -45,7 +46,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
-- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`sparkle.js` ボタンのキラキラ)
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`sparkle.js` ボタンのキラキラ)
 
 ## 変更するとき
 
@@ -56,7 +57,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 配置を変えずに一部だけ焼き直すなら `-Only stage,piano`。物を動かすと周りの影も変わるので、そのときは全部焼き直す。
 光は焼き込みなので、照明の切り替えを足すときは、消灯時などの光をもう1組焼いて切り替える。
 
-- `npm test` 歩行と当たり判定のテスト
+- `npm test` 歩行と当たり判定、曲と妄想モードのテスト
 - `http://localhost:5180/?debug=box` 当たり判定の箱を表示
 - `?q=lo` / `?q=hi` 画質を固定
 

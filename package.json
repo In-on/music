@@ -8,7 +8,7 @@
     "phone": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
-    "test": "node tests/walk.mjs",
+    "test": "node tests/walk.mjs && node tests/songs.mjs",
     "layout": "python blender/layout.py"
   },
   "dependencies": {

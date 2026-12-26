@@ -50,7 +50,7 @@ export class Guide {
     const s = steps[this.at];
     this.held = s.notes;
     // 旋律(いちばん高い音)を立たせ、低音は控えめに。拍ごとに少し揺らして機械っぽさを減らす
-    const top = Math.max(...s.notes);
+    const top = s.lead ?? Math.max(...s.notes);
     for (const n of s.notes) this.on.press(n, (n === top ? 1 : .62) * (.94 + Math.random() * .1));
     this.due += s.beats * 60000 / bpm;       // 遅れがたまらないよう、予定の時刻から数える
     const wait = this.due - performance.now();

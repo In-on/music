@@ -28,11 +28,13 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #act { position: absolute; }
 #act { left: 50%; bottom: max(calc(var(--short) * .13), 60px); transform: translateX(-50%); }
 #play { position: absolute; inset: 0; }
-#leave, #gear, #pick { position: absolute; top: 10px; min-height: 44px; background: rgb(18 9 6 / .72); color: var(--ink); }
+#leave, #gear, #pick, #dream { position: absolute; top: 10px; min-height: 44px; background: rgb(18 9 6 / .72); color: var(--ink); }
 #leave { left: max(14px, var(--l)); }
 #gear { right: max(14px, var(--r)); width: 48px; }
 #pick { right: calc(max(14px, var(--r)) + 56px); }
 #now { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); height: 44px; display: grid; place-items: center; padding: 0 16px; border-radius: 6px; background: rgb(18 9 6 / .72); font-size: 15px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
+#dream { right: calc(max(14px, var(--r)) + 176px); }
+#play #dream { padding: 6px 14px; font-size: 15px; background: var(--brass); color: var(--dark); }
 #play #leave, #play #pick { padding: 6px 16px; font-size: 15px; }
 #play #gear { padding: 0; display: grid; place-items: center; }
 
@@ -64,17 +66,17 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #pads .now span { text-shadow: none; }
 @keyframes beckon { to { background: rgb(255 236 170 / .95); box-shadow: 0 0 8px #ffd65c; } }
 /* 押すと明るくなる */
-#play #pads button.on { animation: none; background: rgb(255 255 255 / .8); color: #2a1509; box-shadow: 0 0 26px 4px var(--c); }
-#pads .on span { text-shadow: none; }
-#play #pads button.black.on { background: rgb(240 207 148 / .9); }
+#play #pads button:is(.on, .tap) { animation: none; background: rgb(255 255 255 / .8); color: #2a1509; box-shadow: 0 0 26px 4px var(--c); }
+#pads :is(.on, .tap) span { text-shadow: none; }
+#play #pads button.black:is(.on, .tap) { background: rgb(240 207 148 / .9); }
 #pads em { position: absolute; inset: -2px; border-radius: inherit; border: 2px solid #ffe8c4; opacity: 0; pointer-events: none; }
 
 #sparkle { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 .panel { position: absolute; z-index: 2; right: max(14px, var(--r)); top: 62px; width: 320px; max-height: calc(var(--short) - 72px); overflow-y: auto; padding: 14px 16px 16px; border-radius: 10px; background: rgb(26 15 11 / .96); pointer-events: auto; }
-#songs { width: 400px; }
+#songs, #dreams { width: 400px; }
 #songs #all { width: 100%; }
-#list > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-#list p { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
+:is(#list, #dreamlist) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+:is(#list, #dreamlist) p { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
 .panel h2 { font-size: 14px; margin-bottom: 8px; }
 .panel .row { display: flex; align-items: center; gap: 8px; }
 .panel .row + h2 { margin-top: 14px; }
@@ -87,7 +89,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #note { position: absolute; left: 50%; top: max(22px, var(--t)); transform: translateX(-50%); width: max-content; max-width: calc(var(--long) * .7);
   padding: 7px 14px; border-radius: 6px; background: rgb(18 9 6 / .72); font-size: 14px; text-align: center; opacity: 0; transition: opacity .25s; }
 #note.on { opacity: 1; }
-#play:not([hidden]) ~ #note { top: 14px; max-width: 46%; }
+#play:not([hidden]) ~ #note { top: 10px; left: calc(max(14px, var(--l)) + 114px); right: calc(max(14px, var(--r)) + 322px); width: auto; max-width: none; min-height: 44px; display: grid; place-items: center; transform: none; padding: 4px 8px; font-size: 13px; }
 #stick { position: absolute; width: 116px; height: 116px; margin: -58px 0 0 -58px; border-radius: 50%; border: 2px solid rgb(246 233 218 / .45); background: rgb(18 9 6 / .25); opacity: 0; transition: opacity .15s; }
 #stick.on { opacity: 1; }
 #stick i { position: absolute; left: 50%; top: 50%; width: 48px; height: 48px; margin: -24px; border-radius: 50%; background: rgb(246 233 218 / .7); }
@@ -100,3 +102,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .credit { margin: 14px 0 0; font-size: 11px; line-height: 1.5; opacity: .75; }
 .credit a { color: inherit; }
+.panel .hint { margin: 0; font-size: 13px; line-height: 1.55; }
+/* 妄想モード: 曲の音のボタンは色の光、押したボタンは白く光る */
+#play #pads.dreaming button.on:not(.tap) { background: color-mix(in srgb, var(--c) 45%, transparent); color: #fff; box-shadow: 0 0 20px 2px var(--c); }
+#pads.dreaming .on:not(.tap) span { text-shadow: 0 1px 3px #000; }

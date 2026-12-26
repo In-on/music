@@ -7,36 +7,77 @@ export const parse = (text) => text.trim().split(/\s+/).map((t) => {
   return { notes: notes.match(/[A-G]\d/g).map(semi), beats: beats ? +beats : 1 };
 });
 
-/** 1拍ごとの低音を旋律に重ねる。旋律のほうが低い所や、近すぎて濁る所は重ねない */
-function over(bass, melody) {
-  const low = bass.split(' ').map(semi);
+/** パッヘルベルのカノンの和音(2拍ずつ)。[低い音から順の構成音, 1拍目に重ねる音, 2拍目に重ねる音, 左手の低音] */
+const CHORDS = [
+  ['C4 E4 G4 C5', 'C4 E4', 'E4 G4', 'C3'], ['D4 G4 B4 D5', 'D4 G4', 'G4 B4', 'G2'], ['C4 E4 A4 C5', 'C4 A4', 'E4 A4', 'A2'], ['E4 G4 B4', 'E4 B4', 'E4 G4', 'E2'],
+  ['C4 F4 A4 C5', 'C4 F4', 'F4 A4', 'F2'], ['C4 E4 G4 C5', 'C4 G4', 'E4 G4', 'C3'], ['C4 F4 A4 C5', 'C4 A4', 'F4 A4', 'F2'], ['D4 G4 B4 D5', 'D4 G4', 'G4 B4', 'G2'],
+].map((c) => c.map((x) => x.split(' ').map(semi)));
+
+/** 旋律に、1拍ごとの和音を重ねる。同時に押すのは旋律を入れて3つまで。旋律とぶつかって濁る音は避ける */
+function harmonize(melody) {
   let at = 0;
   return parse(melody).map((s) => {
-    const b = low[at % low.length];
-    const add = Number.isInteger(at) && b + 2 < Math.min(...s.notes);
+    const [top] = s.notes, [all, first, second] = CHORDS[Math.floor(at / 2) % CHORDS.length];
+    const add = [];
+    if (Number.isInteger(at)) for (const n of [...(at % 2 ? second : first), ...all]) {
+      if (add.length < 2 && Math.abs(n - top) > 2 && !add.includes(n) && (n - top) % 12) add.push(n);
+    }
     at += s.beats;
-    return add ? { ...s, notes: [b, ...s.notes] } : s;
+    return { ...s, notes: [...add, top], lead: top };
   });
 }
 
-const GROUND = 'C4 G4 A4 E4 F4 C4 F4 G4';
+// 旋律はパッヘルベルの変奏(もとはニ長調)。最後の和音までで約55秒
+const CANON = `
+  C6/.5 B5/.5 C6/.5 C5/.5 B4/.5 G5/.5 D5/.5 E5/.5 C5/.5 C6/.5 B5/.5 A5/.5 B5/.5 E5/.5 G5/.5 A5/.5
+  F5/.5 E5/.5 D5/.5 F5/.5 E5/.5 D5/.5 C5/.5 B4/.5 A4/.5 G5/.5 F5/.5 E5/.5 D5/.5 F5/.5 E5/.5 D5/.5
+  C5/.5 D5/.5 E5/.5 F5/.5 G5/.5 D5/.5 G5/.5 F5/.5 E5/.5 A5/.5 G5/.5 F5/.5 G5/.5 F5/.5 E5/.5 D5/.5
+  C5/.5 A4/.5 A5/.5 B5/.5 C6/.5 B5/.5 A5/.5 G5/.5 F5/.5 E5/.5 D5/.5 A5/.5 G5/.5 A5/.5 G5/.5 F5/.5
+  G5/.5 E5/.25 F5/.25 G5/.5 E5/.25 F5/.25 G5/.25 G4/.25 A4/.25 B4/.25 C5/.25 D5/.25 E5/.25 F5/.25
+  E5/.5 C5/.25 D5/.25 E5/.5 E4/.25 F4/.25 G4/.25 A4/.25 G4/.25 F4/.25 G4/.25 E4/.25 F4/.25 G4/.25
+  F4/.5 A4/.25 G4/.25 F4/.5 E4/.25 D4/.25 E4/.25 D4/.25 C4/.25 D4/.25 E4/.25 F4/.25 G4/.25 A4/.25
+  F4/.5 A4/.25 G4/.25 A4/.5 B4/.25 C5/.25 G4/.25 A4/.25 B4/.25 C5/.25 D5/.25 E5/.25 F5/.25 G5/.25
+  E5/.5 C5/.25 D5/.25 E5/.5 D5/.25 C5/.25 D5/.25 B4/.25 C5/.25 D5/.25 E5/.25 D5/.25 C5/.25 B4/.25
+  C5/.5 A4/.25 B4/.25 C5/.5 C4/.25 D4/.25 E4/.25 F4/.25 E4/.25 D4/.25 E4/.25 C5/.25 B4/.25 C5/.25
+  A4/.5 C5/.25 B4/.25 A4/.5 G4/.25 F4/.25 G4/.25 F4/.25 E4/.25 F4/.25 G4/.25 A4/.25 B4/.25 C5/.25
+  A4/.5 C5/.25 B4/.25 C5/.5 B4/.25 A4/.25 B4/.5 D5/.25 C5/.25 B4/.25 C5/.25 A4/.25 B4/.25`;
+
+/** 妄想モード用のピアノ編曲。左手に低音と分散和音を足す */
+function canonForPiano() {
+  const notes = [], add = (t, n, dur, vel) => notes.push({ t, midi: 60 + n, dur, vel });
+  let at = 0;
+  for (const s of harmonize(CANON)) {
+    for (const n of s.notes) add(at, n, n === s.lead ? Math.max(s.beats, .5) : 1, n === s.lead ? 1 : .42);
+    at += s.beats;
+  }
+  for (let t = 0; t < at; t += 2) {
+    const [, , , [low]] = CHORDS[(t / 2) % CHORDS.length], minor = low === -15 || low === -20;
+    [0, 7, 12, minor ? 15 : 16].forEach((d, i) => add(t + i * .5, low + d, 2 - i * .5, i ? .46 : .7));
+    if (t >= 32 && low - 12 >= -36) add(t, low - 12, 2, .5);
+  }
+  [-24, -12, -5, 0, 4, 7, 12].forEach((n, i) => add(at + i * .06, n, 4, n === 12 ? 1 : .6));
+  return notes;
+}
+
+/** 15個用の楽譜を、低音を厚くしたピアノ用に直す */
+function widen(steps) {
+  const notes = [];
+  let t = 0;
+  for (const { notes: ns, beats } of steps) {
+    const top = Math.max(...ns);
+    for (const n of ns) notes.push({ t, midi: 60 + n, dur: beats, vel: n === top ? 1 : .6 });
+    if (ns.length > 1) notes.push({ t, midi: 48 + Math.min(...ns), dur: Math.max(beats, 1), vel: .55 });
+    t += beats;
+  }
+  return notes;
+}
+
 const jingle = 'C4E5 E5 E5/2 C4E5 E5 E5/2 C4E5 G5 C5/1.5 D5/.5 C4E5/4 F4F5 F5 F5/1.5 F5/.5 C4F5 E5 E5 E5/.5 E5/.5';
 const star = 'C4C5 C5 C4G5 G5 F4A5 A5 C4G5/2 F4F5 F5 C4E5 E5 G4D5 D5 C4C5/2';
 const joy = (end) => `C4E5 E5 F5 G5 G4G5 F5 E5 D5 C4C5 C5 D5 E5 ${end}`;
 
 export const SONGS = [
-  { title: 'カノン', by: 'パッヘルベル', bpm: 60, steps: [
-    ...parse(GROUND),
-    ...over(GROUND, 'E5 D5 C5 B4 A4 G4 A4 B4'),
-    ...parse('C5E5 B4D5 A4C5 G4B4 F4A4 E4G4 F4A4 D4B4'),
-    ...over(GROUND, 'C5/.5 E5/.5 G5/.5 F5/.5 E5/.5 C5/.5 E5/.5 D5/.5 C5/.5 A4/.5 C5/.5 G5/.5 F5/.5 A5/.5 G5/.5 F5/.5'),
-    ...over(GROUND, `G5/.5 E5/.25 F5/.25 G5/.5 E5/.25 F5/.25 G5/.25 G4/.25 A4/.25 B4/.25 C5/.25 D5/.25 E5/.25 F5/.25
-      E5/.5 C5/.25 D5/.25 E5/.5 E4/.25 F4/.25 G4/.25 A4/.25 G4/.25 F4/.25 G4/.25 E4/.25 F4/.25 G4/.25
-      F4/.5 A4/.25 G4/.25 F4/.5 E4/.25 D4/.25 E4/.25 D4/.25 C4/.25 D4/.25 E4/.25 F4/.25 G4/.25 A4/.25
-      F4/.5 A4/.25 G4/.25 A4/.5 B4/.25 C5/.25 G4/.25 A4/.25 B4/.25 C5/.25 D5/.25 E5/.25 F5/.25 G5/.25`),
-    ...over(GROUND, 'E5 D5 C5 B4 A4 G4 A4 B4'),
-    ...parse('C4E4C5/4'),
-  ] },
+  { title: 'カノン', by: 'パッヘルベル', bpm: 72, tap: .5, piano: canonForPiano, steps: [...harmonize(CANON), ...parse('C4G4C5/4')] },
   { title: 'ジングルベル', by: 'ピアポント', bpm: 150, steps: parse(`${jingle} G4E5 D5 D5 E5 G4D5/2 G5/2 ${jingle} G4G5 G5 F5 D5 C4C5/4`) },
   { title: 'きよしこの夜', by: 'グルーバー', bpm: 84, steps: parse(`C4G4/1.5 A4/.5 G4 C4E4/3 C4G4/1.5 A4/.5 G4 C4E4/3
     G4D5/2 D5 G4B4/3 E4C5/2 C5 C4G4/3 F4A4/2 A4 F4C5/1.5 B4/.5 A4 C4G4/1.5 A4/.5 G4 C4E4/3
@@ -46,3 +87,6 @@ export const SONGS = [
   { title: '歓びの歌', by: 'ベートーヴェン', bpm: 112, steps: parse(`${joy('G4E5/1.5 D5/.5 D5/2')} ${joy('G4D5/1.5 C5/.5 C4C5/2')}
     G4D5 D5 E5 C5 G4D5 E5/.5 F5/.5 E5 C5 G4D5 E5/.5 F5/.5 E5 D5 C5 D5 G4/2 ${joy('G4D5/1.5 C5/.5 C4C5/2')}`) },
 ];
+
+/** 妄想モードの曲。tap は1回押すごとに進む拍 */
+export const DREAMS = SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, notes: s.piano ? s.piano() : widen(s.steps) }));

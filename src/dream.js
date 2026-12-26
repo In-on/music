@@ -1,0 +1,101 @@
+// 妄想モード。どのボタンを押しても、楽譜どおりの音で曲が進む
+/**
+ * 1回押すごとに鳴らすまとまりに分ける。notes は {t, midi, dur, vel}(t と dur は拍)。
+ * tap 拍ごとに区切り、その中の細かい音は、押す速さに合わせて自動で続ける
+ */
+export function groupNotes(notes, tap) {
+  const out = [];
+  let key = null;
+  for (const n of [...notes].sort((a, b) => a.t - b.t || a.midi - b.midi)) {
+    const k = Math.floor(n.t / tap + 0.12);     // 拍の直前の装飾音は、次のまとまりに入れる
+    if (k !== key) { out.push({ t: n.t, notes: [] }); key = k; }
+    out.at(-1).notes.push(n);
+  }
+  return out;
+}
+
+export class Dream {
+  /** on: { now() 音の時計(秒), strike(midi, vel, いつ) → {release(いつ), cancel()}, show(何番目, 全部で), end(最後まで行ったか) } */
+  constructor(on) { this.on = on; this.song = null; }
+
+  start(song, listen) {
+    this.stop();
+    this.song = song;
+    this.listen = listen;
+    this.groups = groupNotes(song.notes, song.tap);
+    this.at = 0;
+    this.spb = 60 / song.bpm;     // 1拍の秒数。押す速さに合わせて変わる
+    this.last = null;
+    this.held = [];               // 鳴っている音 {end: 終わる拍, voice}
+    this.wait = [];               // このまとまりの、まだ鳴っていない音
+    this.on.show(0, this.groups.length);
+    if (listen) { this.origin = this.on.now() + 0.7 - this.groups[0].t * this.spb; this.auto(); }
+  }
+
+  stop() {
+    if (!this.song) return;
+    clearTimeout(this.timer);
+    const now = this.on.now();
+    for (const w of this.wait) if (w.at > now) w.voice.cancel();
+    for (const h of this.held) h.voice.release(now);
+    this.song = null;
+    this.on.end(false);
+  }
+
+  /** ボタンが押された */
+  tap() { if (this.song && !this.listen) this.advance(this.on.now()); }
+
+  advance(now) {
+    const { groups, song } = this, g = groups[this.at];
+    if (!g) return;
+    if (this.last !== null && !this.listen) {
+      // 押した間隔から速さを読む。長く止まったときは、元の速さのまま待つ
+      const beats = g.t - groups[this.at - 1].t, base = 60 / song.bpm, spb = (now - this.last) / beats;
+      if (spb < base * 2.4) this.spb += (Math.max(base * 0.5, Math.min(base * 1.9, spb)) - this.spb) * 0.55;
+      // 早めに押されたら、残りの細かい音を飛ばさずすぐ鳴らす
+      for (const w of this.wait) if (w.at > now + 0.001) {
+        w.voice.cancel();
+        const voice = this.on.strike(w.n.midi, w.n.vel * 0.8, now);
+        this.held.find((h) => h.voice === w.voice).voice = voice;
+      }
+    }
+    this.last = now;
+    const next = groups[this.at + 1], until = next ? next.t : Infinity;
+    // 楽譜の長さが終わった音を止める。ゆっくり押しても、次を押すまでは響かせておく
+    this.held = this.held.filter((h) => {
+      if (h.end > g.t + 0.02) return true;
+      h.voice.release(now);
+      return false;
+    });
+    this.wait = [];
+    for (const n of g.notes) {
+      const at = now + (n.t - g.t) * this.spb, end = n.t + n.dur;
+      // 同じ鍵を打ち直すときは、前の音を止める
+      this.held = this.held.filter((h) => { if (h.midi !== n.midi) return true; h.voice.release(at); return false; });
+      const voice = this.on.strike(n.midi, n.vel, at);
+      this.wait.push({ n, at, voice });
+      if (end < until - 0.02) voice.release(now + (end - g.t) * this.spb);
+      else this.held.push({ midi: n.midi, end, voice });
+    }
+    this.at++;
+    this.on.show(this.at, groups.length);
+    if (next) return;
+    const left = Math.max(...g.notes.map((n) => n.t + n.dur)) - g.t;
+    this.listen = true;           // 最後の音が消えるまでは、もう進まない
+    this.timer = setTimeout(() => {
+      for (const h of this.held) h.voice.release(this.on.now());
+      this.song = null;
+      this.on.end(true);
+    }, (now - this.on.now() + left * this.spb) * 1000);
+  }
+
+  /** 自動演奏。画面の描画で遅れないよう、少し先の時刻を指定して鳴らす */
+  auto() {
+    const g = this.groups[this.at];
+    if (!this.song || !g) return;
+    const at = this.origin + g.t * this.spb, ahead = at - this.on.now() - 0.12;
+    if (ahead > 0) { this.timer = setTimeout(() => this.auto(), ahead * 1000); return; }
+    this.advance(Math.max(at, this.on.now()));
+    if (this.at < this.groups.length) this.auto();
+  }
+}

@@ -6,7 +6,8 @@ import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Steps } from './steps.js';
-import { SONGS } from './songs.js';
+import { SONGS, DREAMS } from './songs.js';
+import { Dream } from './dream.js';
 import { Sparkle } from './sparkle.js';
 import { loadWorld } from './world.js';
 
@@ -120,11 +121,13 @@ async function boot() {
     el.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       e.preventDefault();
+      if (dream.song) { tapDream('pad' + e.pointerId, k.n); return; }
       piano.press('pad' + e.pointerId, midiOf(k.n), 0.45);
     });
     // キーボードや読み上げ機能からの操作(指やマウスは pointerdown で鳴らし済み)
     el.addEventListener('click', (e) => {
       if (e.detail) return;
+      if (dream.song) { tapDream('key' + k.n, k.n); setTimeout(() => untap('key' + k.n), 150); return; }
       piano.press('key' + k.n, midiOf(k.n), 0.45);
       setTimeout(() => piano.release('key' + k.n), 250);
     });
@@ -138,12 +141,13 @@ async function boot() {
     pads = new Map(LAYOUTS[name].keys.map((k) => [k.n, pad(k)]));
     $('pads').className = name;
     $('pads').replaceChildren(...pads.values());
+    $('dream').hidden = name !== 'full';
     for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
     shift(0);
   }
   /** 開くパネルの id。null なら全部閉じる */
   function panel(id) {
-    for (const [p, button] of [['settings', 'gear'], ['songs', 'pick']]) {
+    for (const [p, button] of [['settings', 'gear'], ['songs', 'pick'], ['dreams', 'dream']]) {
       $(p).hidden = p !== id;
       $(button).setAttribute('aria-expanded', p === id);
     }
@@ -165,13 +169,74 @@ async function boot() {
     clearTimeout(gap);
     gap = 0;
     rest = [];
+    loading = false;
     keepAwake(false);
     light([], []);
-    $('pads').classList.remove('guided');
+    $('pads').classList.remove('guided', 'dreaming');
+    $('dream').hidden = layoutName !== 'full';
     $('now').hidden = true;
     $('pick').textContent = '♪ 曲を選ぶ';
   }
-  function halt() { if (guide.song) guide.stop(); else if (gap) finish(); }
+  function halt() { if (guide.song) guide.stop(); else if (gap || loading) finish(); dream.stop(); }
+
+  // 妄想モード: どのボタンでも曲が進む
+  const tapped = new Map();      // 押している指やキー -> ボタン
+  function tapDream(who, n) {
+    if (!dream.listen) dream.tap();
+    const el = pads.get(n);
+    if (!el) return;
+    tapped.set(who, el);
+    el.classList.add('tap');
+    if (!calm) glitter('tap' + n, el);
+  }
+  function untap(who) {
+    const el = tapped.get(who);
+    if (!el || !tapped.delete(who) || [...tapped.values()].includes(el)) return;
+    el.classList.remove('tap');
+    for (const [n, b] of pads) if (b === el) sparkle.release('tap' + n);
+  }
+  const dream = new Dream({
+    now: () => sound.ctx.currentTime,
+    strike: (midi, vel, at) => piano.strike(midi, vel * (.95 + Math.random() * .08), at),
+    show(at, total) { $('now').textContent = `${dream.listen ? '♪' : '✦'} ${dream.song.title}　${Math.round(at / total * 100)}%`; },
+    end(finished) {
+      const { title } = dreamed;
+      finish();
+      if (finished) note(dreamListen ? '演奏はここまでです' : `ブラボー！「${title}」を弾ききりました`);
+    },
+  });
+  let dreamed = null, dreamListen = false;
+  async function playDream(s, listen) {
+    panel(null);
+    halt();
+    piano.releaseAll();
+    dreamed = s;
+    dreamListen = listen;
+    $('note').classList.remove('on');
+    $('now').hidden = false;
+    $('now').textContent = '音を準備しています';
+    $('dream').hidden = true;
+    $('pick').textContent = '■ やめる';
+    $('pads').classList.add('dreaming');
+    keepAwake(true);
+    // 曲で使う音を先に開く。通信が遅くても、待つのは最長4秒
+    loading = true;
+    await Promise.race([sound.prepare(s.notes.map((n) => n.midi)), new Promise((ok) => setTimeout(ok, 4000))]);
+    if (!loading || dreamed !== s) return;
+    loading = false;
+    dream.start(s, listen);
+    if (!listen) $('now').textContent = `${s.title}　好きなボタンをリズムよく押してください`;
+  }
+  let loading = false;           // 妄想モードの音を準備している間
+  $('dream').addEventListener('click', () => panel($('dreams').hidden ? 'dreams' : null));
+  for (const s of DREAMS) {
+    const li = document.createElement('div');
+    li.innerHTML = `<p>${s.title}<small>${s.by}</small></p><button aria-label="${s.title}を聴く">▶ 聴く</button><button aria-label="${s.title}を妄想モードで弾く">弾く</button>`;
+    const [hear, go] = li.querySelectorAll('button');
+    hear.addEventListener('click', () => playDream(s, true));
+    go.addEventListener('click', () => playDream(s, false));
+    $('dreamlist').append(li);
+  }
   const guide = new Guide({
     show(now, next, at, total) {
       light(now, next);
@@ -202,7 +267,7 @@ async function boot() {
     if (listen) keepAwake(true);
     guide.start(s, listen);
   }
-  $('pick').addEventListener('click', () => { if (guide.song || gap) halt(); else panel($('songs').hidden ? 'songs' : null); });
+  $('pick').addEventListener('click', () => { if (guide.song || gap || dream.song || loading) halt(); else panel($('songs').hidden ? 'songs' : null); });
   $('all').addEventListener('click', () => play(SONGS[0], true, SONGS.slice(1)));
   for (const s of SONGS) {
     const li = document.createElement('div');
@@ -214,15 +279,20 @@ async function boot() {
   }
   for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); panel(null); });
   // パネルの外に触れたら閉じる
-  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick')) panel(null); }, true);
-  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => piano.release('pad' + e.pointerId));
-  piano.onKey = (midi, on) => {
+  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick, #dream')) panel(null); }, true);
+  for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { piano.release('pad' + e.pointerId); untap('pad' + e.pointerId); });
+  function glitter(id, el) {
+    const box = $('pads');
+    sparkle.burst(id, { x: (view.w - box.offsetWidth) / 2 + el.offsetLeft, y: box.offsetTop + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, getComputedStyle(el).getPropertyValue('--c').trim());
+  }
+  // song は妄想モードの曲が鳴らした音。ボタンを光らせるだけにする
+  piano.onKey = (midi, on, song) => {
     const el = pads.get(midi - midiOf(0));
     if (!el) return;
     el.classList.toggle('on', on);
+    if (song) return;
     if (calm) { /* 動きを減らす設定では出さない */ } else if (on) {
-      const box = $('pads');
-      sparkle.burst(midi, { x: (view.w - box.offsetWidth) / 2 + el.offsetLeft, y: box.offsetTop + el.offsetTop, w: el.offsetWidth, h: el.offsetHeight }, getComputedStyle(el).getPropertyValue('--c').trim());
+      glitter(midi, el);
     } else sparkle.release(midi);
     if (on) guide.hit(midi - midiOf(0));
     if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { duration: 320, easing: 'ease-out' });
@@ -270,15 +340,20 @@ async function boot() {
     look: (x, y) => { if (!piano.active) player.look(x, y); },
     act,
     leave: stand,
-    blur: () => { if (guide.listen) halt(); piano.releaseAll(); },
+    blur: () => { if (guide.listen || dream.song) halt(); piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who); },
     playing: () => piano.active,
     key: (code, down) => {
       if (!piano.active) return false;
       if (down && (code === 'ArrowLeft' || code === 'ArrowRight')) { shift(code === 'ArrowLeft' ? -1 : 1); return true; }
+      if (dream.song && (/^(Key|Digit|Semicolon|Comma|Period)/.test(code) || code === 'Space')) {
+        if (down) tapDream(code, null); else untap(code);
+        return true;
+      }
       return piano.keyboard(code, down);
     },
     touchKey: (id, x, y) => {
       if (!piano.active) return false;
+      if (dream.song) return false;
       const midi = x === null ? null : piano.pick((x / view.w) * 2 - 1, 1 - (y / view.h) * 2, camera);
       if (midi === null) piano.release(id); else piano.press(id, midi);
       return midi !== null;
@@ -310,7 +385,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { player, door, piano, sound, steps, guide, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { player, door, piano, sound, steps, guide, dream, renderer, camera, scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 

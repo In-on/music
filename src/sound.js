@@ -150,6 +150,8 @@ export class PianoSound {
     }
     src.connect(g).connect(this.dry);
     src.start(when);
-    return (at = ctx.currentTime) => { g.gain.setTargetAtTime(0, at, ring); src.stop(at + ring * 8); };
+    const stop = (at = ctx.currentTime) => { g.gain.setTargetAtTime(0, at, ring); src.stop(at + ring * 8); };
+    stop.cancel = () => { src.stop(); g.disconnect(); };   // まだ鳴り始めていない音を取り消す
+    return stop;
   }
 }

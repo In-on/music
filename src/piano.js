@@ -44,6 +44,25 @@ export class Piano {
     if (!s.held) this.onKey?.(cur.midi, false);
   }
 
+  /** 時刻(音の時計の秒)を指定して鳴らす。鍵とボタンの動きも合わせる。88鍵の外でも音は鳴る */
+  strike(midi, vel, at) {
+    const { sound } = this, s = this.state.get(midi);
+    const stop = sound.play(midi, 0.3, vel, at);
+    const later = (t, f) => setTimeout(f, Math.max(0, (t - sound.ctx.currentTime) * 1000));
+    let down = false, up = false;
+    const lift = () => {
+      if (up) return;
+      up = true;
+      clearTimeout(timer);
+      if (down && s && !--s.held) this.onKey?.(midi, false, true);
+    };
+    const timer = later(at, () => { down = true; if (s) { s.held++; this.onKey?.(midi, true, true); } });
+    return {
+      release: (t) => { stop(Math.max(t, at)); later(Math.max(t, at + 0.09), lift); },
+      cancel: () => { stop.cancel(); lift(); },
+    };
+  }
+
   releaseAll() { for (const who of [...this.stops.keys()]) this.release(who); }
 
   keyboard(code, down) {
