@@ -118,11 +118,11 @@ export function openScore({ data }) {
   return notes;
 }
 
-/** 妄想モードの曲。tap は1回押すごとに進む拍。each の曲は、弾くときは1回で1音ずつ進む(tap は「聴く」だけで使う)。load のある曲は、選んだときに楽譜を読み込む */
+/** 妄想モードの曲。tap は1回押すごとに進む拍。load のある曲は、選んだときに楽譜を読み込む */
 export const DREAMS = [
-  { title: 'エリーゼのために', by: 'ベートーヴェン', bpm: 72, tap: .5, each: true, load: () => import('./scores/elise.js') },
-  { title: 'トルコ行進曲', by: 'モーツァルト', bpm: 126, tap: 1, each: true, load: () => import('./scores/turca.js') },
-  { title: '幻想即興曲', by: 'ショパン', tap: 1, each: true, bpm: 168, tempo: [[160, 60], [168, 90], [328, 168], [540, 120]], load: () => import('./scores/impromptu.js') },
+  { title: 'エリーゼのために', by: 'ベートーヴェン', bpm: 72, tap: .5, load: () => import('./scores/elise.js') },
+  { title: 'トルコ行進曲', by: 'モーツァルト', bpm: 126, tap: 1, load: () => import('./scores/turca.js') },
+  { title: '幻想即興曲', by: 'ショパン', tap: 1, bpm: 168, tempo: [[160, 60], [168, 90], [328, 168], [540, 120]], load: () => import('./scores/impromptu.js') },
   { title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, tempo: [[32, 60], [36, 72], [64, 58], [68, 72], [94, 50], [95, 32], [96, 72], [102, 78], [110, 52], [112, 72], [151, 80], [157, 72], [158, 54], [163, 32], [164, 52], [168, 64], [174, 54], [180, 46], [184, 64], [190, 52], [196, 40]], load: () => import('./scores/salut.js') },
-  ...SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, each: true, notes: s.piano ? s.piano() : widen(s.steps) })),
+  ...SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, notes: s.piano ? s.piano() : widen(s.steps) })),
 ];

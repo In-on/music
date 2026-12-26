@@ -1,7 +1,7 @@
 // 曲のデータと妄想モードの自動テスト
 import assert from 'node:assert/strict';
 import { SONGS, DREAMS, openScore } from '../src/songs.js';
-import { Dream, groupNotes, groupEach } from '../src/dream.js';
+import { Dream, groupNotes } from '../src/dream.js';
 const ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
 const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
 const len = (s) => s.steps.reduce((a, b) => a + b.beats, 0) * 60 / s.bpm;
@@ -15,7 +15,7 @@ ok('カノンの拍の頭にはすべて和音がある', thin === 0 && odd === 
 
 for (const s of DREAMS) {
   s.notes ??= openScore(await s.load());
-  ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.2 && Number.isFinite(n.t)), `${s.notes.length}音 ${(s.each ? groupEach(s.notes) : groupNotes(s.notes, s.tap)).length}回`);
+  ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.2 && Number.isFinite(n.t)), `${s.notes.length}音 ${groupNotes(s.notes, s.tap).length}回`);
   // どんな押し方でも、楽譜の音が全部、順番どおりに1回ずつ鳴る
   for (const pace of [.4, 1, 3]) {
     let now = 0, end = null;
@@ -50,13 +50,5 @@ ok('幻想即興曲: 出だしの音', head('幻想即興曲', 8) === '68,69,68,
 const salut = DREAMS.find((d) => d.title === '愛の挨拶').notes;
 const sung = [4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 11].map((b) => Math.max(...salut.filter((n) => !n.left && n.t >= b - .01 && n.t < b + .2).map((n) => n.midi)));
 ok('愛の挨拶: 出だしの旋律と長さ', sung.join() === '80,71,80,78,76,75,76,81,81,81,71' && Math.max(...salut.map((n) => n.t)) < 200, sung.join());
-// 1回押して進むのは1音だけ(愛の挨拶は、拍ごとにまとめて進む)
-for (const d of DREAMS) {
-  if (!d.each) { ok(`${d.title}: まとめて進む`, d.title === '愛の挨拶'); continue; }
-  const g = groupEach(d.notes);
-  const many = g.filter((x) => { return x.notes.some((n, i) => i && !n.left && n.t - x.t > .01 && n.t - x.notes[i - 1].t > .07); });   // 続けて鳴る装飾音は1音に数える
-  const alone = g.filter((x) => { const m = x.notes.filter((n) => n.left && n.t - x.t > .21); return m.length > 1; });
-  ok(`${d.title}: 1回で旋律は1音だけ進む`, many.length === 0 && alone.length === 0, `${g.length}回 旋律2音${many.length} 左手2音${alone.length}`);
-}
 const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = groupNotes(d.notes, d.tap); for (let i = 1; i < e.length; i++) s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); return Math.round(s); };
 for (const d of DREAMS) console.log('    ', d.title, secs(d) + '秒');
