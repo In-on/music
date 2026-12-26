@@ -1,7 +1,7 @@
 // 曲のデータと妄想モードの自動テスト
 import assert from 'node:assert/strict';
 import { curve } from '../src/express.js';
-import { SONGS, DREAMS, readScore, openDream } from '../src/songs.js';
+import { SONGS, DREAMS, LATER, readScore, openDream } from '../src/songs.js';
 import { Dream, groupNotes } from '../src/dream.js';
 const ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
 const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
@@ -100,8 +100,8 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
   const waves = [4, 12, 36, 44, 52, 112, 128].map((b) => [120 / (at(b + 2) - at(b)), 120 / (at(b + 4) - at(b + 2)), 120 / (at(b + 8) - at(b + 6))]);
   ok('愛の挨拶: フレーズの中ほどで進み、終わりでためる', waves.every(([a, m, z]) => m > a * 1.05 && m > z * 1.1), waves.map((w) => w.map(Math.round).join('-')).join(' '));
 }
-for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= ({ 幻想即興曲: 185, 英雄ポロネーズ: 145 }[d.title] ?? 115)), secs(d) + '秒');
-ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン,ハンガリー舞曲 第5番,英雄ポロネーズ');
+for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 185 : 115)), secs(d) + '秒');
+ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン,ハンガリー舞曲 第5番');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of DREAMS.filter((x) => x.parts)) {
   const all = readScore(await d.load()), kept = d.parts.reduce((n, [a, b]) => n + all.filter((x) => !x.light && x.t >= a - .01 && x.t < b - .01).length, 0);
@@ -167,12 +167,17 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
 }
 { // 幻想即興曲: 転調のあとは、出だしの速い部分が小さい音で戻り、そのまま終わりへ続く
   const d = DREAMS.find((x) => x.title === '幻想即興曲'), key = (a, b) => d.notes.filter((n) => n.t > a - .01 && n.t < b - .01).map((n) => Math.round((n.t - a) * 96) + ':' + n.midi).sort().join();
-  ok('幻想即興曲: 転調のあとに出だしが戻る', key(196, 211) === key(16, 31));
+  ok('幻想即興曲: 転調のあとに出だしが戻る', key(228, 243) === key(16, 31));
   const run = (t) => d.notes.filter((n) => !n.left && n.t > t - .01 && n.t < t + .49).map((n) => n.midi).join();
-  ok('幻想即興曲: 転調した所のトリル', run(166) === '70,72,70,72,70' && run(182) === '71,73,71,73,71', run(166) + ' / ' + run(182));
+  ok('幻想即興曲: 転調した所のトリル', run(166) === '70,72,70,72,70' && run(182) === '71,73,71', run(166) + ' / ' + run(182));
+  // 結びの飾り(ド・レ♭・ミ♭・レ♭)は1音0.08秒以上でゆっくり歌い、転調した最初のメロディーにもう一度つながる
+  const g = new Dream({}), sung = (a, b) => d.notes.filter((n) => !n.left && !n.light && n.t > a - .01 && n.t < b).map((n) => n.midi).join();
+  g.song = d;
+  ok('幻想即興曲: 結びの飾りはゆっくり', [189.4, 221.4].every((t) => sung(t, t + .59) === '72,73,75,73' && .15 * g.base(t) > .08), (.15 * g.base(189.4)).toFixed(3) + '秒');
+  ok('幻想即興曲: 飾りのあと、転調した最初のメロディーに戻る', sung(196, 206.4) === sung(164, 174.4) && sung(190, 195) === '77,75,75', sung(196, 206.4));
 }
 { // 英雄ポロネーズ: 楽譜の主題(17小節)と終わりの和音
-  const d = DREAMS.find((x) => x.title === '英雄ポロネーズ'), at = (t) => d.notes.filter((n) => Math.abs(n.t - t) < .01).map((n) => n.midi);
+  const d = LATER.find((x) => x.title === '英雄ポロネーズ'), notes = await openDream(d), at = (t) => notes.filter((n) => Math.abs(n.t - t) < .01).map((n) => n.midi);
   ok('英雄ポロネーズ: 主題、左手のオクターブ、終わりの和音', [48, 48.75, 49, 50.5, 50.75].map((t) => Math.max(...at(t))).join() === '77,75,75,72,73'
     && [102, 102.25, 102.5, 102.75].map((t) => Math.min(...at(t))).join() === '40,39,37,35' && at(210).includes(32) && Math.max(...at(210)) === 68, at(210).join());
 }
