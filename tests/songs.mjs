@@ -64,9 +64,13 @@ const bell = DREAMS.find((d) => d.title === 'ラ・カンパネラ').notes.filte
 const tune = [...Array(9)].map((_, i) => 12 + i / 2).map((b) => Math.min(...bell.filter((n) => n.t > b - .01 && n.t < b + .2).map((n) => n.midi)));
 ok('ラ・カンパネラ: 主題の音', tune.join() === '83,83,82,80,79,80,82,75,75', tune.join());
 const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = groupNotes(d.notes, d.tap); for (let i = 1; i < e.length; i++) s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); return Math.round(s); };
-ok('カノン: 出だしの旋律', head('カノン', 8) === '78,76,74,73,71,69,71,73');
-const ground = DREAMS.find((d) => d.title === 'カノン').notes.filter((n) => n.left);
-ok('カノン: 低音は同じ8音のくり返し', ground.length === 73 && ground.every((n, i) => n.t === i && n.midi === [50, 45, 47, 42, 43, 38, 43, 45][i % 8]));
+{
+  const { notes, tempo, bpm } = DREAMS.find((d) => d.title === 'カノン');
+  const lead = notes.filter((n) => !n.left && !n.inner), left = notes.filter((n) => n.left && n.t < 64), beat = (t) => left.filter((n) => Math.abs(n.t - t) < .01);
+  ok('カノン: 出だしの旋律', lead.slice(0, 8).map((n) => n.midi).join() === '78,76,74,73,71,69,71,73');
+  ok('カノン: 低音は同じ8音のくり返しで、分散和音が途切れない', Array.from({ length: 256 }, (_, i) => i / 4).every((t) => beat(t).length) && Array.from({ length: 64 }, (_, i) => i).every((i) => beat(i).every((n) => n.midi % 12 === [2, 9, 11, 6, 7, 2, 7, 9][i % 8])));
+  ok('カノン: 右手は片手で届く', [...new Set(notes.map((n) => n.t))].every((t) => { const m = notes.filter((n) => n.t === t && !n.left).map((n) => n.midi); return m.length <= 4 && (!m.length || Math.max(...m) - Math.min(...m) <= 16); }));
+}
 for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= (d.title === '幻想即興曲' ? 140 : 115)), secs(d) + '秒');
 ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
