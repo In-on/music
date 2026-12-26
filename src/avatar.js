@@ -60,6 +60,8 @@ export function fit(p, hang) {
 /** 目標へなめらかに追いつく値。k が大きいほど速く、d が小さいほど余韻でゆれる */
 class Spring {
   constructor(k, d = 1, x = 0) { this.k = k; this.d = d; this.x = this.to = x; this.v = 0; }
+  /** はずみをつける。画面が止まっている間に積もって暴れないよう、上限がある */
+  kick(v, most) { this.v = Math.max(-most, Math.min(most, this.v + v)); }
   update(dt) { this.v += ((this.to - this.x) * this.k * this.k - 2 * this.d * this.k * this.v) * dt; this.x += this.v * dt; return this.x; }
 }
 
@@ -226,11 +228,11 @@ export class Avatar {
     h.last = 0;
     this.quiet = 0;
     this.energy += (Math.min(1, vel) - this.energy) * .12;
-    this.nod.v += .30 * vel;
-    this.bow.v += .22 * vel;
-    this.ball.v += (Math.random() - .5) * 2.2 * vel;
-    this.ball2.v += (Math.random() - .5) * 2.2 * vel;
-    if (h === l) this.pedal.v += 1.2;
+    this.nod.kick(.30 * vel, 1.2);
+    this.bow.kick(.22 * vel, .9);
+    this.ball.kick((Math.random() - .5) * 2.2 * vel, 4);
+    this.ball2.kick((Math.random() - .5) * 2.2 * vel, 4);
+    if (h === l) this.pedal.kick(1.2, 2.4);
   }
 
   show(on) {
