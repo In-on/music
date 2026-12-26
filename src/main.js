@@ -10,6 +10,7 @@ import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Best, Score, pace } from './score.js';
 import { postUrl } from './share.js';
+import { store } from './site.js';
 import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
@@ -110,8 +111,7 @@ async function boot() {
   const avatarReady = avatar.load(world.base).then(() => renderer.compileAsync(avatar.root, camera, scene)).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
   let target = null;
   // 採点モード。home は元のボタンの配置、greeted はステージに出て拍手をもらったか
-  let contest = null, audience = null, store = null;
-  try { store = localStorage; } catch { /* 保存できない環境 */ }
+  let contest = null, audience = null;
   const best = new Best(store);
 
   // 音のボタン。n は真ん中のドからの半音、oct はオクターブ(色分けに使う)、x と y は並べる升目
@@ -134,7 +134,7 @@ async function boot() {
   const midiOf = (n) => 60 + 12 * piano.octave + n;
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let layoutName = 'simple';
-  try { if (localStorage.getItem('pads') === 'full') layoutName = 'full'; } catch { /* 保存できない環境では毎回15個から */ }
+  if (store.getItem('pads') === 'full') layoutName = 'full';
   const sparkle = new Sparkle($('sparkle'), phone);
   addEventListener('resize', () => sparkle.resize(view.w, view.h));
   sparkle.resize(view.w, view.h);
@@ -171,7 +171,7 @@ async function boot() {
     layoutName = name;
     if (keep) {
       if (contest) contest.home = name;
-      try { localStorage.setItem('pads', name); } catch { /* 同上 */ }
+      store.setItem('pads', name);
     }
     pads = new Map(LAYOUTS[name].keys.map((k) => [k.n, pad(k)]));
     $('pads').className = name;

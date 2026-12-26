@@ -2,9 +2,8 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 import { Materials, cell, glass } from './materials.js';
+import { ASSETS as BASE } from './site.js';
 
-// Viteを通さずに配信されたときは import.meta.env が無く、public フォルダーがそのまま見える
-const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
 const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby', 'backstage'];
 const BENCH_EDGE = -1.12, BENCH_SHIFT = .12;      // この x より手前が椅子。寄せる長さ(m)
 const SEAT_GRID = 13, KEY_GRID = 10;

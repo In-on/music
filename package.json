@@ -8,6 +8,8 @@
     "phone": "vite --host",
     "build": "vite build",
     "preview": "vite preview --host",
+    "beta": "node tools/beta.mjs",
+    "release": "node tools/beta.mjs release",
     "stamp": "node tools/stamp.mjs",
     "test": "node tools/stamp.mjs --check && node tests/walk.mjs && node tests/songs.mjs && node tests/score.mjs",
     "layout": "python blender/layout.py"

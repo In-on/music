@@ -16,6 +16,7 @@ button:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
   padding: max(28px, var(--t)) max(calc(var(--long) * .06), var(--r)) max(calc(var(--short) * .07), 28px) max(calc(var(--long) * .06), var(--l));
   background: linear-gradient(to top, rgb(18 9 6 / .92), rgb(18 9 6 / .25) 65%, transparent); }
 #start h1 { font-family: "Yu Mincho", "Hiragino Mincho ProN", serif; font-weight: 500; font-size: clamp(38px, calc(var(--long) * .07), 76px); line-height: 1.1; }
+#start h1 small { margin-left: .7em; padding: .25em .8em; border-radius: 99px; background: var(--brass); color: var(--dark); font: 700 16px sans-serif; vertical-align: middle; white-space: nowrap; }      /* お試し版の印 */
 #go { align-self: flex-start; min-width: 190px; padding: 14px 28px; font-weight: 700; font-size: 17px; }
 #go:disabled { background: #5a4636; color: var(--ink); cursor: default; }
 dl { display: flex; flex-wrap: wrap; gap: 8px 28px; font-size: 14px; }

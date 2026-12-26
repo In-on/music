@@ -1,5 +1,5 @@
 // グランドピアノ(ヤマハC5)を短3度おきに録音した Salamander Grand Piano を鳴らす。間の音は近い録音の速さを変えて作る
-const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
+import { ASSETS as BASE } from './site.js';
 const FILES = new Map();         // midi -> ファイル名
 for (let o = 1; o <= 7; o++) ['C', 'Ds', 'Fs', 'A'].forEach((n, i) => FILES.set(12 * (o + 1) + i * 3, n + o));
 const LEVEL = 0.9, WET = 0.5, LIMIT = -9;
