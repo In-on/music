@@ -46,7 +46,7 @@ export class Dream {
 
   /** その拍での、元の速さの1拍の秒数。tempo は途中で速さが変わる曲の [拍, 速さ]。人の演奏から測った曲(played)は、その間の取り方のまま */
   base(t) {
-    if (this.song.played) return beatAt(this.song.played.clock, t);
+    if (this.song.played && t < (this.song.played.until ?? Infinity) - .01) return beatAt(this.song.played.clock, t);
     let { bpm } = this.song;
     for (const [at, b] of this.song.tempo ?? []) if (t >= at - 0.2) bpm = b;
     return 60 / (bpm * bend(this.song, t));

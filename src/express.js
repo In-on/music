@@ -37,7 +37,25 @@ export function beatAt(clock, t) {
 export function bend(song, t) {
   let k = 1 + ((song.dyn ? curve(song.dyn, t) : .5) - .5) * .06;
   for (const [at, wide, deep] of song.breath ?? []) if (t > at - wide && t < at - .01) k *= 1 - deep * ((t - at + wide) / wide) ** 2;
-  return k;
+  return song.phrases ? k * sway(song, t).speed : k;
+}
+
+const ramp = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+
+/**
+ * 歌うようなゆれ。phrases は [始まりの拍, 山の拍, ふくらみdB, ゆれの深さ 0〜1, 全体の上げ下げdB] の一覧で、最後に [終わりの拍]。
+ * どのフレーズも、ゆっくり入り、山へ向かって前へ進みながらふくらみ、山の音でためて、終わりでゆるむ。
+ * 大きさは、愛の挨拶の人の演奏から測った動きに合わせてある
+ */
+export function sway({ phrases, tap = .5 }, t) {
+  let i = phrases.findIndex(([at]) => at > t + .01) - 1;
+  if (i < 0) i = t < phrases[0][0] ? 0 : phrases.length - 2;
+  const [from, peak, lift, deep, level = 0] = phrases[i], long = phrases[i + 1][0] - from;
+  const u = Math.min(1, Math.max(0, (t - from) / long)), p = Math.min(.95, Math.max(.05, (peak - from) / long));
+  const wave = u < p ? ramp(-.1, 1, u / p) : 1 - ramp(0, 1.1, (u - p) / (1 - p));
+  const drift = Math.sin(t * .83 + i * 1.9) * .6 + Math.sin(t * 2.17 + i) * .4;      // 人の手の、ゆっくりした気まぐれ
+  const speed = 1 + deep * (.24 * wave - .20 * (1 - ramp(0, .3, u)) - .36 * ramp(.6, 1, u) ** 1.5 - .24 * Math.exp(-(((t - peak) / (tap * .6)) ** 2)) + .04 * drift);
+  return { speed: Math.max(.5, speed), gain: lift * (wave - .5) + level + drift * .35, wave };
 }
 
 // いつも同じ演奏になる乱数
@@ -86,6 +104,14 @@ function touch(notes, { melody, rest, hands }, sing = []) {
   return notes;
 }
 
+/** フレーズの山の和音を、下の音からほんの少しずつずらして、ほどくように鳴らす */
+function roll(notes, { phrases, spread = .012 }) {
+  for (const [, peak] of phrases) {
+    const chord = notes.filter((n) => Math.abs(n.t - peak) < .01);
+    if (chord.length > 2) chord.sort((a, b) => a.midi - b.midi).forEach((n, i) => { n.late = i * Math.min(spread, .05 / chord.length); });
+  }
+}
+
 /**
  * 曲(DREAMS の1つ)の弾き方を音に書き込む。vel 強さ、late 遅れ(秒)、dur ペダルで伸びた長さ(拍)。
  * dyn 強弱 [[拍, 0(とても弱い)〜1(とても強い)], …]、beats 1小節の拍、from 最初の小節の頭、
@@ -97,11 +123,12 @@ export function perform(notes, song) {
   const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [], sing = [], sf = [], accent = [] } = song;
   const inside = (list, t) => list.some(([a, b]) => t >= a - .01 && t < b - .01);
   notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
-  if (song.played) return step(touch(notes, song.played, sing), pedal, from);
+  if (song.played && !song.played.until) return step(touch(notes, song.played, sing), pedal, from);
   // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律。inner は旋律を追いかけるほかの声
   const top = new Map();
   for (const n of notes) if (!n.left && !n.inner) { const k = Math.round(n.t * 24); top.set(k, Math.max(top.get(k) ?? 0, n.midi)); }
   let line = null;                                      // 旋律のおおよその高さ
+  let last = null;                                      // ひとつ前の旋律の音
   notes.forEach((n, i) => {
     const t = n.t, lead = inside(low, t) ? n.left : !n.left && !n.inner && n.midi === top.get(Math.round(t * 24));
     const hit = (list) => list.some((x) => Math.abs(x - t) < .03);
@@ -115,13 +142,31 @@ export function perform(notes, song) {
       if (!voice) g += Math.max(-2, Math.min(2, (n.midi - line) * .22));       // 上がるとふくらみ、下がるとしぼむ
       if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 4;
     }
-    g += on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5;
+    const even = song.phrases ? .5 : 1;                 // 歌う曲では、小節ごとの決まった強弱を弱める
+    g += (on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5) * even;
     if (n.light) g -= 4;                                // トリルの細かい音は軽く
+    if (song.phrases) {
+      const { gain, wave } = sway(song, t);
+      if (lead) {
+        g += gain;
+        if (last && !n.light) {
+          const jump = n.midi - last.midi;
+          g += Math.min(1.4, Math.max(0, jump - 4) * .2);                        // 大きく跳び上がった音は、心をこめて
+          if (jump === 0 && t - last.t < 1) g -= .7 * (1 - wave) - .5 * wave;     // 同じ音のくり返しを、同じ強さで弾かない
+        }
+        g += Math.max(-1, Math.min(1.6, Math.log2(Math.max(.05, n.dur) / .5) * .7));   // 長い音はよく響かせ、短い音は軽く
+        last = n;
+      } else g += gain * .6 - 1 + (n.left && on(0) ? .8 : 0);                    // 伴奏は控えめについていき、低音だけ支える
+    }
     if (hit(sf)) g += 1.5; else if (hit(accent)) g += 2.5;
     g += (noise(i) - .5) * 1.2;
     n.vel = Math.min(1.15, 1.08 * db(g));
+    if (song.phrases && n.vel > .85) n.vel = .85 + .3 * (1 - Math.exp(-(1.08 * db(g) - .85) / .3));     // いちばん強い所でも、差が残るように
     // 旋律をほんの少し先に出し、和音の中の音はわずかにずらす
     n.late = lead ? noise(i + .5) * .004 : .004 + noise(i + .5) * .012;
   });
+  if (song.phrases) roll(notes, song);
+  // 出だしだけ人の演奏から測った曲
+  if (song.played) touch(notes.filter((n) => n.t < song.played.until - .01), song.played, sing);
   return step(notes, pedal, from);
 }

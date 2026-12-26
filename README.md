@@ -72,7 +72,9 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省き、3曲とも `songs.js` の `parts` で選んだ所だけをつないで1〜2分あまりに縮めている。強弱は、カノンを除いて楽譜の記号(p、f、cresc. など)の位置を `songs.js` に書き写し、間やペダルと合わせて `express.js` で付けている。カノンの楽譜には強弱の記号がない。
 
-愛の挨拶と幻想即興曲の速さのゆれと強弱は、ピアニストの演奏動画を測って写したもの(`src/scores/*-touch.js` に、拍ごとの時刻と強さだけを入れてある。録音や編曲は含まない)。音は上と下に書いたパブリックドメインの楽譜のまま。
+愛の挨拶と、幻想即興曲の出だし4小節の速さのゆれと強弱は、ピアニストの演奏動画を測って写したもの(`src/scores/*-touch.js` に、拍ごとの時刻と強さだけを入れてある。録音や編曲は含まない)。音は上と下に書いたパブリックドメインの楽譜のまま。
+
+ほかの6曲(幻想即興曲以外)は、`src/songs.js` の `phrases` に、フレーズごとの始まり・山・ふくらみ・ゆれの深さを書いてあり、`src/express.js` の `sway` がそれを速さと強弱にする。
 
 愛の挨拶(エルガー、作品12)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/167967) にあるパブリックドメインのピアノ独奏版(1901年、Schott / Allan)の画像を見て書き写したもの。`tools/salut.txt` が書き写した楽譜で、`tools/notes.py` で `src/scores/salut.js` にする。
 

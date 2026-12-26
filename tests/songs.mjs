@@ -113,7 +113,23 @@ for (const d of DREAMS.filter((x) => x.parts)) {
 for (const d of DREAMS) {
   const avg = (ns) => ns.reduce((a, n) => a + n.vel, 0) / ns.length, sorted = d.notes.map((n) => n.vel).sort((a, b) => a - b);
   const range = 20 * Math.log10(sorted[Math.floor(sorted.length * .97)] / sorted[Math.floor(sorted.length * .03)]);
-  ok(`${d.title}: 強弱`, range > (d.title === 'カノン' ? 5 : 8) && avg(d.notes) > .2 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
+  ok(`${d.title}: 強弱`, range > (d.title === 'カノン' ? 5 : 8) && avg(d.notes) > .2 && d.notes.every((n) => n.late >= 0 && n.late < (d.phrases ? .05 : .02)), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
+}
+// 人が歌うように: フレーズの山へ向かって速く強くなり、終わりでゆるむ。それでも、楽譜の強い所・弱い所の順は変わらない
+for (const d of DREAMS.filter((x) => x.phrases)) {
+  const g = new Dream({}), at = d.phrases.map(([t]) => t), end = at.at(-1), last = Math.max(...d.notes.map((n) => n.t));
+  g.song = d;
+  const ks = groupNotes(d.notes, d.tap).map(({ t }) => t), k = ks.map((t) => g.base(t));
+  ok(`${d.title}: フレーズの並び`, at.every((t, i) => !i || t > at[i - 1]) && end > last && d.phrases.slice(0, -1).every(([a, p], i) => p >= a && p < at[i + 1]));
+  ok(`${d.title}: 速さは急にとばない`, k.every((x) => x > 0 && x < 3.2) && k.every((x, i) => !i || (d.tempo ?? []).some(([t]) => Math.abs(t - ks[i]) < .6) || Math.abs(Math.log(x / k[i - 1])) < .45), Math.max(...k.map((x, i) => (i ? Math.abs(Math.log(x / k[i - 1])) : 0))).toFixed(2));
+  const loud = (lo, hi) => { const v = d.notes.filter((n) => { const x = curve(d.dyn, n.t); return !n.left && x >= lo && x < hi; }).map((n) => n.vel); return v.length > 20 ? v.reduce((a, b) => a + b, 0) / v.length : null; };
+  const steps = [loud(0, .4), loud(.4, .7), loud(.7, 1.1)].filter((x) => x !== null);
+  ok(`${d.title}: 楽譜の強弱の順は守る`, steps.every((x, i) => !i || x > steps[i - 1] * 1.05) && (steps.length < 2 || steps.at(-1) > steps[0] * 1.25), steps.map((x) => x.toFixed(2)).join(' < '));
+}
+{ // 幻想即興曲: 人の演奏から測った弾き方は、右手が入るまでの出だしだけ
+  const d = DREAMS.find((x) => x.title === '幻想即興曲'), g = new Dream({});
+  g.song = d;
+  ok('幻想即興曲: 出だしのあとは、もとの速さで進む', d.played.until === 16 && g.base(8) > 1.5 * g.base(16) && Math.abs(60 / g.base(20) - 168) < 4, (60 / g.base(20)).toFixed(0));
 }
 // 出だしからひと区切りまでは、楽譜どおり飛ばさずに弾く
 for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進曲', 112], ['幻想即興曲', 160]]) {
