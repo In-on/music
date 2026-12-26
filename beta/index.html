@@ -1,0 +1,127 @@
+<!doctype html>
+<html lang="ja" data-beta>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1a0f0b">
+<meta name="apple-mobile-web-app-title" content="お試しピアノ">
+<link rel="apple-touch-icon" sizes="180x180" href="../public/assets/icon-beta-180.png">
+<link rel="icon" type="image/png" sizes="192x192" href="../public/assets/icon-beta-192.png">
+<link rel="manifest" href="./manifest.webmanifest">
+<title>お試し版 妄想ピアノ</title>
+<meta name="robots" content="noindex">
+<meta name="description" content="3Dの音楽ホールを歩いて、グランドピアノでクラシックの名曲を弾けるゲーム。">
+<link rel="stylesheet" href="./src/style.css?v=6ebc48a8">
+<!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "./src/audience.js": "./src/audience.js?v=6c78b35f",
+  "./src/avatar.js": "./src/avatar.js?v=37c91df9",
+  "./src/door.js": "./src/door.js?v=07ad002c",
+  "./src/dream.js": "./src/dream.js?v=3d786b1c",
+  "./src/express.js": "./src/express.js?v=d6f3495f",
+  "./src/guide.js": "./src/guide.js?v=3c307c2b",
+  "./src/hat.js": "./src/hat.js?v=cb20002e",
+  "./src/input.js": "./src/input.js?v=52865d79",
+  "./src/materials.js": "./src/materials.js?v=a667d5bc",
+  "./src/notes.js": "./src/notes.js?v=a0878b82",
+  "./src/piano.js": "./src/piano.js?v=de951641",
+  "./src/player.js": "./src/player.js?v=9fad3941",
+  "./src/score.js": "./src/score.js?v=beabff7d",
+  "./src/scores/campanella.js": "./src/scores/campanella.js?v=c0dadeb9",
+  "./src/scores/canon.js": "./src/scores/canon.js?v=294a8010",
+  "./src/scores/elise.js": "./src/scores/elise.js?v=c581a6d8",
+  "./src/scores/hungarian.js": "./src/scores/hungarian.js?v=8c1f4662",
+  "./src/scores/impromptu-touch.js": "./src/scores/impromptu-touch.js?v=617d4060",
+  "./src/scores/impromptu.js": "./src/scores/impromptu.js?v=91a15954",
+  "./src/scores/moonlight.js": "./src/scores/moonlight.js?v=6bd4100c",
+  "./src/scores/polonaise.js": "./src/scores/polonaise.js?v=eee50efe",
+  "./src/scores/salut-touch.js": "./src/scores/salut-touch.js?v=4a143e10",
+  "./src/scores/salut.js": "./src/scores/salut.js?v=f10806a2",
+  "./src/scores/turca.js": "./src/scores/turca.js?v=b7c7f13b",
+  "./src/share.js": "./src/share.js?v=445f7a1f",
+  "./src/site.js": "./src/site.js?v=603d6dbc",
+  "./src/songs.js": "./src/songs.js?v=081a48a6",
+  "./src/sound.js": "./src/sound.js?v=17b71acf",
+  "./src/sparkle.js": "./src/sparkle.js?v=3b9a71c5",
+  "./src/steps.js": "./src/steps.js?v=3e39a097",
+  "./src/web.js": "./src/web.js?v=10614012",
+  "./src/world.js": "./src/world.js?v=480be4bb"
+} }
+</script>
+</head>
+<body>
+<canvas id="view"></canvas>
+
+<div id="hud" hidden>
+  <div id="stick"><i></i></div>
+  <button id="act" hidden></button>
+  <button id="contest" aria-pressed="false">採点モード</button>
+  <div id="play" hidden>
+    <button id="leave">◀ 席を立つ</button>
+    <p id="now" role="status" hidden></p>
+    <button id="dream" aria-expanded="false" aria-controls="dreams" hidden>✦ 妄想モード</button>
+    <button id="pick" aria-expanded="false" aria-controls="songs">♪ 曲を選ぶ</button>
+    <button id="gear" aria-label="設定" aria-expanded="false" aria-controls="settings"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="3.1 3.183" d="M12 4a8 8 0 1 1 0 16a8 8 0 1 1 0-16"/><circle cx="12" cy="12" r="5" fill="none" stroke="currentColor" stroke-width="3.4"/></svg></button>
+    <div id="pads"></div>
+    <canvas id="sparkle"></canvas>
+    <div id="songs" class="panel" role="group" aria-label="曲を選ぶ" hidden>
+      <button id="all">▶ ぜんぶ続けて聴く</button>
+      <div id="list"></div>
+    </div>
+    <div id="dreams" class="panel" role="group" aria-label="妄想モードの曲を選ぶ" hidden>
+      <p id="dreamhint" class="hint">どのボタンを押しても、お手本どおりの音で曲が進みます。リズムよく押すだけで演奏できます。</p>
+      <div id="dreamlist"></div>
+    </div>
+    <div id="result" class="panel" role="dialog" aria-label="採点結果" hidden>
+      <div id="gleam" aria-hidden="true"></div>
+      <p id="rtitle"></p>
+      <p id="total"><b></b><span>点</span></p>
+      <p id="rbest"></p>
+      <svg id="web" viewBox="-150 -112 300 214" role="img"></svg>
+      <p id="words"></p>
+      <div class="row"><button id="again">もう一度</button><button id="other">曲を選ぶ</button><button id="shut">閉じる</button><a id="post" target="_blank" rel="noopener">𝕏 に投稿</a></div>
+    </div>
+    <div id="settings" class="panel" role="group" aria-label="設定" hidden>
+      <h2>ボタンの配置</h2>
+      <div class="row">
+        <button data-layout="simple">15個<small>2オクターブ</small></button>
+        <button data-layout="full">37個<small>3オクターブと黒鍵</small></button>
+      </div>
+      <h2>音の高さ</h2>
+      <div class="row">
+        <button id="lower" aria-label="1オクターブ低くする">低く</button>
+        <output id="pitch"></output>
+        <button id="higher" aria-label="1オクターブ高くする">高く</button>
+      </div>
+      <p class="credit">ピアノの音: <a href="https://github.com/Tonejs/audio/tree/master/salamander" target="_blank" rel="noopener">Salamander Grand Piano</a>(Alexander Holm、<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)を加工して使用</p>
+    </div>
+  </div>
+  <p id="note" role="status"></p>
+</div>
+
+<div id="start">
+  <h1>妄想ピアノ<small>お試し版</small></h1>
+  <button id="go" disabled>読み込み中 0%</button>
+  <dl class="pc">
+    <div><dt>W A S D</dt><dd>歩く</dd></div>
+    <div><dt>マウス</dt><dd>見まわす</dd></div>
+    <div><dt>Shift</dt><dd>走る</dd></div>
+    <div><dt>E</dt><dd>扉・ピアノ</dd></div>
+    <div><dt>C</dt><dd>採点モード</dd></div>
+    <div><dt>Esc</dt><dd>マウスを戻す</dd></div>
+  </dl>
+  <dl class="touch">
+    <div><dt>左側をドラッグ</dt><dd>歩く(大きく倒すと走る)</dd></div>
+    <div><dt>右側をスワイプ</dt><dd>見まわす</dd></div>
+    <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
+  </dl>
+</div>
+<script type="module" src="./src/main.js?v=d824261f"></script>
+</body>
+</html>
