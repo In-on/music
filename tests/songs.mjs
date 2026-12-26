@@ -50,5 +50,10 @@ ok('幻想即興曲: 出だしの音', head('幻想即興曲', 8) === '68,69,68,
 const salut = DREAMS.find((d) => d.title === '愛の挨拶').notes;
 const sung = [4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 11].map((b) => Math.max(...salut.filter((n) => !n.left && n.t >= b - .01 && n.t < b + .2).map((n) => n.midi)));
 ok('愛の挨拶: 出だしの旋律と長さ', sung.join() === '80,71,80,78,76,75,76,81,81,81,71' && Math.max(...salut.map((n) => n.t)) < 200, sung.join());
+ok('月光: 出だしの音', head('月光 第3楽章(短い版)', 15) === '44,49,52,56,49,52,56,61,52,56,61,64,56,61,64');
+// 8分ごとの頭にある旋律(右手のいちばん低い音)
+const bell = DREAMS.find((d) => d.title === 'ラ・カンパネラ(短い版)').notes.filter((n) => !n.left);
+const tune = [...Array(9)].map((_, i) => 12 + i / 2).map((b) => Math.min(...bell.filter((n) => n.t > b - .01 && n.t < b + .2).map((n) => n.midi)));
+ok('ラ・カンパネラ: 主題の音', tune.join() === '83,83,82,80,79,80,82,75,75', tune.join());
 const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = groupNotes(d.notes, d.tap); for (let i = 1; i < e.length; i++) s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); return Math.round(s); };
 for (const d of DREAMS) console.log('    ', d.title, secs(d) + '秒');

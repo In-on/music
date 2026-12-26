@@ -68,3 +68,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省いてあり、強弱は `songs.js` の `openScore` で付けている。
 
 愛の挨拶(エルガー、作品12)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/167967) にあるパブリックドメインのピアノ独奏版(1901年、Schott / Allan)の画像を見て書き写したもの。`tools/salut.txt` が書き写した楽譜で、`tools/notes.py` で `src/scores/salut.js` にする。
+
+月光 第3楽章(ベートーヴェン)は、Mutopia Project の [#276](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276)(Stewart Holmes さん入力、[CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/))を短く編集したもの。`tools/moonlight.py` で1〜14、117〜128、138〜156、196〜201小節をつないだ。できた `src/scores/moonlight.js` も同じ CC BY-SA 2.5 で配布する。
+
+ラ・カンパネラ(リスト)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/36690) にあるパブリックドメインの楽譜(Augener 社、E. Pauer 版)の画像を見て、冒頭と終わりの部分を書き写した短い版。`tools/campanella.txt` を `tools/notes.py` で `src/scores/campanella.js` にする。

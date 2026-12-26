@@ -73,4 +73,4 @@ def main():
     print(o.out, len(rows) // 4, '音', round(last / TICK), '拍', tempo)
 
 
-main()
+if __name__ == '__main__': main()

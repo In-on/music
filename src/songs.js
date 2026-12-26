@@ -124,5 +124,7 @@ export const DREAMS = [
   { title: 'トルコ行進曲', by: 'モーツァルト', bpm: 126, tap: 1, load: () => import('./scores/turca.js') },
   { title: '幻想即興曲', by: 'ショパン', tap: 1, bpm: 168, tempo: [[160, 60], [168, 90], [328, 168], [540, 120]], load: () => import('./scores/impromptu.js') },
   { title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, tempo: [[32, 60], [36, 72], [64, 58], [68, 72], [94, 50], [95, 32], [96, 72], [102, 78], [110, 52], [112, 72], [151, 80], [157, 72], [158, 54], [163, 32], [164, 52], [168, 64], [174, 54], [180, 46], [184, 64], [190, 52], [196, 40]], load: () => import('./scores/salut.js') },
+  { title: '月光 第3楽章(短い版)', by: 'ベートーヴェン', bpm: 160, tap: 1, tempo: [[53, 70], [57, 160], [200, 120]], load: () => import('./scores/moonlight.js') },
+  { title: 'ラ・カンパネラ(短い版)', by: 'リスト', bpm: 88, tap: .5, tempo: [[9, 40], [10, 88], [59, 60], [60, 88], [87, 108], [114, 66]], load: () => import('./scores/campanella.js') },
   ...SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, notes: s.piano ? s.piano() : widen(s.steps) })),
 ];
