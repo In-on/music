@@ -14,6 +14,13 @@ let t = 0, odd = 0, thin = 0;
 for (const s of canon.steps) { if (Number.isInteger(t) && s.notes.length < 3) thin++; t += s.beats; if (t % 1 && t * 4 % 1) odd++; }
 ok('カノンの拍の頭にはすべて和音がある', thin === 0 && odd === 0, t + '拍');
 
+{ // 3つで1拍。拍の頭にはいつも伴奏の音が重なる
+  const jesu = SONGS.find((s) => s.title === '主よ、人の望みの喜びよ');
+  let at = 0, bare = 0;
+  for (const s of jesu.steps) { if (at % 3 === 0 && s.notes.length < 2) bare++; at += s.beats; }
+  ok('主よ、人の望みの喜びよ: 拍の頭には伴奏がある', bare === 2 && at === 21 * 6 + 6 + 5, at + '');      // 頭の低音1つと、終わりの分散和音は別
+}
+
 for (const s of DREAMS) {
   await openDream(s);
   ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.2 && Number.isFinite(n.t)), `${s.notes.length}音 ${groupNotes(s.notes, s.tap).length}回`);

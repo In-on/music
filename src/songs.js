@@ -48,8 +48,15 @@ const jingle = 'C4E5 E5 E5/2 C4E5 E5 E5/2 C4E5 G5 C5/1.5 D5/.5 C4E5/4 F4F5 F5 F5
 const star = 'C4C5 C5 C4G5 G5 F4A5 A5 C4G5/2 F4F5 F5 C4E5 E5 G4D5 D5 C4C5/2';
 const joy = (end) => `C4E5 E5 F5 G5 G4G5 F5 E5 D5 C4C5 C5 D5 E5 ${end}`;
 
+// 「主よ、人の望みの喜びよ」の有名な3連の旋律(もとはト長調)。3つで1拍。2回目は和音を厚くする
+const JESU = (rich) => (rich ? 'C4E4C5/2' : 'C4 C5').concat(` D5 ${rich ? 'C4G4E5' : 'C4E5'} G5 F5  D4F5 A5 G5  E4G5 C6 B5  ${rich ? 'E4A4C6' : 'E4C6'} G5 E5  C4C5 D5 E5
+  F4F5 G5 A5  E4G5 F5 E5  F4D5 E5 C5  G4B4 C5 D5  D4G4 B4 D5  G4F5 E5 D5
+  C4E5 C5 D5  ${rich ? 'C4G4E5' : 'C4E5'} G5 F5  D4F5 A5 G5  E4G5 C6 B5  ${rich ? 'E4A4C6' : 'E4C6'} G5 E5  C4C5 D5 E5
+  F4A5 G5 F5  ${rich ? 'E4G4E5' : 'G4E5'} D5 C5  D4G4 C5 B4`);
+
 export const SONGS = [
   { title: 'カノン', by: 'パッヘルベル', bpm: 72, steps: [...harmonize(CANON), ...parse('C4G4C5/4')] },
+  { title: '主よ、人の望みの喜びよ', by: 'バッハ', bpm: 198, steps: parse(`${JESU(false)} ${JESU(true)} C4C5 E5 G5 C6 G5 E5 C4E4C5/5`) },
   { title: 'ジングルベル', by: 'ピアポント', bpm: 150, steps: parse(`${jingle} G4E5 D5 D5 E5 G4D5/2 G5/2 ${jingle} G4G5 G5 F5 D5 C4C5/4`) },
   { title: 'きらきら星', by: 'フランス民謡', bpm: 100, steps: parse(`${star} C4G5 G5 F4F5 F5 C4E5 E5 G4D5/2 C4G5 G5 F4F5 F5 C4E5 E5 G4D5/2 ${star}`) },
   { title: '歓びの歌', by: 'ベートーヴェン', bpm: 112, steps: parse(`${joy('G4E5/1.5 D5/.5 D5/2')} ${joy('G4D5/1.5 C5/.5 C4C5/2')}
