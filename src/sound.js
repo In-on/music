@@ -18,17 +18,25 @@ export function highpass(ctx, hz) {
   return f;
 }
 
+// 長い計算の途中で、ときどき画面とタップに順番をゆずる
+let turn = 0;
+const yieldTurn = async () => { if (performance.now() - turn > 5) { await new Promise((r) => setTimeout(r)); turn = performance.now(); } };
+const CHUNK = 24000;
+
 /** 録音の波形から、hz より低い音を取り除く */
-function cutLow(d, hz, sr) {
+async function cutLow(d, hz, sr) {
   const w = 2 * Math.PI * hz / sr, cos = Math.cos(w);
   for (const q of [0.5412, 1.3066]) {
     const al = Math.sin(w) / (2 * q), a0 = 1 + al, b0 = (1 + cos) / 2 / a0, a1 = -2 * cos / a0, a2 = (1 - al) / a0;
     let z1 = 0, z2 = 0;
-    for (let i = 0; i < d.length; i++) {
-      const x = d[i], y = b0 * x + z1;
-      z1 = -2 * b0 * x - a1 * y + z2;
-      z2 = b0 * x - a2 * y;
-      d[i] = y;
+    for (let from = 0; from < d.length; from += CHUNK) {
+      await yieldTurn();
+      for (let i = from, to = Math.min(d.length, from + CHUNK); i < to; i++) {
+        const x = d[i], y = b0 * x + z1;
+        z1 = -2 * b0 * x - a1 * y + z2;
+        z2 = b0 * x - a2 * y;
+        d[i] = y;
+      }
     }
   }
 }
@@ -43,11 +51,43 @@ export class PianoSound {
 
   // スマホでは画面に触れた瞬間にしか音を始められないので、最初の操作で呼ぶ
   start() {
-    if (this.ctx) { this.ctx.resume(); return; }
+    if (this.ctx) { this.wake(); return; }
     // iPhoneの消音モードでも鳴るようにする(対応しているiOSのみ)
     if (navigator.audioSession) navigator.audioSession.type = 'playback';
-    this.connect(new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' }));
+    this.open();
     this.prepare(Array.from({ length: 25 }, (_, i) => 60 + i));   // ピアノに着くまでに、最初に使う音を開いておく
+    this.prepare(Array.from({ length: 36 }, (_, i) => 59 - i));
+  }
+
+  open() { this.connect(new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })); }
+
+  /** ほかの画面へ移った。戻ったときに音が本当に動いているか確かめる */
+  sleep() { this.doubt = true; }
+
+  /**
+   * 画面に触れるたびに呼ぶ。ほかのアプリや電話から戻ると音が止められたままのことがあるので、動かし直す。
+   * 動かし直しても時計が進まないときは壊れているので、次に触れたときに作り直す
+   */
+  wake() {
+    const { ctx } = this;
+    if (!ctx) return;
+    if (this.broken) {
+      this.broken = this.doubt = false;
+      ctx.close?.()?.catch?.(() => {});
+      this.open();
+      this.onReopen?.();
+      return;
+    }
+    if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
+    else if (!this.doubt) return;
+    if (this.probing) return;
+    this.probing = true;
+    const at = ctx.currentTime;
+    setTimeout(() => {
+      this.probing = false;
+      if (ctx !== this.ctx || globalThis.document?.hidden) return;
+      if (ctx.currentTime === at) this.broken = true; else this.doubt = false;
+    }, 600);
   }
 
   connect(ctx) {
@@ -107,19 +147,22 @@ export class PianoSound {
     const full = await this.ctx.decodeAudioData(data.slice(0));
     const sr = full.sampleRate, ch = [0, 1].map((c) => full.getChannelData(Math.min(c, full.numberOfChannels - 1)));
     let peak = 0, from = 0;
-    for (let i = 0; i < full.length; i++) peak = Math.max(peak, Math.abs(ch[0][i]));
+    for (let from = 0; from < full.length; from += CHUNK) {
+      await yieldTurn();
+      for (let i = from, to = Math.min(full.length, from + CHUNK); i < to; i++) peak = Math.max(peak, Math.abs(ch[0][i]));
+    }
     while (Math.abs(ch[0][from]) < peak * 0.02 && Math.abs(ch[1][from]) < peak * 0.02) from++;
     // 頭の無音を切って押した瞬間に鳴らし、長すぎる余韻も切ってスマホのメモリを抑える
     const head = Math.floor(sr * 0.002), at = Math.max(0, from - head);
     const n = Math.min(full.length - at, Math.floor(sr * (root < 48 ? 10 : root < 72 ? 8 : 6))), fade = sr * 1.5;
     const buf = this.ctx.createBuffer(2, n, sr);
-    ch.forEach((src, c) => {
+    for (const [c, src] of ch.entries()) {
       const d = buf.getChannelData(c);
       d.set(src.subarray(at, at + n));
-      cutLow(d, Math.min(400, 440 * 2 ** ((root - 69) / 12) * 0.6), sr);   // 録音に入っている、部屋の低いうなりを消す
+      await cutLow(d, Math.min(400, 440 * 2 ** ((root - 69) / 12) * 0.6), sr);   // 録音に入っている、部屋の低いうなりを消す
       for (let i = 0; i < head; i++) d[i] *= i / head;
       for (let i = Math.max(0, Math.floor(n - fade)); i < n; i++) d[i] *= (n - i) / fade;
-    });
+    }
     this.taps.set(root, buf);
   }
 
@@ -168,9 +211,9 @@ export class PianoSound {
   play(midi, ring = 0.12, vel = 1, when = 0) {
     const { ctx } = this;
     if (!ctx) return () => {};
-    // ちょうどの録音がまだなら、5半音以内の録音で代える
+    // ちょうどの録音がまだなら、近い録音で代える。その場で音を計算すると鳴るのが遅れるので、1つも無いときだけにする
     const want = PianoSound.root(midi);
-    const root = [0, -3, 3].map((d) => want + d).find((r) => this.taps.has(r));
+    const root = [0, -3, 3, -6, 6, -9, 9, -12, 12, -18, 18, -24, 24].map((d) => want + d).find((r) => this.taps.has(r));
     const src = ctx.createBufferSource(), g = ctx.createGain();
     if (root === undefined) {
       if (!this.notes.has(midi)) this.synth(midi);

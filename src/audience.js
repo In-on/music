@@ -103,10 +103,13 @@ export class Audience {
   prepare(sound) {
     this.sound = sound;
     const { ctx } = sound;
-    if (this.buffer || !ctx) return;
+    if (!ctx || this.wired === ctx) return;
+    this.wired = ctx;
+    this.voice = null;
     const [cut, out] = highpass(ctx, 420);     // ゴーという低い音は入れない
     this.bus = cut;
     out.connect(sound.out);
+    if (this.buffer) return;           // 音の出口だけつなぎ直した
     this.buffer = ctx.createBuffer(2, Math.floor(ctx.sampleRate * 7), ctx.sampleRate);
     applause(this.buffer.getChannelData(0), this.buffer.getChannelData(1), ctx.sampleRate);
   }

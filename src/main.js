@@ -452,7 +452,11 @@ async function boot() {
     look: (x, y) => { if (!piano.active) player.look(x, y); },
     act,
     leave: stand,
-    blur: () => { if (guide.listen || dream.song) halt(); piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who); },
+    blur: () => {
+      // お手本はやめる。自分で弾いている曲は、戻ってから続きを弾ける
+      if (guide.listen || (dream.song && dreamListen)) halt(); else if (dream.song) { dream.rest(); judge?.rest(); }
+      piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who);
+    },
     playing: () => piano.active,
     key: (code, down) => {
       if (!piano.active) {
@@ -475,6 +479,16 @@ async function boot() {
       return midi !== null;
     },
   });
+  // ほかのアプリやタブから戻ると、音が止められたままになることがある。触れるたびに確かめて動かし直す
+  for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { if (started) sound.wake(); }, true);
+  const away = () => {
+    if (document.hidden) { sound.sleep(); return; }
+    if (started) sound.wake();
+    if (dream.song) keepAwake(true);
+  };
+  document.addEventListener('visibilitychange', away);
+  addEventListener('pageshow', away);
+  sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); audience?.prepare(sound); };
   $('act').addEventListener('click', act);
   $('leave').addEventListener('click', stand);
   $('lower').addEventListener('click', () => shift(-1));
@@ -509,7 +523,7 @@ async function boot() {
   let adapt = true;
   // 遅い状態が続いたら細かさを下げる。下げても速くならなければ、画面側の上限(省電力の30fpsなど)なので元に戻す
   function tune(dt) {
-    slow = avg > 24 ? slow + dt : 0;
+    slow = avg > (phone && piano.active ? 46 : 24) ? slow + dt : 0;
     if (slow < 2) return;
     slow = 0;
     if (before && avg > before * 0.9) { scale = Math.min(full, scale / 0.8); adapt = false; }
@@ -519,6 +533,8 @@ async function boot() {
   }
   function step(now) {
     const ms = now - last;
+    // スマホで弾いている間は、描く回数を1秒30回までにして、タップをすぐ受け取れるようにする
+    if (phone && piano.active && ms < 28) return;
     last = now;
     const dt = Math.min(ms / 1000, 0.05);
     if (started) {

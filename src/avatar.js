@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { makeHat } from './hat.js';
 
 // ピアノを弾くペンギン。形は blender/penguin.py、動きは全部ここで付ける。
 // モデルの向き: 顔が +z、本人の左が +x。大きさは SIZE 倍して椅子にのせ、+x(ピアノ)を向かせる
@@ -21,7 +22,7 @@ const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))
 /** どの骨にどれだけついて動くか。[[骨, 重み], …] */
 function follow(name, x, y, z) {
   if (/^(eye|shine)_/.test(name)) return [[name.endsWith('-1') ? 'eyeR' : 'eyeL', 1]];
-  if (name.startsWith('beak')) return [['head', 1]];
+  if (name.startsWith('beak') || name === 'hat') return [['head', 1]];
   if (/^(pompom|cord|cap)_/.test(name) && !name.startsWith('cape')) return [[x < 0 ? 'ballR' : 'ballL', 1]];
   if (name.startsWith('foot')) return [[x < 0 ? 'footR' : 'footL', 1]];
   const up = ramp(0.22, 0.62, y);
@@ -95,7 +96,16 @@ export class Avatar {
 
   async load(base) {
     const gltf = await new GLTFLoader().loadAsync(base + 'models/penguin.glb');
-    const groups = new Map();
+    const groups = new Map(), jewel = [];
+    const add = (mat, g, from) => {
+      const n = g.attributes.position.count, p = g.attributes.position, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+      for (let i = 0; i < n; i++) follow(from, p.getX(i), p.getY(i), p.getZ(i)).forEach(([b, w], k) => { si[i * 4 + k] = ID[b]; sw[i * 4 + k] = w; });
+      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+      if (!groups.has(mat.name)) groups.set(mat.name, { mat, geos: [] });
+      groups.get(mat.name).geos.push(g);
+    };
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
@@ -104,6 +114,7 @@ export class Avatar {
       const mat = o.material;
       if (mat.name === 'wing') { this.wingMat ??= this.material(mat); return; }
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld), p = g.attributes.position, n = p.count;
+      if (/^(brooch|gem|bead)/.test(from)) jewel.push({ mat, geo: g.clone() });
       const hang = /^(pompom|cord|cap_|brooch|gem|bead)/.test(from);
       if (hang || /^(cape|trim|collar)/.test(from)) {
         const shape = /^(cape(?!let)|trim)/.test(from) ? (q) => fit(drape(q)) : (q) => fit(q, hang);
@@ -119,15 +130,10 @@ export class Avatar {
           nor.setXYZ(i, b.x, b.y, b.z);
         }
       }
-      const si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) follow(from, p.getX(i), p.getY(i), p.getZ(i)).forEach(([b, w], k) => { si[i * 4 + k] = ID[b]; sw[i * 4 + k] = w; });
-      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
-      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'skinIndex', 'skinWeight'].includes(k)) g.deleteAttribute(k);
-      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-      if (!groups.has(mat.name)) groups.set(mat.name, { mat, geos: [] });
-      groups.get(mat.name).geos.push(g);
+      for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+      add(mat, g, from);
     });
+    for (const { mat, geo } of makeHat(groups.get('cape').mat, jewel)) add(mat, geo, 'hat');
     // 骨を組む
     this.bones = NAMES.map(() => new THREE.Bone());
     this.rest = {};
@@ -141,7 +147,8 @@ export class Avatar {
     const inverse = this.root.matrixWorld.clone().invert();
     const skeleton = new THREE.Skeleton(this.bones, this.bones.map((b) => inverse.clone().multiply(b.matrixWorld).invert()));
     for (const { mat, geos } of groups.values()) {
-      const m = new THREE.SkinnedMesh(mergeGeometries(geos), this.material(mat));
+      if (this.quality !== 'hi' && /^fur_[1357]$/.test(mat.name)) continue;      // スマホでは毛の層を半分にして軽くする
+      const m = new THREE.SkinnedMesh(mergeGeometries(geos), mat.done ? mat : this.material(mat));
       m.frustumCulled = false;
       m.bind(skeleton, new THREE.Matrix4());
       m.name = mat.name;
@@ -157,7 +164,7 @@ export class Avatar {
 
   /** 会場の光は焼き込みなので、映り込み用の画像を環境光に使い、舞台の照明をひとつ足す */
   material(src) {
-    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body/.test(src.name);
+    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body|hat_silk/.test(src.name);
     const m = rich ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
     m.name = 'avatar_' + src.name;
     for (const k of ['map', 'normalMap', 'roughness', 'metalness', 'side', 'alphaTest', 'emissiveIntensity']) if (src[k] !== undefined && src[k] !== null) m[k] = src[k];

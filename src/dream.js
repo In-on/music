@@ -44,6 +44,17 @@ export class Dream {
     this.on.end(false);
   }
 
+  /** 弾いている途中でほかの画面へ移った。鳴っている音を止め、次に押されたら続きから弾く */
+  rest() {
+    if (!this.song || this.at >= this.groups.length) return;
+    const now = this.on.now();
+    for (const w of this.wait) if (w.at > now) w.voice.cancel();
+    for (const h of this.held) h.voice.release(now);
+    this.held = [];
+    this.wait = [];
+    this.last = null;
+  }
+
   /** その拍での、元の速さの1拍の秒数。tempo は途中で速さが変わる曲の [拍, 速さ]。人の演奏から測った曲(played)は、その間の取り方のまま */
   base(t) {
     if (this.song.played && t < (this.song.played.until ?? Infinity) - .01) return beatAt(this.song.played.clock, t);

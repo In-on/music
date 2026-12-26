@@ -26,3 +26,32 @@ for (const d of DREAMS) {
   ok('最高点: 上がったときだけ記録', b.get('カノン') === null && b.put('カノン', 70) && !b.put('カノン', 60) && b.put('カノン', 90) && new Best(store).get('カノン') === 90);
   ok('最高点: 保存できない環境でも動く', new Best(null).put('カノン', 0));
 }
+{ // 弾いている途中でほかの画面へ移っても、戻って続きから弾ける
+  const d = DREAMS.find((x) => x.title === 'カノン');
+  let now = 0, ended = 0, sounding = 0;
+  const dream = new Dream({ now: () => now, strike: () => { let on = true; sounding++; const off = () => { if (on) { on = false; sounding--; } }; return { release: off, cancel: off }; }, show() {}, end() { ended++; } });
+  dream.start(d, false);
+  const s = new Score(pace(dream), gaps(dream));
+  for (let i = 0; i < 40; i++) { now += .4; dream.tap(); s.tap(now); }
+  const at = dream.at, rate = dream.rate;
+  dream.rest(); s.rest();
+  ok('切り替え: 曲は終わらず、音だけ止まる', !ended && dream.song === d && !sounding && dream.at === at);
+  now += 60; dream.tap(); s.tap(now);
+  ok('切り替え: 戻って押すと続きが鳴り、途切れに数えない', dream.at === at + 1 && sounding > 0 && dream.rate === rate && s.breaks === 0 && s.got.every((g) => g < 5));
+  now = 0; dream.rest(); dream.tap();                  // 音を作り直すと、時計は0に戻る
+  ok('切り替え: 音の時計が戻っても弾ける', dream.at === at + 2 && Number.isFinite(dream.rate));
+  dream.stop();
+}
+{ // 止められた音は触れると動き出し、時計が進まない音は作り直す
+  const { PianoSound } = await import('../src/sound.js');
+  const s = new PianoSound(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+  let resumed = 0, opened = 0;
+  s.ctx = { state: 'interrupted', currentTime: 3, resume: async () => { resumed++; } };
+  s.open = () => { opened++; s.ctx = { state: 'running', currentTime: 0, resume: async () => {} }; };
+  s.wake(); await wait(650);
+  ok('音の復帰: 触れると動かし直す', resumed === 1 && !opened);
+  s.wake();
+  ok('音の復帰: それでも動かなければ作り直す', opened === 1 && !s.broken);
+  s.sleep(); s.wake(); s.ctx.currentTime = .6; await wait(650); s.wake();
+  ok('音の復帰: 動いている音は作り直さない', opened === 1 && !s.doubt);
+}

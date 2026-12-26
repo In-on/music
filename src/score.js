@@ -21,9 +21,12 @@ export class Score {
     this.got = [];
   }
 
+  /** ほかの画面へ移っていた間は、途切れに数えない */
+  rest() { this.last = null; }
+
   /** 次のまとまりを at 秒に押した */
   tap(at) {
-    const before = this.last, i = this.i++;
+    const i = this.i++, before = this.last ?? at - (this.want[i] ?? 0) * this.ways[0].tempo;    // 休んだあとの1回目は、間を数えない
     this.last = at;
     if (i < 0 || i >= this.want.length) return;
     const got = Math.max(at - before, .001);

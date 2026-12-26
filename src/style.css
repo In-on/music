@@ -70,7 +70,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #play #pads button.soon { border: 3px dashed #ffe08a; background: rgb(255 224 138 / .2); }
 #play #pads button.now { border: 3px solid #fff; background: rgb(255 214 92 / .9); box-shadow: 0 0 26px #ffd65c; color: #2a1509; animation: beckon .7s ease-in-out infinite alternate; }
 #pads .now span { text-shadow: none; }
-@keyframes beckon { to { background: rgb(255 236 170 / .95); box-shadow: 0 0 8px #ffd65c; } }
+@keyframes beckon { to { opacity: .72; } }       /* 影や色を動かすと毎回描き直しになり、タップが遅れる */
 /* 押すと明るくなる */
 #play #pads button:is(.on, .tap) { animation: none; background: rgb(255 255 255 / .8); color: #2a1509; box-shadow: 0 0 26px 4px var(--c); }
 #pads :is(.on, .tap) span { text-shadow: none; }

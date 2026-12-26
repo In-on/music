@@ -66,11 +66,13 @@ export class Steps {
   /** 歩き出す前に作っておく */
   prepare() {
     const { ctx, out } = this.sound;
-    if (!ctx || this.bank.stage) return;
+    if (!ctx || this.wired === ctx) return;
+    this.wired = ctx;
     // 床の低いうなりは、続けて歩くとゴーという雑音に聞こえるので取り除く。足の重みになる170Hzあたりから上は残す
     const cut = highpass(ctx, 115);
     cut[1].connect(out);
     this.bus = cut[0];
+    if (this.bank.stage) return;       // 音の出口だけつなぎ直した
     for (const [name, f] of Object.entries(FLOORS)) {
       this.bank[name] = Array.from({ length: KINDS }, () => {
         const b = ctx.createBuffer(1, Math.floor(ctx.sampleRate * .42), ctx.sampleRate);
