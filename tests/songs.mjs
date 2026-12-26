@@ -21,6 +21,17 @@ ok('カノンの拍の頭にはすべて和音がある', thin === 0 && odd === 
   ok('主よ、人の望みの喜びよ: 拍の頭には伴奏がある', bare === 2 && at === 21 * 6 + 6 + 5, at + '');      // 頭の低音1つと、終わりの分散和音は別
 }
 
+{ // 楽譜で確かめた旋律(いちばん上の音)と小節の長さ
+  const top = (title, from) => {
+    let at = 0;
+    const list = SONGS.find((s) => s.title === title).steps.map((s) => { const x = [at, Math.max(...s.notes)]; at += s.beats; return x; }).filter(([t]) => t >= from - .01).map((x) => x[1]);
+    return { list: list.join(), beats: Math.round(at * 100) / 100 };
+  };
+  const wed = top('結婚行進曲', 17), pomp = top('威風堂々', 0);
+  ok('結婚行進曲: 主題の旋律', wed.list.startsWith('24,23,19,21,19,17,14,12,14,7,14,16,') && wed.list.includes('12,16,14,16,14,12') && (wed.beats - 1) % 4 === 0, wed.beats + '拍');
+  ok('威風堂々: 旋律', pomp.list.startsWith('12,11,12,14,9,7,5,4,5,7,2,7,4,5,7,9,14,7,12,11,9,7,') && pomp.list.includes('14,7,17,17,16,14,16'), pomp.beats + '拍');
+}
+
 for (const s of DREAMS) {
   await openDream(s);
   ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.2 && Number.isFinite(n.t)), `${s.notes.length}音 ${groupNotes(s.notes, s.tap).length}回`);

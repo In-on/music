@@ -66,7 +66,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 ## 使用した素材
 
-15個のボタンの「主よ、人の望みの喜びよ」(バッハ、BWV 147)は、有名な3連の旋律をハ長調に移して編曲したもの。
+15個のボタンの「主よ、人の望みの喜びよ」(バッハ、BWV 147)は、有名な3連の旋律をハ長調に移して編曲したもの。「結婚行進曲」(メンデルスゾーン)と「威風堂々」第1番の中間部(エルガー)も、著作権の切れた原曲の旋律に和音を付けて編曲したもの。黒鍵がないので、ファ♯は近くの白鍵にしている。
 
 ピアノの音は Alexander Holm さんの [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(ヤマハC5の録音、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))。MP3は Tone.js が配布しているものをそのまま置き、鳴らすときに頭の無音と長い余韻を切り、間の音は速さを変えて作り、残響を足している。
 

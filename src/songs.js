@@ -54,9 +54,25 @@ const JESU = (rich) => (rich ? 'C4E4C5/2' : 'C4 C5').concat(` D5 ${rich ? 'C4G4E
   C4E5 C5 D5  ${rich ? 'C4G4E5' : 'C4E5'} G5 F5  D4F5 A5 G5  E4G5 C6 B5  ${rich ? 'E4A4C6' : 'E4C6'} G5 E5  C4C5 D5 E5
   F4A5 G5 F5  ${rich ? 'E4G4E5' : 'G4E5'} D5 C5  D4G4 C5 B4`);
 
+// メンデルスゾーンの「結婚行進曲」(もとからハ長調)。白鍵だけなので、旋律のファ♯はソにしている
+const three = (notes) => `${notes}/.3333 ${notes}/.3333 ${notes}/.3334`;
+const WED = (deep) => `${deep ? 'C4A4C6' : 'E5A5C6'}/2 ${deep ? 'E4G4B5' : 'E5G5B5'}/1.5 G5/.5  ${deep ? 'C4E4A5 C4E4G5 D4A4F5 F4A4D5' : 'C5E5A5 C5E5G5 A4D5F5 F4A4D5'}  E4G4C5/2`;
+const WEDDING = `${three('C4')} C4/3 ${three('C4')} C4/3 ${three('C4')}
+  C4E4 ${three('C4E4')} C4E4 ${three('C4E4')}  C4E4G4 ${three('C4E4G4')} C4E4G4 ${three('C4E4G4')}
+  ${[0, 1].map((deep) => `${WED(deep)} F4B4D5 G4/.75 D5/.25  C4G4E5 C4/.5 E4/.5 G4/.5 C5/.5 E5/.5 G5/.5
+  ${WED(deep)} G4C5E5 F4B4D5/.75 E5/.25  F4B4D5/2 ${deep ? `E4G4C5 ${three('E4G4C5')} C4G4C5/4` : 'E4G4C5/2'}`).join(' ')}`;
+
+// エルガー「威風堂々」第1番の中間部(もとはト長調)。通りすぎるだけのファ♯はファにしている
+const POMP = `C4E4C5/2 D4G4B4/.5 C5/.5 D5  C4F4A4/2 C4E4G4/2 C4F4/2 C4E4/.5 F4/.5 G4  D4/2 D4G4/2`;
+const POMPS = `${POMP} C4E4/2 D4F4/.5 G4 A4/.5  D4G4D5/2 C4E4G4/2 D4A4C5/2.5 D4G4B4 A4/.5  D4G4/2 D4F4/2
+  ${POMP} C4E4/2 D4F4/.5 G4 A4/.5  D4G4D5/2 C4E4G4/2 F4A4F5/2 A4F5/.5 G4E5 F4D5/.5  C4G4E5/2 C4E4G4/2
+  C4F4A4/2 D4G4B4/.5 C5/.5 D5  C4E4G4/2 E4A4C5/2 C4/2 C4F4/.5 C4E4 D4/.5  C4 C4E4 C4E4G4 E4G4C5/4`;
+
 export const SONGS = [
   { title: 'カノン', by: 'パッヘルベル', bpm: 72, steps: [...harmonize(CANON), ...parse('C4G4C5/4')] },
   { title: '主よ、人の望みの喜びよ', by: 'バッハ', bpm: 198, steps: parse(`${JESU(false)} ${JESU(true)} C4C5 E5 G5 C6 G5 E5 C4E4C5/5`) },
+  { title: '結婚行進曲', by: 'メンデルスゾーン', bpm: 126, steps: parse(WEDDING) },
+  { title: '威風堂々', by: 'エルガー', bpm: 88, steps: parse(POMPS) },
   { title: 'ジングルベル', by: 'ピアポント', bpm: 150, steps: parse(`${jingle} G4E5 D5 D5 E5 G4D5/2 G5/2 ${jingle} G4G5 G5 F5 D5 C4C5/4`) },
   { title: 'きらきら星', by: 'フランス民謡', bpm: 100, steps: parse(`${star} C4G5 G5 F4F5 F5 C4E5 E5 G4D5/2 C4G5 G5 F4F5 F5 C4E5 E5 G4D5/2 ${star}`) },
   { title: '歓びの歌', by: 'ベートーヴェン', bpm: 112, steps: parse(`${joy('G4E5/1.5 D5/.5 D5/2')} ${joy('G4D5/1.5 C5/.5 C4C5/2')}
