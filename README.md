@@ -47,9 +47,9 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
-- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` 結果の画像とXへの投稿、`audience.js` 採点モードの観客と拍手)
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` Xへの投稿、`audience.js` 採点モードの観客と拍手)
 
-採点モードは、左上のボタン(パソコンでは C キー)で始まる。速さは自由で、弾いた人自身の流れをもとに、表現力25点・リズム感25点・なめらかさ20点・速度感15点・安定感15点で採点し、五角形のグラフと短い講評を出す。曲ごとの最高点はブラウザの localStorage に残す
+採点モードは、左上のボタン(パソコンでは C キー)で始まる。「聴く」のお手本に間の取り方・速さ・速さのゆれが近いほど高く、リズム感30点・表現力25点・速度感20点・安定感15点・なめらかさ10点で採点し、五角形のグラフと短い講評を出す。曲ごとの最高点はブラウザの localStorage に残す
 
 ## 変更するとき
 

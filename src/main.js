@@ -8,8 +8,8 @@ import { Notes } from './notes.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
 import { PianoSound } from './sound.js';
-import { Best, Score, gaps, pace } from './score.js';
-import { canSend, copyCard, postUrl, scoreCard, sendCard } from './share.js';
+import { Best, Score, pace } from './score.js';
+import { postUrl } from './share.js';
 import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
@@ -281,8 +281,8 @@ async function boot() {
     if (!loading || dreamed !== s) return;
     loading = false;
     dream.start(s, listen);
-    if (contest && !listen) judge = new Score(pace(dream), gaps(dream));
-    if (!listen) $('now').textContent = `${s.title}　${contest ? '自由に弾いてください' : '好きなボタンをリズムよく押してください'}`;
+    if (contest && !listen) judge = new Score(pace(dream));
+    if (!listen) $('now').textContent = `${s.title}　${contest ? 'お手本の速さや間を思い出して弾いてください' : '好きなボタンをリズムよく押してください'}`;
   }
   let loading = false;           // 妄想モードの音を準備している間
   $('dream').addEventListener('click', () => panel($('dreams').hidden ? 'dreams' : null));
@@ -304,7 +304,7 @@ async function boot() {
       go.textContent = contest ? '採点' : '弾く';
       go.setAttribute('aria-label', title + (contest ? 'を弾いて採点する' : 'を妄想モードで弾く'));
     }
-    $('dreamhint').textContent = contest ? 'どのボタンを押しても、その曲の音が鳴ります。自分らしい速さと間で、自由に弾いてください。'
+    $('dreamhint').textContent = contest ? 'どのボタンを押しても、その曲の音が鳴ります。「聴く」の演奏に、速さや間の取り方が近いほど高得点です。'
       : 'どのボタンを押しても、お手本どおりの音で曲が進みます。リズムよく押すだけで演奏できます。';
   }
   function showResult(title, r) {
@@ -319,20 +319,9 @@ async function boot() {
     $('rbest').textContent = record ? (before === null ? '初めての記録です' : `最高記録を更新！(前回${before}点)`) : `最高${best.get(title)}点`;
     $('words').replaceChildren(...r.words.map((w) => Object.assign(document.createElement('span'), { textContent: w })));
     $('result').hidden = false;
-    // 押してすぐ共有できるよう、画像は先に作っておく。いまの場面を描き直した直後でないと、背景を写せない
-    card = null;
-    renderer.render(scene, camera);
-    const made = { title, total: r.total, phone };
-    scoreCard({ title, marks: r, back: renderer.domElement }).then((blob) => { made.blob = blob; if (card === made) $('send').hidden = !(phone && canSend(blob)); }).catch(() => {});
-    card = made;
-    $('send').hidden = true;
-    $('post').href = postUrl(title, r.total);
+    $('post').href = postUrl(title, r.total);      // X はリンクとして開く
     audience.applaud(3.5 + r.total / 33, .4 + r.total / 170);
   }
-  let card = null;               // 投稿する結果 {title, total, blob}
-  const tell = (text) => { if (text) $('words').firstElementChild.textContent = text; };
-  $('post').addEventListener('click', async () => tell(await copyCard(card)));      // X はリンクとして開く
-  $('send').addEventListener('click', async () => tell(await sendCard(card)));
   $('again').addEventListener('click', () => playDream(dreamed, false));
   $('other').addEventListener('click', () => { $('result').hidden = true; panel('dreams'); });
   $('shut').addEventListener('click', () => { $('result').hidden = true; });

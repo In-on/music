@@ -1,25 +1,30 @@
 // 採点の自動テスト: npm test
 import assert from 'node:assert/strict';
-import { Best, Score, gaps, pace } from '../src/score.js';
+import { Best, Score, pace } from '../src/score.js';
 import { Dream } from '../src/dream.js';
 import { DREAMS, openDream } from '../src/songs.js';
 
 const ok = (name, cond, info = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, info); assert(cond, name); };
 let seed = 5;
 const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, bell = () => rnd() + rnd() + rnd() + rnd() - 2;   // ばらつき約0.58
-const run = (want, beats, gap) => { const s = new Score(want, beats); let t = 0; s.tap(t); want.forEach((w, i) => s.tap(t += gap(w, i))); return s.result(); };
+// gap は次を押すまでの秒数。jitter は押す時刻のばらつき(指のぶれ。次の間で取り返す)
+const run = (want, gap, jitter = 0) => { const s = new Score(want); let t = 0; s.tap(t); want.forEach((w, i) => { t += gap(w, i); s.tap(t + bell() * jitter); }); return s.result(); };
 
 for (const d of DREAMS) {
   await openDream(d);
   const dream = new Dream({ now: () => 0, strike: () => ({ release() {}, cancel() {} }), show() {}, end() {} });
   dream.start(d, false);
-  const want = pace(dream), beats = gaps(dream), even = want.reduce((a, b) => a + b) / beats.reduce((a, b) => a + b), mean = want.reduce((a, b) => a + b) / want.length;
+  const want = pace(dream), beats = dream.groups.slice(1).map((g, i) => g.t - dream.groups[i].t), sum = (a) => a.reduce((x, y) => x + y, 0), even = sum(want) / sum(beats), mean = sum(want) / want.length;
   dream.stop();
-  const same = run(want, beats, (w) => w), human = run(want, beats, (w) => w + bell() * .06), rough = run(want, beats, (w) => Math.max(.03, w * (1 + bell() * .7)));
-  const holes = run(want, beats, (w, i) => w + (i % Math.floor(want.length / 6) === 3 ? 1.5 : 0)), slow = run(want, beats, (w) => w * 1.5), mash = run(want, beats, () => .07), steady = run(want, beats, (w, i) => beats[i] * even * 1.25 + bell() * .04), quick = run(want, beats, (w) => w * .75);
-  ok(`${d.title}: 速さは自由で、流れがあれば高得点`, [same, human, steady, slow, quick].every((r) => r.total >= 88) && same.total >= 95 && same.total <= 100, want.length + 1 + '回 平均' + mean.toFixed(2) + '秒');
-  ok(`${d.title}: 途切れや乱れでは下がり、でたらめな連打は低い`, human.total > holes.total && holes.total > mash.total && rough.total < human.total - 5 && mash.total <= 50 && same.words.length === 3,
-    JSON.stringify({ same: same.total, human: human.total, steady: steady.total, quick: quick.total, slow: slow.total, holes: holes.total, rough: rough.total, mash: mash.total }));
+  const r = {
+    same: run(want, (w) => w), best: run(want, (w) => w * 1.01, .015), close: run(want, (w) => w * 1.04, .035), good: run(want, (w, i) => w * (1.05 + .05 * Math.sin(i / 9)), .05), fair: run(want, (w) => w * 1.12, .07), even: run(want, (w, i) => beats[i] * even, .05), quick: run(want, (w) => w * .7, .035), slow: run(want, (w) => w * 1.5, .035),
+    holes: run(want, (w, i) => w + (i % Math.floor(want.length / 6) === 3 ? 1.5 : 0), .035), rough: run(want, (w) => Math.max(.03, w * (1 + bell() * .7))), beat: run(want, () => mean, .04), mash: run(want, () => .07),
+  }, p = Object.fromEntries(Object.entries(r).map(([k, v]) => [k, v.total]));
+  console.log(d.title, want.length + 1 + '回 平均' + mean.toFixed(2) + '秒', JSON.stringify(p));
+  if (process.env.SHOW) { console.log(' even', JSON.stringify(r.even), '\n beat', JSON.stringify(r.beat)); continue; }
+  ok(`${d.title}: お手本に近ければ満点近く、離れるほど下がる`, p.same === 100 && p.best >= 98 && p.close >= 92 && p.close < 99 && p.good < 95 && p.fair < p.good && p.fair >= 60 && r.same.words.length === 3);
+  // トルコ行進曲のようにお手本のゆれが小さい曲では、一定の速さ(even, beat)でも近い点になる
+  ok(`${d.title}: 速さや間が違えば、100点にも高得点にもならない`, [p.quick, p.slow, p.holes].every((x) => x < 90) && p.even < 100 && p.rough < 65 && p.beat < 100 && p.mash <= 25);
 }
 {
   const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, b = new Best(store);
@@ -31,7 +36,7 @@ for (const d of DREAMS) {
   let now = 0, ended = 0, sounding = 0;
   const dream = new Dream({ now: () => now, strike: () => { let on = true; sounding++; const off = () => { if (on) { on = false; sounding--; } }; return { release: off, cancel: off }; }, show() {}, end() { ended++; } });
   dream.start(d, false);
-  const s = new Score(pace(dream), gaps(dream));
+  const s = new Score(pace(dream));
   for (let i = 0; i < 40; i++) { now += .4; dream.tap(); s.tap(now); }
   const at = dream.at, rate = dream.rate;
   dream.rest(); s.rest();
