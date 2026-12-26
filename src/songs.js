@@ -51,10 +51,6 @@ const joy = (end) => `C4E5 E5 F5 G5 G4G5 F5 E5 D5 C4C5 C5 D5 E5 ${end}`;
 export const SONGS = [
   { title: 'カノン', by: 'パッヘルベル', bpm: 72, steps: [...harmonize(CANON), ...parse('C4G4C5/4')] },
   { title: 'ジングルベル', by: 'ピアポント', bpm: 150, steps: parse(`${jingle} G4E5 D5 D5 E5 G4D5/2 G5/2 ${jingle} G4G5 G5 F5 D5 C4C5/4`) },
-  { title: 'きよしこの夜', by: 'グルーバー', bpm: 84, steps: parse(`C4G4/1.5 A4/.5 G4 C4E4/3 C4G4/1.5 A4/.5 G4 C4E4/3
-    G4D5/2 D5 G4B4/3 E4C5/2 C5 C4G4/3 F4A4/2 A4 F4C5/1.5 B4/.5 A4 C4G4/1.5 A4/.5 G4 C4E4/3
-    F4A4/2 A4 F4C5/1.5 B4/.5 A4 C4G4/1.5 A4/.5 G4 C4E4/3 G4D5/2 D5 G4F5/1.5 D5/.5 B4 E4C5/3 C4E5/3
-    E4C5/1.5 G4/.5 E4 G4/1.5 F4/.5 D4 C4/3`) },
   { title: 'きらきら星', by: 'フランス民謡', bpm: 100, steps: parse(`${star} C4G5 G5 F4F5 F5 C4E5 E5 G4D5/2 C4G5 G5 F4F5 F5 C4E5 E5 G4D5/2 ${star}`) },
   { title: '歓びの歌', by: 'ベートーヴェン', bpm: 112, steps: parse(`${joy('G4E5/1.5 D5/.5 D5/2')} ${joy('G4D5/1.5 C5/.5 C4C5/2')}
     G4D5 D5 E5 C5 G4D5 E5/.5 F5/.5 E5 C5 G4D5 E5/.5 F5/.5 E5 D5 C5 D5 G4/2 ${joy('G4D5/1.5 C5/.5 C4C5/2')}`) },
