@@ -3,8 +3,8 @@ import sys
 sys.path.insert(0, __file__.rsplit('moonlight.py', 1)[0] or '.')
 from score import load, notes, TICK
 
-# (始まりの小節, 終わりの小節): 第1主題 / 第2主題(再現部) / 締めの和音 / 結尾
-PARTS = [(1, 14), (117, 128), (138, 156), (196, 201)]
+# (始まりの小節, 終わりの小節): 第1主題 / 第2主題(再現部) / 締めの和音 / 結尾の嵐とアルペジオ / 低音のオクターブ / 終わり
+PARTS = [(1, 14), (117, 128), (144, 151), (158, 167), (189, 190), (196, 201)]
 hands = [n for n in map(notes, load(sys.argv[1])) if n]
 flat, at = {}, 0
 for a, b in PARTS:

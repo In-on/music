@@ -1,3 +1,5 @@
+import { bend } from './express.js';
+
 // 妄想モード。どのボタンを押しても、楽譜どおりの音で曲が進む
 /**
  * 1回押すごとに鳴らすまとまりに分ける。notes は {t, midi, dur, vel}(t と dur は拍)。
@@ -46,7 +48,7 @@ export class Dream {
   base(t) {
     let { bpm } = this.song;
     for (const [at, b] of this.song.tempo ?? []) if (t >= at - 0.2) bpm = b;
-    return 60 / bpm;
+    return 60 / (bpm * bend(this.song, t));
   }
 
   /** ボタンが押された */
@@ -79,12 +81,12 @@ export class Dream {
     });
     this.wait = [];
     for (const n of g.notes) {
-      const at = now + (n.t - g.t) * spb, end = n.t + n.dur;
+      const at = now + (n.t - g.t) * spb + (n.late ?? 0), end = n.t + n.dur;
       // 同じ鍵を打ち直すときは、前の音を止める
       this.held = this.held.filter((h) => { if (h.midi !== n.midi) return true; h.voice.release(at); return false; });
       const voice = this.on.strike(n.midi, n.vel, at);
       this.wait.push({ n, at, voice });
-      if (end < until - 0.02) voice.release(now + (end - g.t) * spb);
+      if (end < until - 0.02) voice.release(Math.max(at + .03, now + (end - g.t) * spb));
       else this.held.push({ midi: n.midi, end, voice });
     }
     this.at++;

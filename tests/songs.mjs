@@ -1,6 +1,6 @@
 // 曲のデータと妄想モードの自動テスト
 import assert from 'node:assert/strict';
-import { SONGS, DREAMS, openScore } from '../src/songs.js';
+import { SONGS, DREAMS, readScore, openDream } from '../src/songs.js';
 import { Dream, groupNotes } from '../src/dream.js';
 const ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
 const WHITE = [0, 2, 4, 5, 7, 9, 11, 12, 14, 16, 17, 19, 21, 23, 24];
@@ -14,7 +14,7 @@ for (const s of canon.steps) { if (Number.isInteger(t) && s.notes.length < 3) th
 ok('カノンの拍の頭にはすべて和音がある', thin === 0 && odd === 0, t + '拍');
 
 for (const s of DREAMS) {
-  s.notes ??= openScore(await s.load());
+  await openDream(s);
   ok(`${s.title}: 音がピアノの範囲にあり、長さも正しい`, s.notes.every((n) => n.midi >= 21 && n.midi <= 108 && n.dur > 0 && n.vel > 0 && n.vel <= 1.2 && Number.isFinite(n.t)), `${s.notes.length}音 ${groupNotes(s.notes, s.tap).length}回`);
   // どんな押し方でも、楽譜の音が全部、順番どおりに1回ずつ鳴る
   for (const pace of [.4, 1, 3]) {
@@ -50,10 +50,24 @@ ok('幻想即興曲: 出だしの音', head('幻想即興曲', 8) === '68,69,68,
 const salut = DREAMS.find((d) => d.title === '愛の挨拶').notes;
 const sung = [4, 5, 5.5, 6, 6.5, 7, 7.5, 8, 9, 10, 11].map((b) => Math.max(...salut.filter((n) => !n.left && n.t >= b - .01 && n.t < b + .2).map((n) => n.midi)));
 ok('愛の挨拶: 出だしの旋律と長さ', sung.join() === '80,71,80,78,76,75,76,81,81,81,71' && Math.max(...salut.map((n) => n.t)) < 200, sung.join());
-ok('月光: 出だしの音', head('月光 第3楽章(短い版)', 15) === '44,49,52,56,49,52,56,61,52,56,61,64,56,61,64');
+ok('月光: 出だしの音', head('月光 第3楽章', 15) === '44,49,52,56,49,52,56,61,52,56,61,64,56,61,64');
 // 8分ごとの頭にある旋律(右手のいちばん低い音)
-const bell = DREAMS.find((d) => d.title === 'ラ・カンパネラ(短い版)').notes.filter((n) => !n.left);
+const bell = DREAMS.find((d) => d.title === 'ラ・カンパネラ').notes.filter((n) => !n.left);
 const tune = [...Array(9)].map((_, i) => 12 + i / 2).map((b) => Math.min(...bell.filter((n) => n.t > b - .01 && n.t < b + .2).map((n) => n.midi)));
 ok('ラ・カンパネラ: 主題の音', tune.join() === '83,83,82,80,79,80,82,75,75', tune.join());
 const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = groupNotes(d.notes, d.tap); for (let i = 1; i < e.length; i++) s += (e[i].t - e[i - 1].t) * g.base(e[i - 1].t); return Math.round(s); };
-for (const d of DREAMS) console.log('    ', d.title, secs(d) + '秒');
+for (const d of DREAMS) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= 90), secs(d) + '秒');
+ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン');
+// 短くした曲のつなぎ目で、間があいたり音が消えたりしない
+for (const d of DREAMS.filter((x) => x.parts)) {
+  const all = readScore(await d.load()), kept = d.parts.reduce((n, [a, b]) => n + all.filter((x) => x.t >= a - .01 && x.t < b - .01).length, 0);
+  let at = 0, gap = 0;
+  for (const [a, b] of d.parts.slice(0, -1)) { at += b - a; const near = d.notes.map((n) => n.t); gap = Math.max(gap, Math.min(...near.filter((t) => t >= at - .01)) - Math.max(...near.filter((t) => t < at - .01))); }
+  ok(`${d.title}: つなぎ目`, kept === d.notes.length && gap <= 1, `最大の間 ${gap.toFixed(2)}拍`);
+}
+// 強弱が付いている: 強い所と弱い所で、はっきり差がある。旋律は伴奏より大きい
+for (const d of DREAMS) {
+  const avg = (ns) => ns.reduce((a, n) => a + n.vel, 0) / ns.length, sorted = d.notes.map((n) => n.vel).sort((a, b) => a - b);
+  const range = 20 * Math.log10(sorted[Math.floor(sorted.length * .97)] / sorted[Math.floor(sorted.length * .03)]);
+  ok(`${d.title}: 強弱`, range > 8 && avg(d.notes) > .3 && d.notes.every((n) => n.late >= 0 && n.late < .02), `${range.toFixed(1)}dB 平均${avg(d.notes).toFixed(2)}`);
+}

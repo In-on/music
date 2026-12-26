@@ -172,7 +172,15 @@ export class PianoSound {
       g.gain.value = vel * (TRIM[root] ?? 1);
       src.playbackRate.value = 2 ** ((midi - root) / 12);
     }
-    src.connect(g).connect(this.dry);
+    // 弱く弾いた音は、小さいだけでなく、やわらかい音色になる
+    if (vel < .85) {
+      const soft = ctx.createBiquadFilter();
+      soft.type = 'lowpass';
+      soft.Q.value = -3;
+      soft.frequency.value = Math.max(440 * 2 ** ((midi - 69) / 12) * 1.5, 900 + 14000 * vel ** 1.7);
+      src.connect(soft).connect(g);
+    } else src.connect(g);
+    g.connect(this.dry);
     src.start(when);
     const stop = (at = ctx.currentTime) => { g.gain.setTargetAtTime(0, at, ring); src.stop(at + ring * 8); };
     stop.cancel = () => { src.stop(); g.disconnect(); };   // まだ鳴り始めていない音を取り消す

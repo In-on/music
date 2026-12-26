@@ -1,0 +1,64 @@
+// 楽譜どおりの音に、ピアニストの弾き方を付ける: 強弱、旋律の歌わせ方、間のゆれ、指のわずかなずれ、ペダル
+
+/** [[拍, 値], …] の間をなめらかにつなぐ */
+export function curve(points, t) {
+  let i = points.findIndex(([at]) => at > t);
+  if (i === 0) return points[0][1];
+  if (i < 0) return points.at(-1)[1];
+  const [a, x] = points[i - 1], [b, y] = points[i];
+  return x + (y - x) * (t - a) / (b - a);
+}
+
+/** その拍での速さの倍率。breath は [区切りの拍, 何拍前からゆるめるか, どれだけ]。盛り上がる所はわずかに前へ進む */
+export function bend(song, t) {
+  let k = 1 + ((song.dyn ? curve(song.dyn, t) : .5) - .5) * .06;
+  for (const [at, wide, deep] of song.breath ?? []) if (t > at - wide && t < at - .01) k *= 1 - deep * ((t - at + wide) / wide) ** 2;
+  return k;
+}
+
+// いつも同じ演奏になる乱数
+const noise = (i) => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const db = (x) => 10 ** (x / 20);
+
+/**
+ * 曲(DREAMS の1つ)の弾き方を音に書き込む。vel 強さ、late 遅れ(秒)、dur ペダルで伸びた長さ(拍)。
+ * dyn 強弱 [[拍, 0(とても弱い)〜1(とても強い)], …]、beats 1小節の拍、from 最初の小節の頭、
+ * pedal 踏みかえる間隔(拍)、low 左手が旋律の所 [[始まり, 終わり], …]、bells 裏の鐘の音を控えめにする所
+ */
+export function perform(notes, song) {
+  const { dyn = [[0, .5]], beats = 2, from = 0, pedal = 0, low = [], bells = [] } = song;
+  const inside = (list, t) => list.some(([a, b]) => t >= a - .01 && t < b - .01);
+  notes.sort((a, b) => a.t - b.t || a.midi - b.midi);
+  // 同じ瞬間に鳴る右手の音のうち、いちばん高い音が旋律
+  const top = new Map();
+  for (const n of notes) if (!n.left) { const k = Math.round(n.t * 24); top.set(k, Math.max(top.get(k) ?? 0, n.midi)); }
+  let line = null;                                      // 旋律のおおよその高さ
+  notes.forEach((n, i) => {
+    const t = n.t, lead = inside(low, t) ? n.left : !n.left && n.midi === top.get(Math.round(t * 24));
+    const loud = curve(dyn, t), beat = (((t - from) % beats) + beats) % beats, on = (x) => Math.abs(beat - x) < .03 || Math.abs(beat - x - beats) < .03;
+    let g = -13 * (1 - loud);
+    if (n.part !== undefined) g += 20 * Math.log10(n.part);        // 編曲で決めてある声部のつり合い
+    else if (!lead) g -= (inside(low, t) ? 7 : n.left ? 5.5 : 4) - 2.5 * loud + (n.left && on(0) ? -2 : 0);
+    if (lead) {
+      line = line === null ? n.midi : line + (n.midi - line) * .12;
+      g += Math.max(-2, Math.min(2, (n.midi - line) * .22));       // 上がるとふくらみ、下がるとしぼむ
+      if (inside(bells, t) && Math.abs(t * 2 - Math.round(t * 2)) > .1) g -= 5;
+    }
+    g += on(0) ? 1 : Math.abs(t - Math.round(t)) < .03 ? .3 : -.5;
+    g += (noise(i) - .5) * 1.2;
+    n.vel = Math.min(1.15, 1.08 * db(g));
+    // 旋律をほんの少し先に出し、和音の中の音はわずかにずらす
+    n.late = lead ? noise(i + .5) * .004 : .004 + noise(i + .5) * .012;
+  });
+  if (pedal) for (let i = 0; i < notes.length; i++) {
+    const n = notes[i], end = from + (Math.floor((n.t - from) / pedal + .01) + 1) * pedal;
+    let stop = end;
+    // 隣の音とにごる手前で踏みかえる
+    for (let j = i + 1; j < notes.length && notes[j].t < end - .01; j++) {
+      const d = Math.abs(notes[j].midi - n.midi);
+      if (d <= 2 && notes[j].t > n.t + .01) { stop = notes[j].t; break; }
+    }
+    n.dur = Math.max(n.dur, stop - n.t);
+  }
+  return notes;
+}

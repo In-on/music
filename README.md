@@ -46,7 +46,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
-- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`sparkle.js` ボタンのキラキラ)
+- `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ)
 
 ## 変更するとき
 
@@ -65,10 +65,10 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 ピアノの音は Alexander Holm さんの [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(ヤマハC5の録音、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))。MP3は Tone.js が配布しているものをそのまま置き、鳴らすときに頭の無音と長い余韻を切り、間の音は速さを変えて作り、残響を足している。
 
-妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省いてあり、強弱は `songs.js` の `openScore` で付けている。
+妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省き、3曲とも `songs.js` の `parts` で選んだ所だけをつないで1分あまりに縮めている。強弱・間・ペダルは `songs.js` の曲ごとの指定をもとに `express.js` で付けている。
 
 愛の挨拶(エルガー、作品12)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/167967) にあるパブリックドメインのピアノ独奏版(1901年、Schott / Allan)の画像を見て書き写したもの。`tools/salut.txt` が書き写した楽譜で、`tools/notes.py` で `src/scores/salut.js` にする。
 
-月光 第3楽章(ベートーヴェン)は、Mutopia Project の [#276](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276)(Stewart Holmes さん入力、[CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/))を短く編集したもの。`tools/moonlight.py` で1〜14、117〜128、138〜156、196〜201小節をつないだ。できた `src/scores/moonlight.js` も同じ CC BY-SA 2.5 で配布する。
+月光 第3楽章(ベートーヴェン)は、Mutopia Project の [#276](https://www.mutopiaproject.org/cgibin/piece-info.cgi?id=276)(Stewart Holmes さん入力、[CC BY-SA 2.5](https://creativecommons.org/licenses/by-sa/2.5/))を短く編集したもの。`tools/moonlight.py` で1〜14、117〜128、144〜151、158〜167、189〜190、196〜201小節をつないだ。できた `src/scores/moonlight.js` も同じ CC BY-SA 2.5 で配布する。
 
 ラ・カンパネラ(リスト)は、[IMSLP](https://imslp.org/wiki/Special:ImagefromIndex/36690) にあるパブリックドメインの楽譜(Augener 社、E. Pauer 版)の画像を見て、冒頭と終わりの部分を書き写した短い版。`tools/campanella.txt` を `tools/notes.py` で `src/scores/campanella.js` にする。

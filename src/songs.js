@@ -1,5 +1,7 @@
 // 練習用の曲。どれも著作権の切れた曲を、15個のボタン(C4〜C6 の白鍵)用に編曲したもの。
 // 書き方: 同時に押す音を続けて書き、/ のあとに長さ(拍)。省くと1拍。例 "C4E5/2"
+import { perform } from './express.js';
+
 const SEMI = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
 const semi = (name) => SEMI[name[0]] + 12 * (name[1] - 4);
 export const parse = (text) => text.trim().split(/\s+/).map((t) => {
@@ -44,7 +46,7 @@ const CANON = `
 
 /** 妄想モード用のピアノ編曲。左手に低音と分散和音を足す */
 function canonForPiano() {
-  const notes = [], add = (t, n, dur, vel) => notes.push({ t, midi: 60 + n, dur, vel });
+  const notes = [], add = (t, n, dur, vel) => notes.push({ t, midi: 60 + n, dur, part: vel });
   let at = 0;
   for (const s of harmonize(CANON)) {
     for (const n of s.notes) add(at, n, n === s.lead ? Math.max(s.beats, .5) : 1, n === s.lead ? 1 : .42);
@@ -59,25 +61,12 @@ function canonForPiano() {
   return notes;
 }
 
-/** 15個用の楽譜を、低音を厚くしたピアノ用に直す */
-function widen(steps) {
-  const notes = [];
-  let t = 0;
-  for (const { notes: ns, beats } of steps) {
-    const top = Math.max(...ns);
-    for (const n of ns) notes.push({ t, midi: 60 + n, dur: beats, vel: n === top ? 1 : .6 });
-    if (ns.length > 1) notes.push({ t, midi: 48 + Math.min(...ns), dur: Math.max(beats, 1), vel: .55 });
-    t += beats;
-  }
-  return notes;
-}
-
 const jingle = 'C4E5 E5 E5/2 C4E5 E5 E5/2 C4E5 G5 C5/1.5 D5/.5 C4E5/4 F4F5 F5 F5/1.5 F5/.5 C4F5 E5 E5 E5/.5 E5/.5';
 const star = 'C4C5 C5 C4G5 G5 F4A5 A5 C4G5/2 F4F5 F5 C4E5 E5 G4D5 D5 C4C5/2';
 const joy = (end) => `C4E5 E5 F5 G5 G4G5 F5 E5 D5 C4C5 C5 D5 E5 ${end}`;
 
 export const SONGS = [
-  { title: 'カノン', by: 'パッヘルベル', bpm: 72, tap: .5, piano: canonForPiano, steps: [...harmonize(CANON), ...parse('C4G4C5/4')] },
+  { title: 'カノン', by: 'パッヘルベル', bpm: 72, steps: [...harmonize(CANON), ...parse('C4G4C5/4')] },
   { title: 'ジングルベル', by: 'ピアポント', bpm: 150, steps: parse(`${jingle} G4E5 D5 D5 E5 G4D5/2 G5/2 ${jingle} G4G5 G5 F5 D5 C4C5/4`) },
   { title: 'きよしこの夜', by: 'グルーバー', bpm: 84, steps: parse(`C4G4/1.5 A4/.5 G4 C4E4/3 C4G4/1.5 A4/.5 G4 C4E4/3
     G4D5/2 D5 G4B4/3 E4C5/2 C5 C4G4/3 F4A4/2 A4 F4C5/1.5 B4/.5 A4 C4G4/1.5 A4/.5 G4 C4E4/3
@@ -88,43 +77,73 @@ export const SONGS = [
     G4D5 D5 E5 C5 G4D5 E5/.5 F5/.5 E5 C5 G4D5 E5/.5 F5/.5 E5 D5 C5 D5 G4/2 ${joy('G4D5/1.5 C5/.5 C4C5/2')}`) },
 ];
 
-/**
- * 楽譜から取り込んだ曲を開く。楽譜データに強弱は無いので、演奏らしくなるように付ける:
- * 旋律(右手のいちばん上)を立てて伴奏は控えめに、和音やオクターブが厚い所は強く、高く上がる所はふくらませる
- */
-export function openScore({ data }) {
+/** 楽譜から取り込んだ曲を開く。parts は曲を短くするときに残す所 [始まりの拍, 終わりの拍] で、順につなぐ */
+export function readScore({ data }, parts) {
   const notes = [];
   for (let i = 0, t = 0; i < data.length; i += 4) {
     t += data[i];
     notes.push({ t: t / 96, midi: data[i + 1], dur: data[i + 2] / 96, left: data[i + 3] === 1 });
   }
-  const thick = new Map(), top = new Map();
-  for (const n of notes) {
-    if (n.left) continue;
-    top.set(n.t, Math.max(top.get(n.t) ?? 0, n.midi));
-    const b = Math.floor(n.t / 2);
-    const c = thick.get(b) ?? { at: new Set(), n: 0 };
-    c.at.add(n.t); c.n++;
-    thick.set(b, c);
-  }
-  const chord = (b) => { const c = thick.get(b); return c ? c.n / c.at.size : 1; };
-  for (const n of notes) {
-    const b = Math.floor(n.t / 2);
-    const full = Math.min(1, ((chord(b - 1) + 2 * chord(b) + chord(b + 1)) / 4 - 1) * .8);
-    const rise = Math.max(-.08, Math.min(.12, (n.midi - 72) / 150));
-    const beat = Math.abs(n.t - Math.round(n.t)) < .01 ? .04 : 0;
-    n.vel = n.left ? .46 + .16 * full + beat : (n.midi === top.get(n.t) ? .8 : .58) + .16 * full + rise + beat;
-  }
-  return notes;
+  if (!parts) return notes;
+  let at = 0;
+  return parts.flatMap(([from, to]) => {
+    const cut = notes.filter((n) => n.t >= from - .01 && n.t < to - .01)
+      .map((n) => ({ ...n, t: n.t - from + at, dur: Math.min(n.dur, to + 1 - n.t) }));
+    at += to - from;
+    return cut;
+  });
 }
 
-/** 妄想モードの曲。tap は1回押すごとに進む拍。load のある曲は、選んだときに楽譜を読み込む */
+/** 妄想モードの曲を、弾ける形にする */
+export async function openDream(song) {
+  song.notes ??= perform(song.load ? readScore(await song.load(), song.parts) : song.arrange(), song);
+  return song.notes;
+}
+
+/**
+ * 妄想モードの曲。tap は1回押すごとに進む拍、tempo は途中の速さ [拍, 速さ]、breath は間をとる所。
+ * 拍はどれも、parts でつないだあとの拍。強弱などの書き方は express.js の perform にある
+ */
 export const DREAMS = [
-  { title: 'エリーゼのために', by: 'ベートーヴェン', bpm: 72, tap: .5, load: () => import('./scores/elise.js') },
-  { title: 'トルコ行進曲', by: 'モーツァルト', bpm: 126, tap: 1, load: () => import('./scores/turca.js') },
-  { title: '幻想即興曲', by: 'ショパン', tap: 1, bpm: 168, tempo: [[160, 60], [168, 90], [328, 168], [540, 120]], load: () => import('./scores/impromptu.js') },
-  { title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, tempo: [[32, 60], [36, 72], [64, 58], [68, 72], [94, 50], [95, 32], [96, 72], [102, 78], [110, 52], [112, 72], [151, 80], [157, 72], [158, 54], [163, 32], [164, 52], [168, 64], [174, 54], [180, 46], [184, 64], [190, 52], [196, 40]], load: () => import('./scores/salut.js') },
-  { title: '月光 第3楽章(短い版)', by: 'ベートーヴェン', bpm: 160, tap: 1, tempo: [[53, 70], [57, 160], [200, 120]], load: () => import('./scores/moonlight.js') },
-  { title: 'ラ・カンパネラ(短い版)', by: 'リスト', bpm: 88, tap: .5, tempo: [[9, 40], [10, 88], [59, 60], [60, 88], [87, 108], [114, 66]], load: () => import('./scores/campanella.js') },
-  ...SONGS.map((s) => ({ title: s.title, by: s.by, bpm: s.bpm, tap: s.tap ?? 1, notes: s.piano ? s.piano() : widen(s.steps) })),
+  {
+    title: 'エリーゼのために', by: 'ベートーヴェン', bpm: 72, tap: .5, load: () => import('./scores/elise.js'),
+    parts: [[0, 11], [34.5, 59], [80, 125], [146, 157]], beats: 1.5, from: .5, pedal: 1.5,
+    dyn: [[0, .3], [5, .4], [7, .32], [11, .3], [12, .45], [15, .65], [18, .48], [23.5, .5], [27, .7], [29.5, .5], [32, .34], [35.5, .25], [42, .34], [45.5, .42], [49.5, .78], [54, .6], [57.5, .5], [62, .85], [68, .55], [72, .36], [73.5, .4], [77, .8], [80.5, .3], [84, .32], [91, .16]],
+    breath: [[6.5, 1.5, .12], [11, 1.5, .15], [35.5, 3, .28], [45.5, 1.5, .15], [72.5, 2, .25], [80.5, 2.5, .35], [92, 3.5, .45]],
+  },
+  {
+    title: 'トルコ行進曲', by: 'モーツァルト', bpm: 126, tap: 1, load: () => import('./scores/turca.js'),
+    parts: [[0, 80], [96, 112], [176, 206], [232, 256]], beats: 2, from: 1,
+    dyn: [[0, .32], [7, .52], [9, .42], [15, .5], [16, .52], [23.9, .45], [24, .36], [31, .3], [32, .34], [39, .6], [45, .5], [47.9, .5], [48, .85], [55, .75], [63.9, .9], [64, .36], [71, .5], [79, .34], [80, .4], [90, .65], [95.9, .5], [96, .82], [111.9, .9], [112, .85], [118, .95], [124, .8], [126, .85], [133, .95], [136, .8], [146, 1]],
+    breath: [[16, 1.5, .08], [32, 2, .14], [48, 2, .12], [80, 2, .14], [96, 2, .16], [112, 2, .1], [150, 4, .22]],
+  },
+  {
+    title: '幻想即興曲', by: 'ショパン', bpm: 168, tap: 1, load: () => import('./scores/impromptu.js'),
+    parts: [[0, 48], [128, 164], [168, 200], [472, 480], [488, 552]], beats: 4, pedal: 2, low: [[148, 173]],
+    tempo: [[80, 60], [84, 88], [116, 168], [176, 116]],
+    dyn: [[0, .8], [8, .4], [16, .36], [22, .46], [26, .68], [31, .42], [33, .36], [39, .5], [42, .75], [47, .42], [48, .6], [53, .82], [58, .75], [63, .8], [64, .98], [72, .75], [80, .3], [84, .4], [89, .56], [92, .42], [96, .5], [100, .4], [105, .66], [109, .48], [115, .34], [116, .9], [124, .85], [136, .75], [148, .4], [160, .42], [176, .24], [188, .12]],
+    breath: [[8, 4, .15], [16, 3, .12], [48, 2, .16], [64, 2, .1], [80, 4, .22], [92, 2, .16], [100, 2, .2], [108, 2, .16], [116, 3, .32], [148, 3, .1], [180, 6, .15], [189, 9, .35]],
+  },
+  {
+    title: '愛の挨拶', by: 'エルガー', bpm: 72, tap: .5, load: () => import('./scores/salut.js'), beats: 2,
+    tempo: [[32, 60], [36, 72], [64, 58], [68, 72], [94, 50], [95, 32], [96, 72], [102, 78], [110, 52], [112, 72], [151, 80], [157, 72], [158, 54], [163, 32], [164, 52], [168, 64], [174, 54], [180, 46], [184, 64], [190, 52], [196, 40]],
+    dyn: [[0, .3], [4, .42], [14, .55], [20, .42], [30, .58], [36, .42], [50, .58], [64, .4], [68, .45], [84, .6], [95, .32], [100, .45], [108, .62], [112, .42], [126, .55], [140, .55], [151, .8], [157, .92], [163, .6], [168, .5], [180, .34], [186, .42], [199, .16]],
+  },
+  {
+    title: '月光 第3楽章', by: 'ベートーヴェン', bpm: 160, tap: 1, load: () => import('./scores/moonlight.js'), beats: 4, pedal: 2,
+    tempo: [[53, 80], [56, 160], [160, 116], [176, 76], [184, 160]],
+    dyn: [[0, .34], [6.8, .6], [7, 1], [7.9, 1], [8, .34], [14.8, .6], [15, 1], [15.9, 1], [16, .42], [18.8, .6], [19, 1], [19.9, 1], [20, .46], [22.8, .65], [23, 1], [23.9, .9], [24, .8], [26, .5], [32, .42], [40, .4], [48, .5], [52, .98], [53, .7], [56, .36], [62, .5], [71.9, .56], [72, .7], [84, .8], [90, .66], [103, .55], [104, .82], [107.5, .68], [108, .9], [112, .74], [118, .9], [126, .7], [135, .8], [136, .36], [143, .55], [150.8, .75], [151, 1], [152, .5], [158.8, .78], [159, 1], [160, .82], [167.9, .98], [168, .85], [175, 1], [176, .5], [183, .36], [184, .4], [190, .62], [197, .95], [200, .85], [208, 1]],
+    breath: [[56, 3, .2], [104, 2, .12], [136, 2, .1], [160, 2, .12], [168, 2, .2], [176, 2, .4], [184, 4, .25], [208, 6, .3]],
+  },
+  {
+    title: 'ラ・カンパネラ', by: 'リスト', bpm: 88, tap: .5, load: () => import('./scores/campanella.js'), beats: 3, pedal: 1.5, bells: [[9.9, 60]],
+    tempo: [[9, 40], [10, 88], [59, 60], [60, 88], [87, 108], [114, 72]],
+    dyn: [[0, .28], [9, .2], [10, .34], [15, .48], [18, .4], [21, .34], [24, .44], [30, .5], [35, .36], [36, .36], [42, .5], [48, .42], [52, .6], [57, .44], [59, .3], [60, .36], [63, .55], [68, .7], [72, .62], [76, .72], [78, .6], [84, .8], [86.9, .97], [87, .92], [93, .98], [99, .85], [103, .95], [108, .9], [111, 1]],
+    breath: [[12, 1.5, .15], [24, 1.5, .12], [36, 2.5, .22], [48, 1.5, .12], [59, 2, .3], [63, 2, .15], [87, 2.5, .22], [117, 4, .25]],
+  },
+  {
+    title: 'カノン', by: 'パッヘルベル', bpm: 72, tap: .5, arrange: canonForPiano, beats: 4,
+    dyn: [[0, .34], [8, .45], [16, .4], [24, .52], [32, .5], [40, .66], [48, .6], [56, .8], [62, .88], [66, .7], [68, .55]],
+    breath: [[16, 2, .1], [32, 2, .12], [48, 2, .12], [68, 4, .35]],
+  },
 ];
