@@ -245,7 +245,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #sheet .hear h3 { font-size: 19px; } #sheet .hear h3 small { display: inline; margin-left: 12px; font-size: 14px; color: var(--dim); }
 #sheet .hear ol { margin: 0; padding-left: 1.5em; font-size: 15px; line-height: 1.8; }
 #sheet .hear .fine { font-size: 13px; color: var(--dim); } #sheet .hear .bad { font-size: 14px; font-weight: 700; color: #ffb3a1; } #sheet .hear .bad:empty { display: none; }
-#sheet .hear .row { display: flex; align-items: center; gap: 8px; } #sheet .hear .row button { flex: 1; white-space: nowrap; }
+#sheet .hear .row { display: flex; align-items: center; gap: 8px; } #sheet .hear .row button { flex: 1; white-space: nowrap; } #sheet .hear .row span { font-size: 13px; color: var(--dim); }
 #sheet .hear .go { flex: 2; background: var(--brass); color: var(--dark); }
 #sheet .hear .rec::before { content: '●'; margin-right: 8px; color: #ff5b45; } #sheet .hear output { margin-left: 8px; font-variant-numeric: tabular-nums; }
 #sheet .hear .meter { height: 14px; border-radius: 7px; background: #4a372b; overflow: hidden; } #sheet .hear .meter i { display: block; height: 100%; background: var(--brass); transform-origin: left; transform: scaleX(0); }
