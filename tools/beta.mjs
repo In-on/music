@@ -33,8 +33,12 @@ function page(html) {
 
 try {
   run(root, 'worktree', 'add', '-q', '--detach', dir, 'origin/main');
-  if (release) run(dir, '-c', 'user.name=in-on', '-c', 'user.email=in-on@users.noreply.github.com', 'merge', '-q', '--no-ff', '-m', `みんな用に公開: ${about}\n\n${SIGN}`, 'beta');
-  else {
+  if (release) {
+    // 一部だけ先に公開した所とぶつかったら、いつも新しい beta の方を使う
+    run(dir, '-c', 'user.name=in-on', '-c', 'user.email=in-on@users.noreply.github.com', 'merge', '-q', '--no-ff', '-X', 'theirs', '-m', `みんな用に公開: ${about}\n\n${SIGN}`, 'beta');
+    execFileSync(process.execPath, [join(dir, 'tools/stamp.mjs'), '--check'], { stdio: 'inherit' });
+    if (run(dir, 'diff', '--name-only', 'HEAD', 'beta', '--', '.', ':!beta')) stop('beta と同じ中身になりません');
+  } else {
     // 画像や音はみんな用と共通。足すのはよいが、書きかえるとみんな用も変わるので、別の名前にする
     const files = run(root, 'diff', '--name-status', '--no-renames', 'origin/main...beta', '--', 'public').split('\n').filter(Boolean).map((l) => l.split('\t'));
     for (const [kind, f] of files) {
