@@ -151,6 +151,31 @@ export class Sheet {
     this.at = i >= n ? null : i;
   }
 
+  // ---- ボタンの並びで作るとき。1枚 = 同時に押す音のまとまり1つ ----
+
+  /** 全部の枚。[ページ, 番号] の一覧 */
+  get cards() { return this.song.pages.flatMap((p, page) => p.map((_, i) => [page, i])); }
+  /** 開いている枚が何番目か。まだ書いていない新しい枚なら、最後の次 */
+  get card() { const all = this.cards, k = this.at === null ? -1 : all.findIndex(([p, i]) => p === this.page && i === this.at); return k < 0 ? all.length : k; }
+  /** k 番目の枚を開く。最後の次なら、新しい枚 */
+  open(k) {
+    const all = this.cards;
+    [this.page, this.at] = all[Math.max(0, k)] ?? [this.song.pages.length - 1, null];
+  }
+
+  /** 開いている枚の音を、押したり外したりする。押した状態になったら true、伝えることがあればその文 */
+  toggle(n, d) {
+    this.keep();
+    if (this.at === null) {
+      const had = this.cards.length, said = this.add([n], d);
+      if (this.cards.length > had) this.at = this.steps.length - 1;
+      return said || true;
+    }
+    const s = this.steps[this.at], has = s.n.includes(n);
+    s.n = has ? s.n.filter((x) => x !== n) : [...s.n, n].sort((a, b) => a - b);
+    return !has;
+  }
+
   /** ページをめくる。最後のページで進むと、新しいページを足す */
   turn(d) {
     const to = this.page + d;

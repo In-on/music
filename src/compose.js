@@ -3,7 +3,7 @@ import { KINDS, LENGTHS, Sheet, isWhite, keysOf } from './mysongs.js';
 import { hear, resample } from './hear.js';
 import { Mic } from './mic.js';
 import { rhythm, write } from './scribe.js';
-import { drawPage, nameOf, note, octaveOf, rest } from './staff.js';
+import { drawPage, drawStrip, nameOf, note, octaveOf, rest } from './staff.js';
 
 const LABEL = { .25: '16分', .5: '8分', .75: '付点8分', 1: '4分', 1.5: '付点4分', 2: '2分', 3: '付点2分', 4: '全' };
 const TOGETHER = 90;             // この時間(ミリ秒)以内に続けて押した音は、同時に押した和音とみなす
@@ -22,22 +22,22 @@ export class Composer {
     this.root.innerHTML = `
       <div class="home">
         <header><h2>譜面を作る</h2><button data-do="close">✕ 閉じる</button></header>
-        <div class="new"><button data-new="simple">＋ 15音で作る<small>白鍵だけ。やさしい</small></button><button data-new="full">＋ 3オクターブで作る<small>黒鍵もある37音</small></button></div>
+        <div class="new"><button data-new="simple" data-view="pads">＋ 15音・ボタンで<small>弾くときと同じ並び</small></button><button data-new="simple" data-view="staff">＋ 15音・五線譜で<small>白鍵を押して音符を並べる</small></button><button data-new="full">＋ 3オクターブ<small>黒鍵もある37音</small></button></div>
         <div class="mine"></div>
       </div>
       <div class="edit">
         <header><button data-do="home" class="save">✓ 保存して戻る</button><button data-do="title" class="title"></button>
           <button data-do="prev" aria-label="前のページ" class="flip">‹</button><output></output><button data-do="next" aria-label="次のページ" class="flip"></button>
-          <button data-do="listen" class="listen">● 聞き取る</button><button data-do="play">▶ 聴く</button><button data-do="more" aria-label="速さや拍子、ページの操作" aria-expanded="false">⚙</button></header>
+          <button data-do="view" class="swap"></button><button data-do="listen" class="listen">● 聞き取る</button><button data-do="play">▶ 聴く</button><button data-do="more" aria-label="速さや拍子、ページの操作" aria-expanded="false">⚙</button></header>
         <div class="paper"></div>
         <div class="tools">${LENGTHS.map((d) => `<button data-d="${d}" aria-label="${LABEL[d]}音符">${icon(d)}<small>${LABEL[d]}</small></button>`).join('')}
           <i></i><button data-do="rest" aria-label="休符"><svg viewBox="0 0 26 32" width="24" height="29">${rest(13, 17, 1, 8)}</svg><small>休み</small></button><button data-do="join" aria-pressed="false">重ねる<small>和音</small></button>
           <i></i><button data-do="left" aria-label="左の音符を選ぶ">←</button><button data-do="right" aria-label="右の音符を選ぶ">→</button><button data-do="insert">はさむ</button><button data-do="undo">もどす</button><button data-do="remove" class="del">消す</button></div>
-        <div class="keys"></div>
+        <div class="board"><button data-do="left" class="side" aria-label="前のページへ">‹<small>前へ</small></button><div class="keys"></div><button data-do="right" class="side go" aria-label="次のページへ">›<small>次へ</small></button></div>
         <div class="more" hidden>
           <h3>曲の速さ</h3><p><button data-do="slow">−</button><output></output><button data-do="fast">＋</button></p>
           <h3>拍子</h3><p><button data-beat="4">4拍子</button><button data-beat="3">3拍子</button></p>
-          <h3>このページ</h3><p><button data-do="copy">うしろにコピー</button><button data-do="drop">消す</button></p>
+          <h3 class="which"></h3><p><button data-do="copy">うしろにコピー</button><button data-do="drop">消す</button></p>
         </div>
         <div class="hear" hidden></div>
       </div>
@@ -81,7 +81,7 @@ export class Composer {
     list.replaceChildren(...this.on.box.all.map((s) => {
       const row = document.createElement('div'), p = document.createElement('p');
       p.textContent = s.title;
-      p.insertAdjacentHTML('beforeend', `<small>${KINDS[s.layout].name}・${s.pages.length}ページ</small>`);
+      p.insertAdjacentHTML('beforeend', `<small>${KINDS[s.layout].name}・音符${s.pages.flat().filter((x) => x.n.length).length}個</small>`);
       row.append(p);
       row.insertAdjacentHTML('beforeend', `<button data-edit="${s.id}">直す</button><button data-delete="${s.id}" class="del">消す</button>`);
       return row;
@@ -92,7 +92,7 @@ export class Composer {
   start(song) {
     this.sheet = new Sheet(song);
     this.join = false;
-    this.root.className = `at-edit ${song.layout}`;
+    this.look();
     this.on.sound.prepare(keysOf(song.layout).map((n) => 60 + n));
     // 鍵盤。黒鍵は、左の白鍵との境目に重ねる
     const all = keysOf(song.layout), white = all.filter(isWhite), w = 100 / white.length;
@@ -109,13 +109,20 @@ export class Composer {
     this.$('.more').hidden = true;
     this.quit();
     this.draw();
-    if (!song.pages.some((p) => p.length)) this.say('音符の長さを選んで、下の鍵盤を押すと入ります');
+    if (!song.pages.some((p) => p.length)) this.hint();
   }
+
+  /** 弾くときと同じボタンの並びで作っているか(15音だけ) */
+  get pads() { return this.sheet?.song.layout === 'simple' && this.view === 'pads'; }
+  get view() { return this.on.box.store.getItem('sheetview') === 'staff' ? 'staff' : 'pads'; }
+  set view(v) { this.on.box.store.setItem('sheetview', v); }
+  look() { this.root.className = `at-edit ${this.sheet.song.layout}${this.pads ? ' pads' : ''}`; }
+  hint() { this.say(this.pads ? '同時に押す音を選んで、「次へ」で次のページへ進みます' : '音符の長さを選んで、下の鍵盤を押すと入ります'); }
 
   /** 画面の下に、短い案内を出す */
   say(text) {
     const p = this.$('.say');
-    p.textContent = text;
+    p.textContent = this.pads ? text.replace('ページの終わり', '2小節の終わり').replace('ページに入り', '2小節に入り') : text;
     p.classList.toggle('on', !!text);
     clearTimeout(this.sayTimer);
     this.sayTimer = setTimeout(() => p.classList.remove('on'), 3500);
@@ -123,18 +130,28 @@ export class Composer {
 
   draw() {
     const { sheet } = this, { song } = sheet, paper = this.$('.paper'), at = this.playing ? null : sheet.at, now = this.playing;
-    const page = now ? now.page : sheet.page;
-    paper.innerHTML = drawPage(song, page, Math.max(200, paper.clientWidth), Math.max(80, paper.clientHeight), { at, playing: now ? now.i : null });
+    const page = now ? now.page : sheet.page, { pads } = this;
+    if (pads) {
+      // 途中のページのうしろには新しい枚を作れないので、そのページの最後の枚を開く
+      if (!now && sheet.at === null && sheet.page < song.pages.length - 1) sheet.open(sheet.cards.findLastIndex(([p]) => p <= sheet.page));
+      const { cards } = sheet, k = now ? cards.findIndex(([p, i]) => p === now.page && i === now.i) : sheet.card;
+      paper.innerHTML = drawStrip(song, cards, k, Math.max(200, paper.clientWidth), !!now);
+      this.$('header output').textContent = `${k + 1}ページ目`;
+    } else paper.innerHTML = drawPage(song, page, Math.max(200, paper.clientWidth), Math.max(80, paper.clientHeight), { at: sheet.at === null || now ? null : at, playing: now ? now.i : null });
     this.$('.title').textContent = `${song.title} ✎`;
-    this.$('header output').textContent = `${page + 1} / ${song.pages.length}`;
+    if (!pads) this.$('header output').textContent = `${page + 1} / ${song.pages.length}`;
+    this.$('.swap').textContent = pads ? '♪ 五線譜' : '▦ ボタン';
+    this.$('.which').textContent = pads ? 'この2小節' : 'このページ';
     const last = sheet.page === song.pages.length - 1;
     this.$('[data-do=next]').textContent = last ? '＋' : '›';
     this.$('[data-do=next]').setAttribute('aria-label', last ? '新しいページを足す' : '次のページ');
     this.$('[data-do=next]').disabled = last && !sheet.steps.length;
     this.$('[data-do=prev]').disabled = !sheet.page;
-    this.$('[data-do=play]').textContent = now ? '■ 止める' : sheet.page || sheet.at !== null ? '▶ ここから' : '▶ 聴く';
+    this.$('[data-do=play]').textContent = now ? '■ 止める' : (sheet.page && !pads) || sheet.at !== null ? '▶ ここから' : '▶ 聴く';
     this.$('[data-do=insert]').disabled = sheet.at === null;
     this.$('[data-do=undo]').disabled = !sheet.past.length;
+    for (const b of this.root.querySelectorAll('[data-do=left]')) b.disabled = pads && !sheet.card;
+    this.$('[data-do=remove]').disabled = pads && sheet.at === null;
     const d = sheet.at === null ? this.d : sheet.steps[sheet.at].d;
     for (const b of this.root.querySelectorAll('[data-d]')) b.setAttribute('aria-pressed', +b.dataset.d === d);
     this.$('[data-do=join]').setAttribute('aria-pressed', this.join);
@@ -142,7 +159,7 @@ export class Composer {
     for (const b of this.root.querySelectorAll('[data-beat]')) b.setAttribute('aria-pressed', +b.dataset.beat === song.beat);
     // 選んでいる音の鍵を光らせる
     const lit = now ? song.pages[now.page][now.i].n : sheet.at !== null ? sheet.steps[sheet.at].n : [];
-    for (const b of this.root.querySelectorAll('.keys button')) b.classList.toggle('lit', lit.includes(+b.dataset.n));
+    for (const b of this.root.querySelectorAll('.keys button')) { const on = lit.includes(+b.dataset.n); b.classList.toggle('lit', on); if (pads) b.setAttribute('aria-pressed', on); }
   }
 
   /** 直すたびに保存する。閉じ忘れても消えない */
@@ -162,13 +179,15 @@ export class Composer {
       e.preventDefault();
       this.stop();
       this.release(e.pointerId);
-      this.down.set(e.pointerId, this.sing(+key.dataset.n));
-      key.classList.add('on');
-      this.enter(+key.dataset.n);
+      const n = +key.dataset.n, off = this.pads && this.sheet.steps[this.sheet.at]?.n.includes(n);     // 外すときは鳴らさない
+      this.down.set(e.pointerId, off ? null : this.sing(n));
+      if (!off) key.classList.add('on');
+      this.enter(n);
     }
   }
 
   enter(n) {
+    if (this.pads) { const said = this.sheet.toggle(n, this.d); this.save(typeof said === 'string' ? said : ''); return; }
     const now = performance.now(), chord = now - (this.last ?? -1e9) < TOGETHER;
     this.last = now;
     this.save(this.sheet.put(n, this.d, this.join || chord));
@@ -184,7 +203,8 @@ export class Composer {
   click(e) {
     const b = e.target.closest('button'), { sheet } = this, data = b?.dataset;
     if (!b) {
-      const step = e.target.closest('[data-i]'), end = e.target.closest('[data-end]');
+      const step = e.target.closest('[data-i]'), end = e.target.closest('[data-end]'), card = e.target.closest('[data-card]');
+      if (sheet && card) { this.stop(); this.$('.more').hidden = true; sheet.open(+card.dataset.card); for (const n of sheet.steps[sheet.at]?.n ?? []) setTimeout(this.sing(n), 350); this.draw(); return; }
       if (!sheet || (!step && !end)) return;
       this.stop();
       this.$('.more').hidden = true;
@@ -194,6 +214,7 @@ export class Composer {
       return;
     }
     if (data.n) { if (!e.detail) { setTimeout(this.sing(+data.n), 350); this.enter(+data.n); } return; }       // キーボードや読み上げからの操作
+    if (data.view) this.view = data.view;
     if (data.new) { this.start(this.on.box.make(data.new)); return; }
     if (data.edit) { this.start(this.on.box.all.find((s) => s.id === data.edit)); return; }
     if (data.delete) {
@@ -222,7 +243,12 @@ export class Composer {
     } else if (act === 'prev') { sheet.turn(-1); this.draw(); } else if (act === 'next') { sheet.turn(1); this.save(); }
     else if (act === 'rest') this.save(sheet.rest(this.d));
     else if (act === 'join') { this.join = !this.join; this.say(this.join ? '次に押す音を、今の音符に重ねます。もう一度押すと外れます' : ''); this.draw(); }
-    else if (act === 'left' || act === 'right') { sheet.move(act === 'left' ? -1 : 1); this.draw(); }
+    else if (act === 'view') { this.view = this.pads ? 'staff' : 'pads'; this.join = false; this.look(); if (!this.pads) sheet.at = null; this.draw(); this.hint(); }
+    else if (this.pads && act === 'left') { sheet.open(sheet.card - 1); this.draw(); }
+    else if (this.pads && act === 'right') {
+      // 何も選ばずに進むと、その枚は休みになる
+      if (sheet.at === null) this.save(sheet.rest(this.d) || '休みを入れました'); else { sheet.open(sheet.card + 1); this.draw(); }
+    } else if (act === 'left' || act === 'right') { sheet.move(act === 'left' ? -1 : 1); this.draw(); }
     else if (act === 'insert') this.save(sheet.insert(this.d) || '空きを入れました。鍵盤を押すと、ここに入ります');
     else if (act === 'undo') { sheet.undo(); this.save(); }
     else if (act === 'remove') { sheet.remove(); this.save(); }
@@ -237,7 +263,7 @@ export class Composer {
   /** パソコンのキー操作 */
   key(e) {
     if (!this.open || !this.sheet || e.altKey || !this.$('.hear').hidden) return;
-    const act = (e.ctrlKey || e.metaKey) ? (e.code === 'KeyZ' ? 'undo' : '') : { ArrowLeft: 'left', ArrowRight: 'right', Backspace: 'remove', Delete: 'remove', Space: 'play', KeyR: 'rest' }[e.code];
+    const act = (e.ctrlKey || e.metaKey) ? (e.code === 'KeyZ' ? 'undo' : '') : { ArrowLeft: 'left', ArrowRight: 'right', Backspace: 'remove', Delete: 'remove', Space: 'play', KeyR: this.pads ? '' : 'rest', Enter: this.pads ? 'right' : '' }[e.code];
     if (!act) return;
     e.preventDefault();
     this.$(`[data-do=${act}]`).click();
@@ -246,7 +272,7 @@ export class Composer {
   /** 選んでいる音符、なければ開いているページの頭から鳴らす */
   play(song = this.sheet.song) {
     const { sheet } = this, list = [], trial = song !== sheet.song;
-    song.pages.forEach((p, page) => p.forEach((s, i) => { if (trial || page > sheet.page || (page === sheet.page && i >= (sheet.at ?? 0))) list.push({ ...s, page, i }); }));
+    song.pages.forEach((p, page) => p.forEach((s, i) => { if (trial || (this.pads && sheet.at === null) || page > sheet.page || (page === sheet.page && i >= (sheet.at ?? 0))) list.push({ ...s, page, i }); }));
     if (!list.some((s) => s.n.length)) { this.say('鳴らす音符がありません'); return; }
     let due = performance.now() + 60, k = 0, off = [];
     this.cut = () => { for (const f of off) f(); off = []; };

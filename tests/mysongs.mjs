@@ -39,3 +39,16 @@ ok('保存して読み直せる', JSON.stringify(new MySongs(store).all) === JSO
 ok('曲名は重ならない', (box.all[0].title = '自分の曲 1', box.make('simple').title === '自分の曲 2'));
 box.remove(t.song.id); ok('消せる', !new MySongs(store).all.length);
 ok('壊れたデータでも動く', clean(null) === null && clean({ layout: 'x' }) === null && clean({ layout: 'simple', pages: [[{ d: 99, n: [1, 0, 'a'] }, { d: 1, n: [0] }]] }).pages[0].length === 1 && !new MySongs({ getItem: () => '{こわれた', setItem() {} }).all.length);
+{ // ボタンの並びで、1枚ずつ作る
+  const box = new MySongs({ getItem: () => null, setItem: () => true }), s = new Sheet(box.make('simple'));
+  assert(s.card === 0 && s.toggle(0, 1) === true && s.toggle(7, 1) === true && s.card === 0);
+  assert.deepEqual(s.steps, [{ d: 1, n: [0, 7] }]);
+  assert(s.toggle(0, 1) === false && s.steps[0].n.join() === '7');
+  s.open(1);
+  assert(s.at === null && s.card === 1);
+  for (let k = 0; k < 9; k++) { assert(s.toggle(4, 1) === true, String(k)); s.open(s.card + 1); }
+  assert(s.cards.length === 10 && s.song.pages.length === 2 && s.song.pages[0].length === 8 && s.card === 10);
+  s.open(8); assert(s.page === 1 && s.at === 0); s.open(s.card - 1); assert(s.page === 0 && s.at === 7); s.open(s.card + 1); assert(s.page === 1 && s.at === 0);
+  s.undo(); assert(s.cards.length === 9);
+  console.log('OK   ボタンで1枚ずつ作る: 選ぶ、外す、2小節をまたいで進む・戻る、もどす');
+}
