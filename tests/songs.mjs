@@ -87,8 +87,8 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
   const { notes } = ALL.find((d) => d.title === 'ハンガリー舞曲 第5番');
   const tops = (from, to) => { const m = new Map(); for (const n of notes) if (!n.left && n.t > from - .01 && n.t < to - .01) { const k = Math.round(n.t * 24); m.set(k, Math.max(m.get(k) ?? 0, n.midi)); } return [...m].sort((x, y) => x[0] - y[0]).map((x) => x[1]).join(); };
   const theme = '61,66,69,66,65,66,68,66,62,64,66,61';
-  ok('ハンガリー舞曲: 主題の旋律と、その戻り', tops(0, 12) === theme && tops(152, 164) === theme, tops(0, 12));
-  ok('ハンガリー舞曲: Vivace の頭のくり返し', tops(96, 108) === tops(108, 120) && tops(96, 98) === '78,73,73,73', tops(96, 98));
+  ok('ハンガリー舞曲: 主題の旋律と、その戻り', tops(0, 12) === theme && tops(92, 104) === theme, tops(0, 12));
+  ok('ハンガリー舞曲: Vivace の頭と、その続き', tops(64, 66) === '78,73,73,73' && tops(76, 78) === '70,70,71,71', tops(64, 66) + ' ' + tops(76, 78));
   ok('ハンガリー舞曲: 左手は低音のあとに和音', [0, 2, 4, 6].every((t) => notes.filter((n) => n.left && Math.abs(n.t - t) < .01).length === 1 && notes.filter((n) => n.left && n.t > t + .4 && n.t < t + .6).length === 3));
 }
 { // 愛の挨拶: 人の演奏のように、フレーズごとに速さが波打つ。お手本の間隔は測った時刻のとおり
@@ -101,7 +101,7 @@ const secs = (d) => { const g = new Dream({}); g.song = d; let s = 0; const e = 
   const waves = [4, 12, 36, 44, 52, 112, 128].map((b) => [120 / (at(b + 2) - at(b)), 120 / (at(b + 4) - at(b + 2)), 120 / (at(b + 8) - at(b + 6))]);
   ok('愛の挨拶: フレーズの中ほどで進み、終わりでためる', waves.every(([a, m, z]) => m > a * 1.05 && m > z * 1.1), waves.map((w) => w.map(Math.round).join('-')).join(' '));
 }
-for (const d of ALL) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= ({ 幻想即興曲: 185, 英雄ポロネーズ: 145 }[d.title] ?? 115)), secs(d) + '秒');
+for (const d of ALL) ok(`${d.title}: 長さ`, d.title === '愛の挨拶' || (secs(d) >= 50 && secs(d) <= ({ 幻想即興曲: 185, 英雄ポロネーズ: 115 }[d.title] ?? 115)), secs(d) + '秒');
 ok('妄想モードの曲', DREAMS.map((d) => d.title).join() === 'エリーゼのために,トルコ行進曲,幻想即興曲,愛の挨拶,月光 第3楽章,ラ・カンパネラ,カノン,ハンガリー舞曲 第5番,英雄ポロネーズ');
 // 短くした曲のつなぎ目で、間があいたり音が消えたりしない
 for (const d of ALL.filter((x) => x.parts)) {
@@ -158,7 +158,7 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
     ['エリーゼのために', '0 pp, 93.6 pp'],
     ['トルコ行進曲', '0 p, 16 mp, 32 p, 39.6 p, 48 f, 64 p, 73 p, 80 f, 96 p, 109 p, 112 f, 153 f, 154 p, 168 f, 189 ff'],
     ['月光 第3楽章', '0 p, 32 f, 56 p, 88 f, 104 p, 108.5 f, 112.5 p, 116.5 f, 120.5 p, 144 p, 188 f, 202 ff'], ['ラ・カンパネラ', '0 p, 36 p, 87 ff, 117 ff'],
-    ['ハンガリー舞曲 第5番', '0 f, 24 p, 32 f, 56 p, 64 f, 80 p, 88 f, 96 f, 120 p, 140 p, 152 f, 176 p, 184 f, 200 p, 208 f, 219 f'],
+    ['ハンガリー舞曲 第5番', '0 f, 24 p, 32 f, 48 p, 56 f, 64 f, 76 p, 90 p, 92 f, 116 p, 124 f, 140 p, 148 f, 159 f'],
   ]) {
     const d = ALL.find((x) => x.title === title), bad = want.split(', ').filter((x) => { const [at, l] = x.split(' '); return Math.abs(curve(d.dyn, +at) - LEVEL[l]) > .02; });
     ok(title + ': 強弱記号どおり', !bad.length, bad.join());
@@ -179,6 +179,6 @@ for (const [title, end] of [['エリーゼのために', 11], ['トルコ行進�
 }
 { // 英雄ポロネーズ: 楽譜の主題(17小節)と終わりの和音
   const d = ALL.find((x) => x.title === '英雄ポロネーズ'), notes = await openDream(d), at = (t) => notes.filter((n) => Math.abs(n.t - t) < .01).map((n) => n.midi);
-  ok('英雄ポロネーズ: 主題、左手のオクターブ、終わりの和音', [48, 48.75, 49, 50.5, 50.75].map((t) => Math.max(...at(t))).join() === '77,75,75,72,73'
-    && [102, 102.25, 102.5, 102.75].map((t) => Math.min(...at(t))).join() === '40,39,37,35' && at(210).includes(32) && Math.max(...at(210)) === 68, at(210).join());
+  ok('英雄ポロネーズ: 主題、左手のオクターブ、終わりの和音', [36, 36.75, 37, 38.5, 38.75].map((t) => Math.max(...at(t))).join() === '77,75,75,72,73'
+    && [90, 90.25, 90.5, 90.75].map((t) => Math.min(...at(t))).join() === '40,39,37,35' && at(174).includes(32) && Math.max(...at(174)) === 68, at(174).join());
 }

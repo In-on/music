@@ -26,7 +26,7 @@ for (const d of DREAMS) {
   console.log(d.title, want.length + 1 + '回 平均' + mean.toFixed(2) + '秒', JSON.stringify(p));
   if (process.env.SHOW) { console.log(' even', JSON.stringify(r.even), '\n beat', JSON.stringify(r.beat)); continue; }
   ok(`${d.title}: お手本に近ければ満点近く、離れるほど下がる`, p.same === 100 && p.best >= 98 && p.close >= 95 && p.close < 100 && p.good >= 92 && p.good < p.close && p.fair < p.good && r.same.words.length === 3);
-  ok(`${d.title}: めちゃくちゃでなければ80点以上、でたらめな連打は低い`, [p.fair, p.even, p.quick, p.slow, p.drag, p.loose, p.holes, p.beat, p.late, p.rush, p.shaky].every((x) => x >= 80 && x < 100) && p.rough < p.loose && p.mash <= 20);
+  ok(`${d.title}: めちゃくちゃでなければ80点以上、でたらめな連打は低い`, [p.fair, p.even, p.quick, p.slow, p.drag, p.loose, p.holes, p.beat, p.late, p.rush, p.shaky].every((x) => x >= 80 && x < 100) && p.rough < (mean < .3 ? p.good - 5 : p.loose) /* 速い曲では loose のぶれ(0.1秒)が rough と同じくらい乱れるので、good と比べる */ && p.mash <= 20);
 }
 {
   const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; } }, b = new Best(store);
