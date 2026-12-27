@@ -9,7 +9,7 @@
     "build": "vite build",
     "preview": "vite preview --host",
     "stamp": "node tools/stamp.mjs",
-    "test": "node tools/stamp.mjs --check && node tests/walk.mjs && node tests/songs.mjs && node tests/score.mjs",
+    "test": "node tools/stamp.mjs --check && node tests/walk.mjs && node tests/songs.mjs && node tests/score.mjs && node tests/keys.mjs",
     "layout": "python blender/layout.py"
   },
   "dependencies": {
