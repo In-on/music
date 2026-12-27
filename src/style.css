@@ -240,7 +240,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 /* 録音から譜面を作る */
 #sheet .hear { position: absolute; inset: 0; z-index: 5; display: flex; background: #2a1812; overflow-y: auto; touch-action: pan-x pan-y; }
 #sheet .hear[hidden] { display: none; }
-#sheet .hear > div { margin: auto; width: min(620px, 100%); display: flex; flex-direction: column; gap: 10px; }
+#sheet .hear > div { margin: auto; width: min(620px, 100%); display: flex; flex-direction: column; gap: 6px; }
 #sheet .hear h3 { font-size: 19px; } #sheet .hear h3 small { display: inline; margin-left: 12px; font-size: 14px; color: var(--dim); }
 #sheet .hear ol { margin: 0; padding-left: 1.5em; font-size: 15px; line-height: 1.8; }
 #sheet .hear .fine { font-size: 13px; color: var(--dim); } #sheet .hear .bad { font-size: 14px; font-weight: 700; color: #ffb3a1; } #sheet .hear .bad:empty { display: none; }

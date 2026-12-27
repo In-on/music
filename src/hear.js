@@ -29,6 +29,7 @@ export function fft(re, im) {
 
 /** 長い計算の途中で、ときどき画面に手番を返す */
 let since = 0;
+const big = (v, i) => Math.max(v[i - 1], v[i], v[i + 1]);
 const breathe = async () => { const now = performance.now(); if (now - since > 30) { await new Promise((ok) => setTimeout(ok)); since = performance.now(); } };
 
 /** 録音の細かさを RATE にそろえる */
@@ -61,12 +62,15 @@ export function spectrum(x, from, len, size = N, bins = TOP) {
 }
 
 /** 音が鳴り始めた時刻(秒)の一覧と、その強さ */
-export async function onsets(x, { sense = 1 } = {}) {
+export async function onsets(x, { sense = 1, hush = 0, over = 1.25 } = {}) {
   const hop = 220, size = 1024, bins = 330, count = Math.max(0, Math.floor((x.length - size) / hop));
   let loud = 1e-6;
   const mags = [];
   for (let i = 0; i < count; i++) { const m = spectrum(x, i * hop, size, size, bins); mags.push(m); for (const v of m) if (v > loud) loud = v; if (i % 50 === 0) await breathe(); }
-  const gain = 3000 / loud * .1, logs = mags.map((m) => m.map((v) => Math.log1p(gain * v))), flux = new Float32Array(count);
+  // 高さごとの、いつも鳴っている雑音の大きさ。静かな方から2割の所をとる
+  const still = new Float32Array(bins), few = mags.filter((_, i) => i % Math.ceil(count / 400) === 0);
+  for (let k = 0; k < bins; k++) still[k] = few.map((m) => m[k]).sort((a, b) => a - b)[few.length * .2 | 0] ?? 0;
+  const logs = mags.map((m) => m.map((v, k) => Math.log1p(v / (loud / 300 + hush * still[k])))), flux = new Float32Array(count);
   for (let i = 2; i < count; i++) {
     const a = logs[i], b = logs[i - 2];
     let s = 0;
@@ -79,7 +83,7 @@ export async function onsets(x, { sense = 1 } = {}) {
     let top = 0, sum = 0, n = 0;
     for (let k = Math.max(0, i - 3); k <= Math.min(count - 1, i + 3); k++) top = Math.max(top, flux[k]);
     for (let k = Math.max(0, i - 12); k <= Math.min(count - 1, i + 10); k++) { sum += flux[k]; n++; }
-    if (flux[i] < top || flux[i] < (sum / n * 1.25 + floor * .4 + .035) / sense) continue;
+    if (flux[i] < top || flux[i] < (sum / n * over + floor * .4 + .035) / sense) continue;
     const t = (i * hop + size * .5) / RATE;
     if (!out.length || t - out.at(-1).t > .055) out.push({ t, force: flux[i] });
   }
@@ -167,18 +171,20 @@ function tuning(specs) {
   return Math.atan2(b, a) / (2 * Math.PI);
 }
 
-export const PARAMS = { sense: 1.5, rise: 1.7, apart: 7, least: 1.1, seen: 2, again: .5, hold: 1.05, octave: .45, gain: .02, most: 6, weak: .15, real: .6, pure: .4, soft: .8 };
+export const PARAMS = { leap: 1.7, part: .45, hush: 4, over: 1.25, grow: 1.4, sense: 2.2, rise: 2.2, apart: 7, least: 1.1, seen: 2, again: .5, hold: 1.05, octave: .45, sung: .25, gain: .02, clash: .02, faint: .4, most: 6, weak: .1, real: .6, pure: .4, soft: .8 };
 
 /**
  * 録音 x(RATE、1ch)から音を読み取る。戻り値は {t: 秒, midi: [低い順], power, end} の一覧。
  * progress(0〜1) を呼びながら、ときどき画面に手番を返す
  */
 export async function hear(x, { progress = () => {}, params = PARAMS } = {}) {
-  let found = await onsets(x, { sense: params.sense });
+  let found = await onsets(x, params);
   // 1回目で新しい音が見つからなかった所は出だしから外し、長くなった窓でもう一度読む
   const first = await read(x, found, (v) => progress(v / 2), params);
   found = first.map(({ t, force }) => ({ t, force }));
-  return read(x, found, (v) => progress(.5 + v / 2), params);
+  const out = await read(x, found, (v) => progress(.5 + v / 2), params), all = out.flatMap((e) => e.power).sort((a, b) => a - b), usual = all[all.length >> 1];
+  // ふだんよりずっと弱い、下の方の音は、ほとんどが聞き間違い。いちばん高い音(メロディー)は残す
+  return out.map((e) => { const keep = e.midi.map((_, i) => i === e.midi.length - 1 || e.power[i] > usual * params.faint); return { ...e, midi: e.midi.filter((_, i) => keep[i]), power: e.power.filter((_, i) => keep[i]) }; });
 }
 
 async function read(x, found, progress, params) {
@@ -221,10 +227,12 @@ async function read(x, found, progress, params) {
     while (notes.length) {
       let least = null;
       for (let k = 0; k < notes.length; k++) {
-        const rest = notes.filter((_, j) => j !== k), q = fit(v, rest, shapes, s.L, before, 18);
-        if (!least || q.cost < least.q.cost) least = { q, rest };
+        const rest = notes.filter((_, j) => j !== k), q = fit(v, rest, shapes, s.L, before, 18), m = notes[k];
+        // もっと強い音と半音でぶつかる音は、はっきり聞こえたときだけ残す
+        const need = params.gain + (notes.some((o, j) => Math.abs(o - m) === 1 && r.power[j] > r.power[k]) ? params.clash : 0), spare = q.cost - r.cost - need;
+        if (!least || spare < least.spare) least = { q, rest, spare };
       }
-      if (least.q.cost - r.cost > params.gain && notes.length <= params.most) break;
+      if (least.spare > 0 && notes.length <= params.most) break;
       notes = least.rest;
       r = fit(v, notes, shapes, s.L, before, 18);
     }
@@ -238,12 +246,21 @@ async function read(x, found, progress, params) {
       return is > want * params.real || Math.max(v[c - 1], v[c], v[c + 1]) > peak * params.pure;
     }).sort((a, b) => a[0] - b[0]);
     // 高い音が、低い音の倍音を聞き間違えたものでないか
-    for (let k = midi.length - 1; k > 0; k--) if (midi.slice(0, k).some(([m, p]) => [12, 19, 24, 28, 31].includes(midi[k][0] - m) && midi[k][1] < p * (m > 61 && midi[k][0] - m > 12 ? .7 : params.octave))) midi.splice(k, 1);
+    // ただし、これを外すとメロディーが急に落ちるときは、伴奏と重なったメロディーとみて残す
+    const tops = out.slice(-5).map((e) => e.midi.at(-1)).sort((a, b) => a - b), last = tops[tops.length >> 1], sung = (k) => tops.length > 1 && k === midi.length - 1 && s.t - out.at(-1).t < 1.5 && Math.abs(midi[k][0] - last) <= 6 && last - midi[k - 1][0] >= 6;
+    for (let k = midi.length - 1; k > 0; k--) if (midi.slice(0, k).some(([m, p]) => [12, 19, 24, 28, 31].includes(midi[k][0] - m) && midi[k][1] < p * (midi[k][0] - m === 12 && sung(k) ? params.sung : m > 61 && midi[k][0] - m > 12 ? .7 : params.octave))) midi.splice(k, 1);
     // 同じ音の打ち直し。まだ鳴っている音の倍音が、いっせいに強くなったかを見る
     const quick = 1200, after = spectrum(x, s.from + 60, quick), prior = spectrum(x, Math.max(0, s.from - quick - 110), quick);
+    for (const [m, e] of ringing) if (s.t - e.t > 2.5) ringing.delete(m);
+    // 打つ直前と直後を、鳴っていそうな音ごとの強さに分けて比べる。倍音が重なっていても見分けられる
+    const held = [...new Set([...ringing.keys(), ...midi.map(([m]) => m)])], jump = new Map();
+    if ([...ringing.keys()].some((m) => !midi.some(([q]) => q === m))) {
+      const [a, b] = [after, prior].map((w) => fit(w.map((u, k) => (u * eq[k]) ** params.soft), held, shapes, quick, null, 25).power), top = Math.max(...a);
+      held.forEach((m, k) => jump.set(m, a[k] > top * params.part ? a[k] / (b[k] + top * .02) : 0));
+    }
     for (const [m, e] of ringing) {
-      if (s.t - e.t > 2.5) { ringing.delete(m); continue; }
       if (midi.some(([q]) => q === m)) continue;
+      if (jump.get(m) > params.leap) { midi.push([m, e.power]); continue; }
       const up = [];
       let got = 0;
       for (let h = 1; h <= 6; h++) {
@@ -258,9 +275,16 @@ async function read(x, found, progress, params) {
       up.sort((a, b) => a - b);
       if (up.length && up[up.length >> 1] > params.rise && up[0] > params.least && up.length >= params.seen && got > e.loud * .3) midi.push([m, e.power]);
     }
+    // いま鳴り始めた音なら、どれかの倍音がはっきり強くなる。前の音の残りや雑音は外す
+    for (let k = midi.length - 1; k >= 0; k--) {
+      let up = 0, most = 0;
+      for (let h = 1; h <= 6; h++) { const c = Math.round(freq(midi[k][0] + tune) * h * N / RATE); if (c < TOP - 4) most = Math.max(most, big(after, c)); }
+      for (let h = 1; h <= 6; h++) { const c = Math.round(freq(midi[k][0] + tune) * h * N / RATE); if (c < TOP - 4 && big(after, c) > most * .15) up = Math.max(up, big(after, c) / (big(prior, c) + 1e-7)); }
+      if (up < params.grow) midi.splice(k, 1);
+    }
     // はっきりした出だしなのに新しい音が無ければ、直前と同じ音を続けて弾いたとみる
     if (!midi.length && s.force > usual * params.again && out.length && s.t - out.at(-1).t < 1.2) for (const [k, m] of out.at(-1).midi.entries()) {
-      const c = Math.round(freq(m + tune) * N / RATE), big = (v, i) => Math.max(v[i - 1], v[i], v[i + 1]);
+      const c = Math.round(freq(m + tune) * N / RATE);
       let a = 0, b = 0;
       for (let h = 1; h <= 4 && c * h < TOP - 4; h++) { a += big(after, c * h); b += big(prior, c * h); }
       if (a > b * params.hold) midi.push([m, out.at(-1).power[k]]);

@@ -1,5 +1,6 @@
 // 読み取った音(秒と高さ)を、譜面(拍と、配置に入る高さ)に直す
-import { KINDS, LENGTHS, isWhite } from './mysongs.js';
+import { tidy } from './harmony.js';
+import { KINDS, LENGTHS, isWhite, keysOf } from './mysongs.js';
 
 const NEAR = .07;                 // この秒数より近い音は、同時に弾いた和音とみなす
 const STEP = 1.02, DRIFT = 9;     // 途中の速さのゆれ: 2% きざみで、前後 DRIFT 段まで
@@ -104,26 +105,32 @@ export function shift(notes, layout) {
 }
 
 /** 音を配置の鍵盤に入れる。多すぎる音は、メロディーと低音と強い音を残して外す */
-function seat({ midi, power }, by, layout) {
+function seat({ midi, power }, by, layout, tight) {
   const { low, high } = KINDS[layout], most = layout === 'simple' ? 3 : 5, lead = Math.max(...midi), base = Math.min(...midi);
   const order = midi.map((m, i) => ({ m, p: m === lead ? Infinity : m === base ? 1e9 : power[i] })).sort((a, b) => b.p - a.p), got = [];
   for (const { m } of order) {
     let n = m + by - 60;
     while (n > high) n -= 12;
     while (n < low) n += 12;
-    if (layout === 'simple' && !isWhite(n)) { if (m !== lead) continue; n = n + 1 > high || by < 0 ? n - 1 : n + 1; }
+    if (layout === 'simple' && !isWhite(n)) {
+      // 白鍵だけの配置に無いメロディーの音は、となりの白鍵へ。同時に鳴る音と同じか、半音でぶつからない方を選ぶ
+      if (m !== lead) continue;
+      const rub = (x) => Math.max(0, ...midi.filter((o) => o !== m).map((o) => { const d = (((o + by - 60 - x) % 12) + 12) % 12; return d === 1 || d === 11 ? 2 : d ? 1 : 0; })), down = rub(n - 1) - rub(n + 1);
+      n = n + 1 > high || down < 0 || (!down && by < 0) ? n - 1 : n + 1;
+    }
     // 伴奏が、範囲に入れるためにメロディーより上に出たり、となりとぶつかったりしたら外す
-    if (got.length && (n > got[0] || got.some((g) => Math.abs(g - n) < 2))) continue;
-    if (got.length < most) got.push(n);
+    if (got.length && (n > got[0].n || got.some((g) => Math.abs(g.n - n) < (tight ? 1 : 2)))) continue;
+    if (got.length < most) got.push({ n, p: power[midi.indexOf(m)] });
   }
-  return got.sort((a, b) => a - b);
+  got.sort((a, b) => a.n - b.n);
+  return { n: got.map((g) => g.n), power: got.map((g) => g.p) };
 }
 
 /**
- * 譜面のページにする。chords: 和音も入れるか、grain: 音符の長さを何倍で書くか(2 なら8分が4分になる)
- * 戻り値は {bpm, pages, moved: 高さをずらした半音}
+ * 譜面のページにする。chords: 和音も入れるか、grain: 音符の長さを何倍で書くか(2 なら8分が4分になる)、
+ * clear: 濁った和音を自然な和音に直すか。戻り値は {bpm, pages, moved: 高さをずらした半音, fixed: 直した和音の数}
  */
-export function write({ bpm, notes }, { layout, beat, chords = true, grain = 1 }) {
+export function write({ bpm, notes }, { layout, beat, chords = true, grain = 1, clear = true }) {
   const list = (chords ? notes : tune(notes)).map((n) => ({ ...n })), by = shift(list.filter((n) => n.midi.length), layout), most = 2 * beat, pages = [[]];
   let left = most;
   const add = (d, n) => {
@@ -135,11 +142,13 @@ export function write({ bpm, notes }, { layout, beat, chords = true, grain = 1 }
       d -= fit; left -= fit; n = [];
     }
   };
-  let rest = 0;
-  for (const n of list) {
+  let rest = 0, t = 0;
+  const seats = list.map((n) => { const s = { ...(n.midi.length ? seat(n, by, layout, clear) : { n: [], power: [] }), t }; t += n.q / 4 * grain; return s; });
+  const keys = new Set(keysOf(layout)), { chords: ready, fixed } = clear ? tidy(seats, (n) => keys.has(n)) : { chords: seats, fixed: 0 };
+  for (const [i, n] of list.entries()) {
     const d = Math.max(.25, Math.min(n.q / 4 * grain, 8)) + rest, r = Math.round(d * 4) / 4;
     rest = d - r;
-    add(r, n.midi.length ? seat(n, by, layout) : []);
+    add(r, ready[i].n);
   }
-  return { bpm: Math.max(40, Math.min(200, Math.round(bpm * grain))), pages, moved: by };
+  return { bpm: Math.max(40, Math.min(200, Math.round(bpm * grain))), pages, moved: by, fixed };
 }

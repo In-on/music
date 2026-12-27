@@ -352,19 +352,20 @@ export class Composer {
     } catch (e) { if (e !== job) { console.error(e); if (!gone()) this.ask('読み取れませんでした。もう一度録ってください'); } return; }
     if (gone()) return;
     if (events.length < 3) { this.ask('ピアノの音を見つけられませんでした。スピーカーを近づけて、もう一度録ってください'); return; }
-    this.take = { rhythm: rhythm(events), chords: true, grain: 1 };
+    this.take = { rhythm: rhythm(events), chords: true, grain: 1, clear: true };
     this.offer();
   }
 
   /** 読み取った結果。入れる前に聴いて、書き方を選べる */
   offer() {
     const { take, sheet: { song } } = this;
-    take.made = write(take.rhythm, { layout: song.layout, beat: song.beat, chords: take.chords, grain: take.grain });
+    take.made = write(take.rhythm, { layout: song.layout, beat: song.beat, chords: take.chords, grain: take.grain, clear: take.clear });
     const { made } = take, count = made.pages.flat().filter((s) => s.n.length).length, some = song.pages.some((p) => p.length);
     this.pane(`<h3>${count}個の音符を読み取りました<small>${made.pages.length}ページ・速さ ${made.bpm}</small></h3><div class="view">${drawPage({ ...song, ...made }, 0, 520, 104)}</div>
       <p class="row"><span>入れる音</span><button data-hear="chords" aria-pressed="${take.chords}">和音も</button><button data-hear="tune" aria-pressed="${!take.chords}">メロディーだけ</button>
       <span>長さ</span><button data-hear="half"${take.grain <= .5 ? ' disabled' : ''}>短く書く</button><button data-hear="twice"${take.grain >= 2 ? ' disabled' : ''}>長く書く</button></p>
-      <p class="fine">${made.moved % 12 ? '白鍵で弾けるように、全体の高さをずらしました。' : ''}聞き間違いは、入れたあとで直せます。</p>
+      ${take.chords ? `<p class="row"><span>和音の響き</span><button data-hear="clear" aria-pressed="${take.clear}">自然に直す</button><button data-hear="raw" aria-pressed="${!take.clear}">聞こえたまま</button></p>` : ''}
+      <p class="fine">${made.moved % 12 ? '白鍵で弾けるように、全体の高さをずらしました。' : ''}${made.fixed ? `濁った和音を${made.fixed}か所、自然な響きに直しました。` : ''}聞き間違いは、入れたあとで直せます。</p>
       <p class="row"><button data-hear="cancel">やめる</button><button data-hear="start">録り直す</button><button data-hear="try">▶ 聴いてみる</button><button data-hear="take" class="go">${some ? 'うしろに入れる' : '譜面に入れる'}</button></p>`);
   }
 
@@ -378,7 +379,7 @@ export class Composer {
       this.sheet.bring(made.pages, made.bpm);
       this.save('譜面に入れました。音符をタップすると直せます。「もどす」で元に戻ります');
     } else {
-      if (act === 'chords' || act === 'tune') take.chords = act === 'chords'; else take.grain *= act === 'half' ? .5 : 2;
+      if (act === 'chords' || act === 'tune') take.chords = act === 'chords'; else if (act === 'clear' || act === 'raw') take.clear = act === 'clear'; else take.grain *= act === 'half' ? .5 : 2;
       this.offer();
     }
   }
