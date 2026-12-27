@@ -191,13 +191,13 @@ async function boot() {
     showTone();
   }
   function showTone() {
-    $('key').textContent = `調: ${tone.name}`;
+    $('key').textContent = `調: ${tone.english} ${tone.name}`;
     $('keyof').hidden = tone.plain;
     $('keyof').textContent = `いまの調に合わせて、${tone.forSongs.name}で弾きます`;
     for (const b of document.querySelectorAll('[data-minor]')) b.setAttribute('aria-pressed', !!b.dataset.minor === tone.minor);
     $('tones').replaceChildren(...Array.from({ length: 12 }, (_, i) => {
       const key = new Key(i, tone.minor), b = document.createElement('button');
-      b.innerHTML = `${key.root}<small>${key.name}</small>`;
+      b.innerHTML = `${key.root}<small><b>${key.english}</b>${key.name}</small>`;
       b.setAttribute('aria-pressed', i === tone.tonic);
       b.addEventListener('click', () => { choose(key); panel(null); });
       return b;

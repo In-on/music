@@ -85,6 +85,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #keys { width: 440px; }
 #tones { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-top: 10px; }
 #play #tones button { padding: 4px 2px; }
+#tones small { white-space: nowrap; } #tones small b { margin-right: .6em; }
 #dreams { width: 440px; }
 .best { margin-left: 8px; font-size: 14px; color: var(--brass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* 採点の結果 */

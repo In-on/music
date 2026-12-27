@@ -15,3 +15,4 @@ ok('24の調: 名前と鳴る音が同じで、低い順に並ぶ', all.every((k
 }));
 ok('短調の曲は、同じ音を使う長調で弾く', all.filter((k) => k.minor).every((k) => { const set = (x) => W.map((n) => mod(x.move(n))).sort((a, b) => a - b).join(); return !k.forSongs.minor && set(k) === set(k.forSongs); }));
 ok('保存した調を読み直せる。おかしな値はハ長調', all.every((k) => `${Key.from(`${k}`)}` === `${k}`) && [null, '', '12', '-1', 'x', '3mm'].every((t) => Key.from(t).plain));
+ok('英語の呼び名', all.map((k) => k.english).join(' ') === 'C D♭ D E♭ E F F♯ G A♭ A B♭ B Cm C♯m Dm E♭m Em Fm F♯m Gm G♯m Am B♭m Bm');
