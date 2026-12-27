@@ -43,6 +43,25 @@ export function rest(x, y, d, s) {
   return g + dot;
 }
 
+/** 15音のボタンの並びを小さくして、曲の順に並べた帯。k は開いている枚 */
+export function drawStrip(song, cards, k, W, playing = false) {
+  const w = 50, H = 50, fits = Math.max(3, Math.floor(W / w)), total = cards.length + (playing ? 0 : 1), from = Math.max(0, Math.min(k - (fits >> 1), total - fits));
+  let g = '';
+  for (let i = from; i < Math.min(total, from + fits); i++) {
+    const x = (i - from) * w + (W - fits * w) / 2, step = cards[i] && song.pages[cards[i][0]][cards[i][1]];
+    g += `<g class="step${i === k ? (playing ? ' playing' : ' picked') : ''}" data-card="${i}"><rect x="${f(x + 1)}" y="1" width="${w - 2}" height="${H - 2}" rx="5"/>`;
+    if (!step) g += `<path d="M${f(x + w / 2)} 17v16m-8 -8h16" stroke="currentColor" stroke-width="2.5"/>`;
+    else {
+      // 小節の区切り
+      if (i && cards[i][1] === 0) g += `<path class="ledger" d="M${f(x)} 4V${H - 4}"/>`;
+      for (let b = 0; b < 15; b++) { const n = 12 * Math.floor(b / 7) + [0, 2, 4, 5, 7, 9, 11][b % 7], on = step.n.includes(n); g += `<rect class="dot${on ? ` on o${octaveOf(n)}` : ''}" x="${f(x + 6 + b % 5 * 8)}" y="${5 + Math.floor(b / 5) * 9}" width="6.5" height="7" rx="1.5"/>`; }
+      g += `<text x="${f(x + w / 2)}" y="${H - 6}">${step.n.length ? '' : '休 '}${{ .25: '16分', .5: '8分', .75: '付点8', 1: '4分', 1.5: '付点4', 2: '2分', 3: '付点2', 4: '全' }[step.d] ?? `${step.d}拍`}</text>`;
+    }
+    g += '</g>';
+  }
+  return `<svg class="strip" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}">${g}</svg>`;
+}
+
 /** 開いているページの五線譜。W と H は描く大きさ(px)。mark は {at: 選んでいる音符, playing: 鳴っている音符} */
 export function drawPage(song, page, W, H, { at = null, playing = null } = {}) {
   const steps = song.pages[page], wide = song.layout === 'full', cap = room(song), high = 15.5, low = wide ? -11.5 : -2;
