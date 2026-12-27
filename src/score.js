@@ -15,6 +15,7 @@ export class Score {
   /** want はお手本(自動演奏)の、押してから次を押すまでの秒数の一覧 */
   constructor(want) {
     this.want = want;
+    this.slip = .015 + .035 * clamp(1 - mean(want) / .34, 0, .4);      // 次々に押す速い曲では、同じ指のぶれが大きく響くので、数えないずれ(秒)を少し広げる
     this.tempo = 1;              // お手本に対する、弾く人のいまの速さ。大きいほどゆっくり
     this.i = -1;                 // 最後に押したまとまり
     this.breaks = 0;
@@ -32,8 +33,8 @@ export class Score {
     if (i < 0 || i >= this.want.length) return;
     const got = Math.max(at - before, .001), goal = this.want[i] * this.tempo;
     this.got.push(got);
-    // 指で押すときに必ず出る小さなずれ(0.015秒と、間の長さの3%)は、ずれに数えない
-    this.hits.push(near(Math.max(0, Math.abs(got - goal) - .015) / goal, .03, .3));
+    // 指で押すときに必ず出る小さなずれ(ふつうは0.015秒と、間の長さの3%)は、ずれに数えない
+    this.hits.push(near(Math.max(0, Math.abs(got - goal) - this.slip) / goal, .03, .3));
     // 途切れ: お手本の2倍より長く、しかも0.6秒以上あいた
     if (got > goal * 2 && got - goal > .6) this.breaks++;
     else this.tempo = clamp(this.tempo * Math.exp(clamp(Math.log(got / goal), -.6, .6) * (i < 4 ? .5 : .2)), .5, 2);   // 全体の速さの違いは、速度感の方で見る
@@ -43,7 +44,8 @@ export class Score {
   result() {
     const { got, want } = this, n = got.length || 1;
     const ratio = mean(got) / mean(want.slice(0, n)), speed = near(Math.abs(Math.log(ratio)), .025, 1);
-    const rhythm = clamp(mean(this.hits) / .98, 0, 1) * (.5 + .5 * speed);
+    // お手本の3倍ほどの速さで押し続けるのは、でたらめな連打とみる
+    const rhythm = clamp(mean(this.hits) / .98, 0, 1) * (.5 + .5 * speed) * clamp((ratio - .3) / .1, 0, 1);
     // 表現: 近くの6回ずつをならした速さのゆれが、お手本のゆれとどれだけ重なるか
     const around = (a, i) => mean(a.slice(Math.max(0, i - 3), i + 3));
     const apart = got.map((_, i) => clamp(Math.log(around(got, i) / around(want, i)), -1, 1)), mid = mean(apart);
