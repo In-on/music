@@ -5,6 +5,7 @@ import { Composer } from './compose.js';
 import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
+import { Key } from './keys.js';
 import { MySongs, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
 import { Piano } from './piano.js';
@@ -133,7 +134,12 @@ async function boot() {
       return row;
     }) },
   };
-  const midiOf = (n) => 60 + 12 * piano.octave + n;
+  // tone は15音の配置の調。sounding はいま鳴らしている調(3オクターブの配置ではいつもハ長調のまま)
+  const HOME = new Key();
+  let tone = Key.from(store.getItem('tone')), sounding = HOME;
+  const midiOf = (n) => 60 + 12 * piano.octave + sounding.move(n);
+  let padAt = new Map();        // 真ん中のドからの半音 -> ボタンの n
+  const padOf = (midi) => padAt.get(midi - 60 - 12 * piano.octave);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let layoutName = 'simple';
   if (store.getItem('pads') === 'full') layoutName = 'full';
@@ -149,8 +155,7 @@ async function boot() {
     el.className = `o${k.oct}${k.black ? ' black' : ''}`;
     el.style.setProperty('--x', k.x);
     el.style.setProperty('--y', k.y);
-    el.setAttribute('aria-label', ['低い', '', '高い', 'さらに高い'][k.oct + 1] + NAMES[k.deg] + (k.black ? 'のシャープ' : ''));
-    el.innerHTML = '<em></em>' + (k.black ? '' : `<span class="${NAMES[k.deg].length > 1 ? 'long' : ''}">${NAMES[k.deg]}</span>`);
+    el.innerHTML = '<em></em>' + (k.black ? '' : '<span></span>');
     el.addEventListener('pointerdown', (e) => {
       if (e.button) return;
       e.preventDefault();
@@ -165,6 +170,40 @@ async function boot() {
       setTimeout(() => piano.release('key' + k.n), 250);
     });
     return el;
+  }
+  /** 鳴らす調を変え、ボタンの文字を合わせる */
+  function tune15(key) {
+    piano.releaseAll();
+    sounding = key;
+    padAt = new Map([...pads.keys()].map((n) => [key.move(n), n]));
+    for (const k of LAYOUTS[layoutName].keys) {
+      const el = pads.get(k.n), [name, mark] = key.label(k.deg), span = el.querySelector('span');
+      el.setAttribute('aria-label', ['低い', '', '高い', 'さらに高い'][k.oct + 1] + name + (k.black ? 'のシャープ' : { '♯': 'のシャープ', '♭': 'のフラット' }[mark] ?? ''));
+      if (!span) continue;
+      span.className = name.length + mark.length > 2 ? 'long wide' : name.length > 1 ? 'long' : '';
+      span.innerHTML = mark ? `<b>${name}<i>${mark}</i></b>` : name;
+    }
+    shift(0);
+  }
+  /** 調を選ぶ */
+  function choose(key) {
+    tone = key;
+    store.setItem('tone', `${key}`);
+    if (layoutName === 'simple') tune15(key);
+    showTone();
+  }
+  function showTone() {
+    $('key').textContent = `調: ${tone.name}`;
+    $('keyof').hidden = tone.plain;
+    $('keyof').textContent = `いまの調に合わせて、${tone.forSongs.name}で弾きます`;
+    for (const b of document.querySelectorAll('[data-minor]')) b.setAttribute('aria-pressed', !!b.dataset.minor === tone.minor);
+    $('tones').replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+      const key = new Key(i, tone.minor), b = document.createElement('button');
+      b.innerHTML = `${key.root}<small>${key.name}</small>`;
+      b.setAttribute('aria-pressed', i === tone.tonic);
+      b.addEventListener('click', () => { choose(key); panel(null); });
+      return b;
+    }));
   }
   /** ボタンの配置を変える。採点モードの間だけの切り替え(keep が false)は保存しない */
   function setLayout(name, keep = true) {
@@ -181,22 +220,26 @@ async function boot() {
     spots.clear();
     tools();
     for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
-    shift(0);
+    tune15(name === 'simple' ? tone : HOME);
   }
   /** 曲を選ぶボタンの出し分け。採点モードでは妄想モードの曲だけを選べる */
   function tools() {
     $('dream').hidden = layoutName !== 'full' && !contest;
+    $('key').hidden = layoutName !== 'simple' || !!contest;
     $('pick').hidden = !!contest;
     $('pick').textContent = '♪ 曲を選ぶ';
   }
   /** 開くパネルの id。null なら全部閉じる */
   function panel(id) {
-    for (const [p, button] of [['settings', 'gear'], ['songs', 'pick'], ['dreams', 'dream']]) {
+    for (const [p, button] of [['settings', 'gear'], ['songs', 'pick'], ['dreams', 'dream'], ['keys', 'key']]) {
       $(p).hidden = p !== id;
       $(button).setAttribute('aria-expanded', p === id);
     }
   }
   $('gear').addEventListener('click', () => panel($('settings').hidden ? 'settings' : null));
+  $('key').addEventListener('click', () => panel($('keys').hidden ? 'keys' : null));
+  for (const b of document.querySelectorAll('[data-minor]')) b.addEventListener('click', () => choose(new Key(tone.tonic, !!b.dataset.minor)));
+  showTone();
 
   // 曲の練習
   let song = null, rest = [], gap = 0, awake = null;      // rest は続けて聴く残りの曲、gap は曲間の待ち時間
@@ -218,6 +261,7 @@ async function boot() {
     light([], []);
     $('pads').classList.remove('guided', 'dreaming', 'watch');
     $('now').hidden = true;
+    if (layoutName === 'simple' && sounding !== tone) tune15(tone);
     tools();
   }
   function halt() { if (guide.song) guide.stop(); else if (gap || loading) finish(); dream.stop(); }
@@ -374,6 +418,8 @@ async function boot() {
   function play(s, listen, more = []) {
     panel(null);
     setLayout(s.layout ?? 'simple', false);        // 練習曲は15個の配置用。選んである配置は変えない
+    if (layoutName === 'simple') tune15(tone.forSongs);
+    $('key').hidden = true;
     song = s;
     rest = more;
     $('note').classList.remove('on');
@@ -427,7 +473,7 @@ async function boot() {
   $('write').addEventListener('click', () => compose());
   for (const b of document.querySelectorAll('[data-layout]')) b.addEventListener('click', () => { setLayout(b.dataset.layout); panel(null); });
   // パネルの外に触れたら閉じる
-  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick, #dream')) panel(null); }, true);
+  addEventListener('pointerdown', (e) => { if (!e.target.closest?.('.panel, #gear, #pick, #dream, #key')) panel(null); }, true);
   for (const t of ['pointerup', 'pointercancel']) addEventListener(t, (e) => { piano.release('pad' + e.pointerId); untap('pad' + e.pointerId); });
   // ボタンの位置と色は、押すたびに測ると画面の並べ直しが起きて遅れるので、覚えておく
   addEventListener('resize', () => spots.clear());
@@ -442,14 +488,14 @@ async function boot() {
   piano.onKey = (midi, on, song, vel) => {
     avatar.key(midi, on, vel);
     if (on && !calm) notes.play(piano.state.get(midi).pos[2], vel);
-    const el = pads.get(midi - midiOf(0));
+    const n = padOf(midi), el = pads.get(n);
     if (!el) return;
     el.classList.toggle('on', on);
     if (song) return;
     if (calm) { /* 動きを減らす設定では出さない */ } else if (on) {
       glitter(midi, el);
     } else sparkle.release(midi);
-    if (on) guide.hit(midi - midiOf(0));
+    if (on) guide.hit(n);
     if (on && !calm) el.firstElementChild.animate([{ opacity: .9, transform: 'scale(1)' }, { opacity: 0, transform: 'scale(1.12)' }], { duration: 320, easing: 'ease-out' });
   };
 
@@ -471,7 +517,9 @@ async function boot() {
   }
   function shift(d) {
     piano.releaseAll();
-    const { min, max, keys } = LAYOUTS[layoutName];
+    const { keys } = LAYOUTS[layoutName], notes = keys.map((k) => sounding.move(k.n));
+    // 88鍵(21〜108)からはみ出さない範囲
+    const min = Math.max(LAYOUTS[layoutName].min, Math.ceil((21 - 60 - Math.min(...notes)) / 12)), max = Math.min(LAYOUTS[layoutName].max, Math.floor((108 - 60 - Math.max(...notes)) / 12));
     const o = piano.octave = Math.max(min, Math.min(max, piano.octave + d));
     $('lower').disabled = o <= min;
     $('higher').disabled = o >= max;
@@ -522,7 +570,7 @@ async function boot() {
         if (down) tapDream(code, null); else untap(code);
         return true;
       }
-      return piano.keyboard(code, down);
+      return piano.keyboard(code, down, midiOf);
     },
     touchKey: (id, x, y) => {
       if (!piano.active) return false;

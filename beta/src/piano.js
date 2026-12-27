@@ -65,10 +65,11 @@ export class Piano {
 
   releaseAll() { for (const who of [...this.stops.keys()]) this.release(who); }
 
-  keyboard(code, down) {
+  /** midiOf は、ドからの半音を鳴らす音に直す */
+  keyboard(code, down, midiOf) {
     const i = KEYS.indexOf(code);
     if (i < 0) return false;
-    if (down) this.press(code, 60 + 12 * this.octave + i); else this.release(code);
+    if (down) this.press(code, midiOf(i)); else this.release(code);
     return true;
   }
 
