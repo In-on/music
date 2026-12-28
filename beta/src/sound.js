@@ -198,6 +198,26 @@ export class PianoSound {
     return buf;
   }
 
+  /** ボタンを押したときの「ぽんっ」。泡がはじけるように、高さがすばやく上がって消える */
+  pop() {
+    const { ctx } = this;
+    if (!ctx) return;
+    if (this.bubble?.sampleRate !== ctx.sampleRate) {
+      const sr = ctx.sampleRate, n = Math.floor(sr * .15), d = (this.bubble = ctx.createBuffer(1, n, sr)).getChannelData(0);
+      let p = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        p += 2 * Math.PI * (420 + 480 * (1 - Math.exp(-t / .03))) / sr;
+        d[i] = (Math.sin(p) + .08 * Math.sin(2 * p)) * Math.min(1, t / .003, (n - i) / (sr * .01)) * Math.exp(-t / .032);
+      }
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = this.bubble;
+    g.gain.value = .45;
+    src.connect(g).connect(this.out);
+    src.start();
+  }
+
   static root(midi) { return Math.max(24, Math.min(105, Math.round(midi / 3) * 3)); }
 
   /** 弾いた瞬間に遅れないよう、使う音を先に開いておく */

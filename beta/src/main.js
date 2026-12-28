@@ -594,6 +594,8 @@ async function boot() {
   document.addEventListener('visibilitychange', away);
   addEventListener('pageshow', away);
   sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); audience?.prepare(sound); };
+  // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
+  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
   $('act').addEventListener('click', act);
   $('leave').addEventListener('click', stand);
   $('lower').addEventListener('click', () => shift(-1));
