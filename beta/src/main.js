@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Audience } from './audience.js';
 import { Avatar, Stage } from './avatar.js';
 import { Composer } from './compose.js';
+import { Tour } from './tour.js';
 import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
@@ -460,6 +461,7 @@ async function boot() {
     if (!box.all.length) $('mine').innerHTML = '<p class="none">まだありません。作った曲がここに入ります</p>';
   }
   const composer = new Composer({ sound, box, root: $('sheet'), changed: listMine, closed: () => { input.enabled = true; } });
+  const tour = composer.tour = new Tour({ hud: $('hud'), composer, store });
   /** 譜面を作る画面を開く。開いている間は、うしろのホールを描かない */
   function compose(id) {
     halt();
@@ -686,6 +688,7 @@ async function boot() {
     steps.prepare();
     $('start').hidden = true;
     $('hud').hidden = false;
+    tour.start();
     if (phone) landscape(); else input.lock();
   });
 }
