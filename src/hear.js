@@ -172,7 +172,7 @@ function tuning(specs) {
   return Math.atan2(b, a) / (2 * Math.PI);
 }
 
-export const PARAMS = { leap: 1.7, part: .45, hush: 4, over: 1.25, grow: 1.4, sense: 2.2, rise: 2.2, apart: 7, least: 1.1, seen: 2, again: .5, faint: .4, veto: .5, hold: 1.05, octave: .45, sung: .25, gain: .02, clash: .02, most: 6, weak: .1, real: .6, pure: .4, soft: .8 };
+export const PARAMS = { leap: 1.7, part: .45, hush: 4, over: 1.25, grow: 1.4, sense: 2.2, rise: 2.2, apart: 7, least: 1.1, seen: 2, again: .5, faint: .4, veto: .5, swap: 1, hold: 1.05, octave: .45, sung: .25, gain: .02, clash: .02, most: 6, weak: .1, real: .6, pure: .4, soft: .8 };
 
 /**
  * 録音 x(RATE、1ch)から音を読み取る。戻り値は {t: 秒, midi: [低い順], power, end} の一覧。
@@ -189,10 +189,10 @@ export async function hear(x, { progress = () => {}, params = PARAMS } = {}) {
 }
 
 /**
- * 読み取った音から、鳴っていないのに足してしまった高い音だけを外す。ほかの音も、出だしの数と時刻(リズム)も変えない。
- * 音らしさ(judge)が veto より低い高い音を外す。外すとメロディーが急に落ちる所では、半分の厳しさにする
+ * 読み取った音から、鳴っていないのに足してしまった高い音だけを、外すか、もとの低い高さに直す。出だしの数と時刻(リズム)は変えない。
+ * 高い音は、音らしさ(judge)が veto 以上のときだけ残す
  */
-export function choose(maybe, { veto = .5, faint = .4, look = judge } = {}) {
+export function choose(maybe, { veto = .5, faint = .4, swap = 1, look = judge } = {}) {
   const forces = maybe.map((e) => e.force).sort((a, b) => a - b), usual = forces[forces.length >> 1] ?? 1, tops = maybe.map((e) => ({ t: e.t, m: e.midi.at(-1) ?? null }));
   // この録音の楽器は、1オクターブ上(と、その5度上)がいつもどれくらい響くか。高さごとに、控えめな方から3割の所をとる
   const habit = [13, 14].map((k) => {
@@ -225,15 +225,21 @@ export function choose(maybe, { veto = .5, faint = .4, look = judge } = {}) {
     const mid = near.length ? near[near.length >> 1] : null, picked = [];
     // 前後の出だしで、同じ高さがどれだけ強いか。音の残りや、次の音の先取りで、同じ音が2回になるのを見分ける
     const was = i && e.t - maybe[i - 1].t < .5 ? maybe[i - 1] : null, will = maybe[i + 1]?.t - e.t < .5 ? maybe[i + 1] : null, raw = (o, m) => o?.list.find((c) => c.m === m)?.raw ?? 0;
-    for (const c of e.list) {
-      if (!c.f[0]) continue;
+    const sure = (c) => {
       const f = [...c.f, mid === null ? 0 : c.m - mid, last === null ? 0 : c.m - last, (same.get(c.m) ?? 0) / (near.length + 1), tone[c.m % 12] / all, e.force / usual, Math.min(2, (maybe[i + 1]?.t ?? e.t + 2) - e.t), near.length,
         ln(c.raw / (raw(was, c.m) + 1e-9)), ln(c.raw / (raw(will, c.m) + 1e-9)), Math.min(2, e.t - (maybe[i - 1]?.t ?? e.t - 2)), (was?.midi.includes(c.m) ? 1 : 0) + (will?.midi.includes(c.m) ? 2 : 0),
         extra(e, c.m, 12, 0), extra(e, c.m, 19, 1), habit[0][c.m - 12] ?? 7, habit[0][c.m] == null ? 0 : c.f[13] - habit[0][c.m],
         past(e, c.m, 12, 0), past(e, c.m, 19, 1), Math.min(12, own.get(c.m - 12)?.n ?? 0), Math.min(12, solo.get(c.m) ?? 0), (solo.get(c.m) ?? 0) / (own.get(c.m)?.n ?? 1),
         own.get(c.m - 12)?.at[0] ?? 7, own.has(c.m - 12) ? own.get(c.m - 12).top - own.get(c.m - 12).at[0] : -1, own.get(c.m - 12)?.lone ?? -1, e.midi.some((q) => q > c.m - 12 && q < c.m) ? 1 : 0, ...color];
-      const under = e.midi.filter((m) => m < c.m), falls = c.m === e.midi.at(-1) && mid !== null && under.at(-1) < mid - 5;
-      picked.push([c.m, c.p, !clear && under.length > 0 && look(f, e, c) < veto * (falls ? .5 : 1)]);
+      return look(f, e, c);
+    };
+    for (const c of e.list) {
+      if (!c.f[0]) continue;
+      if (clear || (e.midi[0] < c.m && sure(c) >= veto)) { picked.push([c.m, c.p, false]); continue; }
+      if (e.midi[0] < c.m) { picked.push([c.m, c.p, true]); continue; }
+      // いちばん低い音が高すぎないか。響きの元になる低い音の方が本物らしければ、その高さに直す
+      const p = sure(c), base = p < veto ? e.list.filter((o) => !o.f[0] && [12, 19, 24].includes(c.m - o.m)).map((o) => [o, sure(o)]).sort((a, b) => b[1] - a[1])[0] : null;
+      picked.push(base && base[1] > p * swap ? [base[0].m, c.p, false] : [c.m, c.p, false]);
     }
     picked.sort((a, b) => a[0] - b[0]);
     // ふだんよりずっと弱い、下の方の音も、ほとんどが聞き間違い。いちばん高い音(メロディー)は残す

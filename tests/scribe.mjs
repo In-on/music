@@ -74,3 +74,13 @@ for (const [name, parts] of [['三角波', [[1, 1], [3, 1 / 9], [5, 1 / 25]]], [
   const got = await hear(x), at = (i) => got.filter((g) => Math.abs(g.t - .3 - i * gap) < .06).flatMap((g) => g.midi), tune = truth.filter((ms, i) => at(i).includes(Math.max(...ms))).length;
   ok('澄んだ音色の高いメロディーを、響きと間違えて消さない(直す前は16)', tune >= truth.length * .9, `${truth.length}音のうち${tune}音`);
 }
+{ // 小さなスピーカーのように、もとの高さがとても弱く、1オクターブ上の方が強く聞こえる鍵。1音だけの所でも、もとの高さで読む
+  const truth = [[62, 69, 78], [74], [76], [74], [66, 71], [74], [79], [76], [64, 69, 76], [74], [74], [81], [67, 71, 76], [76], [74], [78], [62, 69], [74], [76], [79], [66, 71, 78], [74], [81], [74]], gap = .3;
+  let wrong = 0, right = 0, alone = 0;
+  for (const weak of [.12, .09, .07]) {
+    const x = new Float32Array(RATE * 8), sound = { 74: [weak, .3, .13, .03, .02] };
+    truth.forEach((ms, i) => ms.forEach((m) => { const f = 440 * 2 ** ((m - 69) / 12), st = Math.floor((.3 + i * gap) * RATE); (sound[m] ?? [1, .05, .04, .02]).forEach((a, k) => { for (let j = 0; j < RATE * .5; j++) x[st + j] += .15 * a * Math.min(1, j / 60, (RATE * .5 - j) / 900) * Math.exp(-j / RATE * (3 + k)) * Math.sin(2 * Math.PI * f * (k + 1) * j / RATE + k); }); }));
+    for (const g of await hear(x)) { const now = truth[Math.round((g.t - .3) / gap)] ?? []; if (now[0] !== 74) continue; alone++; if (g.midi.includes(74)) right++; if (g.midi.some((m) => m > 76)) wrong++; }
+  }
+  ok('1オクターブ上の方が強く聞こえる音も、もとの高さで読む(直す前は高い音が3回)', wrong <= 2 && right >= alone * .85, `${alone}回のうち正しい高さ ${right}回、高い音 ${wrong}回`);
+}
