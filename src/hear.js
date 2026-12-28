@@ -197,6 +197,16 @@ export function choose(maybe, { sure = .5, look = judge } = {}) {
     for (const e of maybe) for (const c of e.list) if (e.midi.includes(c.m)) for (let d = -4; d <= 4; d++) all[c.m + d]?.push(c.f[k]);
     return all.map((v) => (v.length > 3 ? v.sort((a, b) => a - b)[Math.floor(v.length * .3)] : null));
   });
+  // 響き方は鍵ごとに大きく違うことがあるので、その高さだけの値も持つ。solo は、その高さが、下に倍音の元になる音が無い所で鳴った回数
+  const mine = new Map(), solo = new Map();
+  for (const e of maybe) for (const c of e.list) if (e.midi.includes(c.m)) {
+    if (!mine.has(c.m)) mine.set(c.m, []);
+    mine.get(c.m).push(c);
+    if (![12, 19, 24].some((d) => e.midi.includes(c.m - d))) solo.set(c.m, (solo.get(c.m) ?? 0) + 1);
+  }
+  const own = new Map([...mine].map(([m, v]) => [m, { n: v.length, at: [13, 14].map((k) => v.map((c) => c.f[k]).sort((a, b) => a - b)[Math.floor(v.length * .3)]), top: v.map((c) => c.f[13]).sort((a, b) => a - b)[Math.floor(v.length * .85)],
+    lone: maybe.filter((e) => e.midi.includes(m) && !e.midi.some((q) => q > m && q !== m + 12)).length / v.length }]));
+  const past = (e, m, d, k) => { const low = e.list.find((c) => c.m === m - d), o = own.get(m - d); return low && o?.n > 1 ? low.f[13 + k] - o.at[k] : 7; };
   // 倍音がほとんど無い澄んだ音なら、倍音と取り違えることも無いので、前の段で選んだ音をそのまま使う
   const rich = maybe.flatMap((e) => e.list.filter((c) => e.midi.includes(c.m)).map((c) => c.f[13])).sort((a, b) => a - b), clear = rich[rich.length >> 1] < -3.5;
   const extra = (e, m, d, k) => { const low = e.list.find((c) => c.m === m - d), h = habit[k][m - d]; return low && h != null ? low.f[13 + k] - h : 7; };
@@ -212,7 +222,9 @@ export function choose(maybe, { sure = .5, look = judge } = {}) {
     for (const c of e.list) {
       const f = [...c.f, mid === null ? 0 : c.m - mid, last === null ? 0 : c.m - last, (same.get(c.m) ?? 0) / (near.length + 1), tone[c.m % 12] / all, e.force / usual, Math.min(2, (maybe[i + 1]?.t ?? e.t + 2) - e.t), near.length,
         ln(c.raw / (raw(was, c.m) + 1e-9)), ln(c.raw / (raw(will, c.m) + 1e-9)), Math.min(2, e.t - (maybe[i - 1]?.t ?? e.t - 2)), (was?.midi.includes(c.m) ? 1 : 0) + (will?.midi.includes(c.m) ? 2 : 0),
-        extra(e, c.m, 12, 0), extra(e, c.m, 19, 1), habit[0][c.m - 12] ?? 7, habit[0][c.m] == null ? 0 : c.f[13] - habit[0][c.m]];
+        extra(e, c.m, 12, 0), extra(e, c.m, 19, 1), habit[0][c.m - 12] ?? 7, habit[0][c.m] == null ? 0 : c.f[13] - habit[0][c.m],
+        past(e, c.m, 12, 0), past(e, c.m, 19, 1), Math.min(12, own.get(c.m - 12)?.n ?? 0), Math.min(12, solo.get(c.m) ?? 0), (solo.get(c.m) ?? 0) / (own.get(c.m)?.n ?? 1),
+        own.get(c.m - 12)?.at[0] ?? 7, own.has(c.m - 12) ? own.get(c.m - 12).top - own.get(c.m - 12).at[0] : -1, own.get(c.m - 12)?.lone ?? -1, e.midi.some((q) => q > c.m - 12 && q < c.m) ? 1 : 0];
       const p = clear ? c.f[0] : look(f, e, c);
       if (p > sure) picked.push([c.m, c.p, p]);
     }
