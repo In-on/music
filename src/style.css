@@ -48,7 +48,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
   --fit: calc((var(--long) - 2 * var(--side) + var(--g)) / var(--cols)); --Y: calc((var(--short) - 64px - var(--low) + var(--g)) / 3);
   --S: calc(min(var(--fit), var(--Y)) - var(--g)); --X: min(var(--fit), calc(var(--S) * 1.24)); --F: calc(var(--S) * .42);
   position: absolute; left: 50%; transform: translateX(-50%); width: calc(var(--X) * (var(--cols) - 1) + var(--S)); top: 64px; bottom: var(--low); }
-/* 3オクターブは、鍵盤のように横のすき間なく並べる。段と段の間はあける */
+#pads.three { --cols: 7; }
+/* 黒鍵のある3オクターブは、鍵盤のように横のすき間なく並べる。段と段の間はあける */
 #pads.full { --cols: 8; --g: 6px; --X: min(var(--fit), calc(var(--S) + var(--g))); --F: calc(var(--S) * .34); width: calc(var(--X) * var(--cols)); }
 /* 縁の光の色で、オクターブを見分ける */
 #pads button { --c: #ffc861; }
