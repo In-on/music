@@ -1,6 +1,6 @@
 // 聞き取った音を譜面に直す所と、ピアノに似せた音の読み取りの自動テスト
 import assert from 'node:assert/strict';
-import { hear, resample, RATE } from '../src/hear.js';
+import { hear, resample, PARAMS, RATE } from '../src/hear.js';
 import { SONGS } from '../src/songs.js';
 import { rhythm, write } from '../src/scribe.js';
 import { clean, keysOf } from '../src/mysongs.js';
@@ -63,8 +63,10 @@ for (const [name, parts] of [['三角波', [[1, 1], [3, 1 / 9], [5, 1 / 25]]], [
   const truth = [[62, 69, 78], [74], [76], [74], [66, 71], [74], [79], [76], [64, 69, 76], [74], [74], [81], [67, 71, 74], [76], [74], [78], [62, 69], [74], [76], [79], [66, 71, 78], [74], [81], [74]], x = new Float32Array(RATE * 8), gap = .3;
   const sound = { 74: [.25, .3, .13, .02, .02], 78: [.25, .17, .05, .03] };
   truth.forEach((ms, i) => ms.forEach((m) => { const f = 440 * 2 ** ((m - 69) / 12), st = Math.floor((.3 + i * gap) * RATE); (sound[m] ?? [1, .05, .04, .02]).forEach((a, k) => { for (let j = 0; j < RATE * .5; j++) x[st + j] += .15 * a * Math.min(1, j / 60, (RATE * .5 - j) / 900) * Math.exp(-j / RATE * (3 + k)) * Math.sin(2 * Math.PI * f * (k + 1) * j / RATE + k); }); }));
+  const plain = await hear(x, { params: { ...PARAMS, veto: 0 } });
   const got = await hear(x), near = (t) => truth[Math.round((t - .3) / gap)] ?? [], all = got.flatMap((g) => g.midi.map((m) => [g.t, m])), good = all.filter(([t, m]) => near(t).includes(m)).length, high = all.filter(([t, m]) => m > Math.max(...near(t)) + 2).length, want = truth.flat().length;
   ok('1つの鍵だけ1オクターブ上が強く響いても、高い音を足さない(直す前は10)', high <= 1 && good / want > .85, `${want}音のうち${good}音、高い音 ${high}`);
+  ok('余計な高い音を外しても、出だしの数と時刻(リズム)は変わらない', got.length === plain.length && got.every((g, i) => g.t === plain[i].t) && all.length < plain.flatMap((g) => g.midi).length);
 }
 { // 倍音の少ない澄んだ音色で、高い音域の曲(ゲームの笛や鈴のような楽器)。和音に重なる1オクターブ上のメロディーも残す
   const truth = [[75, 80], [92], [89], [87], [79, 91], [86], [84], [87], [77, 82, 91], [89], [87], [92], [79, 84, 91], [91], [89], [86], [75, 80, 89], [87], [92], [91], [77, 82, 89], [94], [91], [87]], x = new Float32Array(RATE * 9), gap = .33;

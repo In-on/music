@@ -90,14 +90,12 @@ function tune(notes) {
 /** 曲全体を何半音ずらせば、配置の鍵盤に一番よく入るか */
 export function shift(notes, layout) {
   const { low, high } = KINDS[layout], top = high + 60, bottom = low + 60;
-  // メロディーの高さを一番大事にする。伴奏だけの所の低い音は、メロディーとは数えない
-  const tops = notes.map((n) => Math.max(...n.midi)), sung = tops.map((m, i) => Math.max(...tops.slice(Math.max(0, i - 4), i + 5)) - m < 12);
   let best = 0, least = Infinity;
   for (let by = -36; by <= 36; by++) {
     if (layout === 'full' && by % 12) continue;            // 黒鍵のある配置では、元の調のまま
     let bad = Math.abs(by) * .0004 * notes.length + (by % 12 ? .01 * notes.length : 0);
-    for (const [i, n] of notes.entries()) n.midi.forEach((m) => {
-      const x = m + by, lead = m === tops[i] && sung[i] ? 4 : 1;
+    for (const n of notes) n.midi.forEach((m) => {
+      const x = m + by, lead = m === Math.max(...n.midi) ? 3 : 1;
       if (x > top || x < bottom) bad += lead * (x > top ? 1.2 : .7);
       if (layout === 'simple' && !isWhite(x - 60)) bad += lead;
     });
