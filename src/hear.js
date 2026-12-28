@@ -209,6 +209,8 @@ export function choose(maybe, { sure = .5, look = judge } = {}) {
   const past = (e, m, d, k) => { const low = e.list.find((c) => c.m === m - d), o = own.get(m - d); return low && o?.n > 1 ? low.f[13 + k] - o.at[k] : 7; };
   // 倍音がほとんど無い澄んだ音なら、倍音と取り違えることも無いので、前の段で選んだ音をそのまま使う
   const rich = maybe.flatMap((e) => e.list.filter((c) => e.midi.includes(c.m)).map((c) => c.f[13])).sort((a, b) => a - b), clear = rich[rich.length >> 1] < -3.5;
+  // この録音の音色は、全体として1オクターブ上がどれくらい響くか。澄んだ音色なら、重なって聞こえる高い音は本当に弾いた音
+  const color = [.25, .5, .75].map((q) => rich[Math.floor(rich.length * q)] ?? 0);
   const extra = (e, m, d, k) => { const low = e.list.find((c) => c.m === m - d), h = habit[k][m - d]; return low && h != null ? low.f[13 + k] - h : 7; };
   return maybe.map((e, i) => {
     const near = [], same = new Map(), tone = new Float32Array(12);
@@ -224,7 +226,7 @@ export function choose(maybe, { sure = .5, look = judge } = {}) {
         ln(c.raw / (raw(was, c.m) + 1e-9)), ln(c.raw / (raw(will, c.m) + 1e-9)), Math.min(2, e.t - (maybe[i - 1]?.t ?? e.t - 2)), (was?.midi.includes(c.m) ? 1 : 0) + (will?.midi.includes(c.m) ? 2 : 0),
         extra(e, c.m, 12, 0), extra(e, c.m, 19, 1), habit[0][c.m - 12] ?? 7, habit[0][c.m] == null ? 0 : c.f[13] - habit[0][c.m],
         past(e, c.m, 12, 0), past(e, c.m, 19, 1), Math.min(12, own.get(c.m - 12)?.n ?? 0), Math.min(12, solo.get(c.m) ?? 0), (solo.get(c.m) ?? 0) / (own.get(c.m)?.n ?? 1),
-        own.get(c.m - 12)?.at[0] ?? 7, own.has(c.m - 12) ? own.get(c.m - 12).top - own.get(c.m - 12).at[0] : -1, own.get(c.m - 12)?.lone ?? -1, e.midi.some((q) => q > c.m - 12 && q < c.m) ? 1 : 0];
+        own.get(c.m - 12)?.at[0] ?? 7, own.has(c.m - 12) ? own.get(c.m - 12).top - own.get(c.m - 12).at[0] : -1, own.get(c.m - 12)?.lone ?? -1, e.midi.some((q) => q > c.m - 12 && q < c.m) ? 1 : 0, ...color];
       const p = clear ? c.f[0] : look(f, e, c);
       if (p > sure) picked.push([c.m, c.p, p]);
     }

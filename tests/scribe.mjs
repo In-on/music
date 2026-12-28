@@ -66,3 +66,9 @@ for (const [name, parts] of [['三角波', [[1, 1], [3, 1 / 9], [5, 1 / 25]]], [
   const got = await hear(x), near = (t) => truth[Math.round((t - .3) / gap)] ?? [], all = got.flatMap((g) => g.midi.map((m) => [g.t, m])), good = all.filter(([t, m]) => near(t).includes(m)).length, high = all.filter(([t, m]) => m > Math.max(...near(t)) + 2).length, want = truth.flat().length;
   ok('1つの鍵だけ1オクターブ上が強く響いても、高い音を足さない(直す前は10)', high <= 1 && good / want > .85, `${want}音のうち${good}音、高い音 ${high}`);
 }
+{ // 倍音の少ない澄んだ音色で、高い音域の曲(ゲームの笛や鈴のような楽器)。和音に重なる1オクターブ上のメロディーも残す
+  const truth = [[75, 80], [92], [89], [87], [79, 91], [86], [84], [87], [77, 82, 91], [89], [87], [92], [79, 84, 91], [91], [89], [86], [75, 80, 89], [87], [92], [91], [77, 82, 89], [94], [91], [87]], x = new Float32Array(RATE * 9), gap = .33;
+  truth.forEach((ms, i) => ms.forEach((m) => { const f = 440 * 2 ** ((m - 69) / 12), st = Math.floor((.3 + i * gap) * RATE), a = [.12, .05, .09][m % 3]; for (let j = 0; j < RATE * 1.1 && st + j < x.length; j++) x[st + j] += a * Math.min(1, j / 80, (RATE * 1.1 - j) / 900) * Math.exp(-j / RATE * 3.5) * (Math.sin(2 * Math.PI * f * j / RATE) + .06 * Math.sin(4 * Math.PI * f * j / RATE)); }));
+  const got = await hear(x), at = (i) => got.filter((g) => Math.abs(g.t - .3 - i * gap) < .06).flatMap((g) => g.midi), tune = truth.filter((ms, i) => at(i).includes(Math.max(...ms))).length;
+  ok('澄んだ音色の高いメロディーを、響きと間違えて消さない(直す前は16)', tune >= truth.length * .9, `${truth.length}音のうち${tune}音`);
+}
