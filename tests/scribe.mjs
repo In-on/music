@@ -52,3 +52,10 @@ for (const [name, parts] of [['三角波', [[1, 1], [3, 1 / 9], [5, 1 / 25]]], [
   const got = (await hear(x)).map((g) => g.midi.join('+'));
   ok(`${name}でも高さを間違えない`, got.join() === ms.join(), got.join());
 }
+{ // 1オクターブ上がとても強く響く楽器(ゲームのピアノなど)で、速い伴奏の上のメロディー
+  const truth = [[64, 71, 76], [64], [66, 71, 75], [81], [64, 68, 73], [64], [64, 68, 76], [75], [69, 73], [64], [64, 69, 80], [73], [66, 71], [66], [66, 76], [81], [64, 71, 80], [64], [64, 71], [78]], x = new Float32Array(RATE * 7), gap = .285;
+  truth.forEach((ms, i) => ms.forEach((m) => { const f = 440 * 2 ** ((m - 69) / 12), st = Math.floor((.3 + i * gap) * RATE), low = Math.max(0, Math.min(1, (82 - m) / 14)); [1, .2 + 2.8 * low, .1 + .3 * low, 1.2 * low, .5 * low, .4 * low].forEach((a, k) => { for (let j = 0; j < RATE * .5; j++) x[st + j] += .06 * a * Math.min(1, j / 60, (RATE * .5 - j) / 900) * Math.exp(-j / RATE * (3 + k)) * Math.sin(2 * Math.PI * f * (k + 1) * j / RATE); }); }));
+  const got = await hear(x), near = (t) => truth[Math.round((t - .3) / gap)] ?? [], all = got.flatMap((g) => g.midi.map((m) => [g.t, m])), good = all.filter(([t, m]) => near(t).includes(m)).length, high = all.filter(([t, m]) => m > Math.max(...near(t)) + 2).length;
+  const twice = got.reduce((n, g, i) => n + (i ? g.midi.filter((m) => got[i - 1].midi.includes(m) && !near(g.t).includes(m)).length : 0), 0), want = truth.flat().length;
+  ok('1オクターブ上が強く響く楽器でも、鳴っていない高い音や、同じ音の二重を足しすぎない(直す前は29と9)', high <= 10 && twice <= 5 && good / want > .9, `${want}音のうち${good}音、高い音 ${high}、二重 ${twice}`);
+}

@@ -98,7 +98,7 @@ function shape(m, tone, len, tune, eq, soft) {
   for (let h = 1; h <= PARTS; h++) {
     const c = f0 * h * Math.sqrt(1 + stretch * h * h);
     if (c > TOP - 3) break;
-    const a = (tone === null ? 1 / h : row[h - 1] * h ** tone) * eq[Math.round(c)];
+    const a = (tone === null ? 1 / h : tone === 'octave' ? row[h - 1] * (h === 2 ? 4 : h === 4 ? 2 : 1) : row[h - 1] * h ** tone) * eq[Math.round(c)];
     for (let k = Math.max(1, Math.ceil(c - wide)); k <= Math.min(TOP - 1, c + wide); k++) {
       const d = (k - c) / wide * 2, v = (a * lobe(d)) ** soft;
       if (v > 0) { at.push(k); val.push(v); sum += v; }
@@ -109,13 +109,13 @@ function shape(m, tone, len, tune, eq, soft) {
 /** ハン窓の山の形。d は中心からの距離(窓の細かさの単位、±2で0) */
 const lobe = (d) => { const a = Math.abs(d); if (a >= 2) return 0; if (a < 1e-4) return 1; if (Math.abs(a - 1) < 1e-4) return .5; return Math.abs(Math.sin(Math.PI * a) / (Math.PI * a) / (1 - a * a)); };
 
-// 音色の明るさの幅。null は、どの高さでも倍音が 1/n で弱まる明るい音
-const TONES = [0, -.7, .6, null];
+// 音色の明るさの幅。null は、どの高さでも倍音が 1/n で弱まる明るい音。octave は、1オクターブ上がとても強く響く音(ゲームのピアノや、低い音の出ないスピーカー)
+const TONES = [0, -.7, .6, null, 'octave'];
 class Shapes {
-  constructor(tune, eq, soft) { this.make = (m, t, len) => shape(m, t, len, tune, eq, soft); this.kept = new Map(); }
+  constructor(tune, eq, soft, tones = TONES) { this.tones = tones; this.make = (m, t, len) => shape(m, t, len, tune, eq, soft); this.kept = new Map(); }
   get(m, len) {
     const key = m * 10000 + len;
-    if (!this.kept.has(key)) this.kept.set(key, TONES.map((t) => this.make(m, t, len)));
+    if (!this.kept.has(key)) this.kept.set(key, this.tones.map((t) => this.make(m, t, len)));
     return this.kept.get(key);
   }
 }
@@ -154,7 +154,7 @@ function fit(v, notes, shapes, len, before, turns) {
   mix();
   let cost = 0;
   for (let k = 1; k < TOP; k++) cost += (v[k] > 0 ? v[k] * Math.log(v[k] / est[k]) : 0) - v[k] + est[k];
-  return { cost: cost / (total || 1), power: notes.map((_, i) => g.subarray(i * TONES.length, (i + 1) * TONES.length).reduce((a, b) => a + b, 0)), total };
+  return { cost: cost / (total || 1), power: notes.map((_, i) => g.subarray(i * shapes.tones.length, (i + 1) * shapes.tones.length).reduce((a, b) => a + b, 0)), total };
 }
 
 /** 全体の高さのずれ(半音、-0.5〜0.5) */
@@ -189,8 +189,17 @@ export async function hear(x, { progress = () => {}, params = PARAMS } = {}) {
 }
 
 /** 候補の音を、まわりの流れも見て、本当に弾いた音だけに絞る */
-export function choose(maybe, { sure = .5, double = .9, jumpy = 3, plain = .5, look = judge } = {}) {
+export function choose(maybe, { sure = .5, look = judge } = {}) {
   const forces = maybe.map((e) => e.force).sort((a, b) => a - b), usual = forces[forces.length >> 1] ?? 1, tops = maybe.map((e) => ({ t: e.t, m: e.midi.at(-1) ?? null }));
+  // この録音の楽器は、1オクターブ上(と、その5度上)がいつもどれくらい響くか。高さごとに、控えめな方から3割の所をとる
+  const habit = [13, 14].map((k) => {
+    const all = Array.from({ length: 128 }, () => []);
+    for (const e of maybe) for (const c of e.list) if (e.midi.includes(c.m)) for (let d = -4; d <= 4; d++) all[c.m + d]?.push(c.f[k]);
+    return all.map((v) => (v.length > 3 ? v.sort((a, b) => a - b)[Math.floor(v.length * .3)] : null));
+  });
+  // 倍音がほとんど無い澄んだ音なら、倍音と取り違えることも無いので、前の段で選んだ音をそのまま使う
+  const rich = maybe.flatMap((e) => e.list.filter((c) => e.midi.includes(c.m)).map((c) => c.f[13])).sort((a, b) => a - b), clear = rich[rich.length >> 1] < -3.5;
+  const extra = (e, m, d, k) => { const low = e.list.find((c) => c.m === m - d), h = habit[k][m - d]; return low && h != null ? low.f[13 + k] - h : 7; };
   return maybe.map((e, i) => {
     const near = [], same = new Map(), tone = new Float32Array(12);
     let all = 1e-9, last = null;
@@ -198,14 +207,16 @@ export function choose(maybe, { sure = .5, double = .9, jumpy = 3, plain = .5, l
     for (let k = i + 1; k < maybe.length && maybe[k].t - e.t < 4; k++) { if (maybe[k].t - e.t < 1.5 && tops[k].m !== null) near.push(tops[k].m); for (const m of maybe[k].midi) { same.set(m, (same.get(m) ?? 0) + 1); tone[m % 12]++; all++; } }
     near.sort((a, b) => a - b);
     const mid = near.length ? near[near.length >> 1] : null, picked = [];
+    // 前後の出だしで、同じ高さがどれだけ強いか。音の残りや、次の音の先取りで、同じ音が2回になるのを見分ける
+    const was = i && e.t - maybe[i - 1].t < .5 ? maybe[i - 1] : null, will = maybe[i + 1]?.t - e.t < .5 ? maybe[i + 1] : null, raw = (o, m) => o?.list.find((c) => c.m === m)?.raw ?? 0;
     for (const c of e.list) {
-      const f = [...c.f, mid === null ? 0 : c.m - mid, last === null ? 0 : c.m - last, (same.get(c.m) ?? 0) / (near.length + 1), tone[c.m % 12] / all, e.force / usual, Math.min(2, (maybe[i + 1]?.t ?? e.t + 2) - e.t), near.length];
-      const p = look(f, e, c);
+      const f = [...c.f, mid === null ? 0 : c.m - mid, last === null ? 0 : c.m - last, (same.get(c.m) ?? 0) / (near.length + 1), tone[c.m % 12] / all, e.force / usual, Math.min(2, (maybe[i + 1]?.t ?? e.t + 2) - e.t), near.length,
+        ln(c.raw / (raw(was, c.m) + 1e-9)), ln(c.raw / (raw(will, c.m) + 1e-9)), Math.min(2, e.t - (maybe[i - 1]?.t ?? e.t - 2)), (was?.midi.includes(c.m) ? 1 : 0) + (will?.midi.includes(c.m) ? 2 : 0),
+        extra(e, c.m, 12, 0), extra(e, c.m, 19, 1), habit[0][c.m - 12] ?? 7, habit[0][c.m] == null ? 0 : c.f[13] - habit[0][c.m]];
+      const p = clear ? c.f[0] : look(f, e, c);
       if (p > sure) picked.push([c.m, c.p, p]);
     }
-    // 低い音の倍音と同じ高さの音は、聞き間違いが多い。まわりのメロディーから急に高く飛び出すものは、よほど確かなときだけ入れる
     picked.sort((a, b) => a[0] - b[0]);
-    for (let k = picked.length - 1; k > 0; k--) if (picked[k][2] < (mid !== null && picked[k][0] - mid > jumpy ? double : plain) && picked.slice(0, k).some(([m]) => OVERTONES.some(([d]) => picked[k][0] - m === d))) picked.splice(k, 1);
     return { t: e.t, force: e.force, midi: picked.map(([m]) => m), power: picked.map(([, p]) => p) };
   }).filter((e) => e.midi.length);
 }
@@ -271,7 +282,9 @@ async function read(x, found, progress, params, maybe = null) {
     loudest = Math.max(loudest, e);
     if (s.L === N) specs.push(s.v);
   }
-  const tune = specs.length ? tuning(specs) : 0, shapes = new Shapes(tune, eq, params.soft); const out = [], ringing = new Map(), usual = at.map((s) => s.force).sort((a, b) => a - b)[at.length >> 1] ?? 0;
+  // いちばん強い成分の、2倍と3倍の高さがほとんど無ければ、倍音の無い澄んだ音の楽器。1オクターブ上が強い音とはみなさない
+  const over = at.map(({ v }) => { let k = 4; for (let j = 5; j < TOP / 3 - 2; j++) if (v[j] > v[k]) k = j; return Math.max(big(v, k * 2), big(v, k * 2 + 1), big(v, k * 3), big(v, k * 3 + 1)) / (v[k] + 1e-9); }).sort((a, b) => a - b), pure = over[over.length >> 1] < .03;
+  const tune = specs.length ? tuning(specs) : 0, shapes = new Shapes(tune, eq, params.soft, pure ? TONES.slice(0, -1) : TONES); const out = [], ringing = new Map(), usual = at.map((s) => s.force).sort((a, b) => a - b)[at.length >> 1] ?? 0;
   for (let i = 0; i < at.length; i++) {
     const s = at[i], v = s.v.map((a, k) => (a * eq[k]) ** params.soft), before = s.before.map((a, k) => (a * eq[k]) ** params.soft);
     // 前から鳴っていた分は、直前の音に残っている強さで決める
@@ -352,7 +365,7 @@ async function read(x, found, progress, params, maybe = null) {
       const [a, b] = [after, prior].map((w) => fit(w.map((u, k) => (u * eq[k]) ** params.soft), list, shapes, quick, null, 25).power), most = Math.max(...a, 1e-9), weak = midi.length ? Math.min(...midi.map(([, p]) => p)) : first.values().next().value ?? 1;
       list.forEach((m, k) => both.set(m, [a[k], b[k], most]));
       const all = { s, v, after, prior, first, jump: both, midi, ringing, tune, shapes, params };
-      maybe.push({ t: s.t, force: s.force, midi: midi.map(([m]) => m), list: list.map((m) => ({ m, p: midi.find(([q]) => q === m)?.[1] ?? first.get(m) ?? weak, f: clues(m, all) })) });
+      maybe.push({ t: s.t, force: s.force, midi: midi.map(([m]) => m), list: list.map((m) => ({ m, raw: first.get(m) ?? 0, p: midi.find(([q]) => q === m)?.[1] ?? first.get(m) ?? weak, f: clues(m, all) })) });
     }
     for (const [m, p] of midi) {
       let loud = 0;
