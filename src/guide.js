@@ -14,6 +14,7 @@ export class Guide {
   stop() {
     if (!this.song) return;
     clearTimeout(this.timer);
+    clearTimeout(this.cut);
     this.hush();
     this.song = null;
     this.on.end(false);
@@ -54,6 +55,9 @@ export class Guide {
     for (const n of s.notes) this.on.press(n, (n === top ? 1 : .62) * (.94 + Math.random() * .1));
     this.due += s.beats * 60000 / bpm;       // 遅れがたまらないよう、予定の時刻から数える
     const wait = this.due - performance.now();
+    // 次の音まで休みがあるときは、音の長さで離す
+    clearTimeout(this.cut);
+    if (s.hold < s.beats) this.cut = setTimeout(() => this.hush(), Math.max(20, wait - (s.beats - s.hold) * 60000 / bpm));
     this.timer = setTimeout(() => {
       this.hush();
       this.next();

@@ -20,7 +20,7 @@
 <meta property="og:image" content="https://in-on.github.io/music/public/assets/cover-5.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="一人称視点で歩き回れる小さな3D音楽ホール。木の壁、赤い客席、グランドピアノのあるステージ、ロビーを見てまわり、扉を開けたりピアノを弾いたりできる。暖色の照明の写真風の見た目。3D concert hall walkthrough, first-person, three.js.">
-<link rel="stylesheet" href="./src/style.css?v=8644317a">
+<link rel="stylesheet" href="./src/style.css?v=58f24efb">
 <!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
 <script type="importmap">
 { "imports": {
@@ -28,14 +28,21 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
   "./src/audience.js": "./src/audience.js?v=6c78b35f",
   "./src/avatar.js": "./src/avatar.js?v=37c91df9",
+  "./src/compose.js": "./src/compose.js?v=28f168c1",
   "./src/door.js": "./src/door.js?v=07ad002c",
   "./src/dream.js": "./src/dream.js?v=3d786b1c",
   "./src/express.js": "./src/express.js?v=d6f3495f",
-  "./src/guide.js": "./src/guide.js?v=3c307c2b",
+  "./src/guide.js": "./src/guide.js?v=24f68482",
+  "./src/harmony.js": "./src/harmony.js?v=75aef82b",
   "./src/hat.js": "./src/hat.js?v=cb20002e",
+  "./src/hear-judge.js": "./src/hear-judge.js?v=4ee3cce8",
+  "./src/hear-table.js": "./src/hear-table.js?v=95ef9f4a",
+  "./src/hear.js": "./src/hear.js?v=6ee3296b",
   "./src/input.js": "./src/input.js?v=52865d79",
-  "./src/keys.js": "./src/keys.js?v=8f473938",
+  "./src/keys.js": "./src/keys.js?v=b1b2b3db",
   "./src/materials.js": "./src/materials.js?v=a667d5bc",
+  "./src/mic.js": "./src/mic.js?v=9a134fcf",
+  "./src/mysongs.js": "./src/mysongs.js?v=019e123f",
   "./src/notes.js": "./src/notes.js?v=a0878b82",
   "./src/piano.js": "./src/piano.js?v=47854ed2",
   "./src/player.js": "./src/player.js?v=9fad3941",
@@ -51,14 +58,17 @@
   "./src/scores/salut-touch.js": "./src/scores/salut-touch.js?v=4a143e10",
   "./src/scores/salut.js": "./src/scores/salut.js?v=f10806a2",
   "./src/scores/turca.js": "./src/scores/turca.js?v=b7c7f13b",
+  "./src/scribe.js": "./src/scribe.js?v=1bbeb7df",
   "./src/share.js": "./src/share.js?v=445f7a1f",
   "./src/site.js": "./src/site.js?v=3927b4b6",
   "./src/songs.js": "./src/songs.js?v=bdd7b3e5",
-  "./src/sound.js": "./src/sound.js?v=6bd07c71",
+  "./src/sound.js": "./src/sound.js?v=9f5330f1",
   "./src/sparkle.js": "./src/sparkle.js?v=3b9a71c5",
+  "./src/staff.js": "./src/staff.js?v=c6394d8c",
   "./src/steps.js": "./src/steps.js?v=3e39a097",
+  "./src/tour.js": "./src/tour.js?v=ab68d6ac",
   "./src/web.js": "./src/web.js?v=10614012",
-  "./src/world.js": "./src/world.js?v=cda93bcc"
+  "./src/world.js": "./src/world.js?v=480be4bb"
 } }
 </script>
 </head>
@@ -69,6 +79,7 @@
   <div id="stick"><i></i></div>
   <button id="act" hidden></button>
   <button id="contest" aria-pressed="false">採点モード</button>
+  <button id="compose">♪ 譜面を作る</button>
   <div id="play" hidden>
     <button id="leave">◀ 席を立つ</button>
     <p id="now" role="status" hidden></p>
@@ -79,6 +90,9 @@
     <div id="pads"></div>
     <canvas id="sparkle"></canvas>
     <div id="songs" class="panel" role="group" aria-label="曲を選ぶ" hidden>
+      <div class="mine"><h2>自分の曲</h2><button id="write">＋ 譜面を作る</button></div>
+      <div id="mine"></div>
+      <h2 class="ready">練習曲</h2>
       <button id="all">▶ ぜんぶ続けて聴く</button>
       <p id="keyof" class="hint" hidden></p>
       <div id="list"></div>
@@ -104,7 +118,8 @@
       <h2>ボタンの配置</h2>
       <div class="row">
         <button data-layout="simple">15個<small>2オクターブ</small></button>
-        <button data-layout="full">37個<small>3オクターブと黒鍵</small></button>
+        <button data-layout="three">21個<small>3オクターブ</small></button>
+        <button data-layout="full">37個<small>黒鍵つき</small></button>
       </div>
       <h2>音の高さ</h2>
       <div class="row">
@@ -112,11 +127,14 @@
         <output id="pitch"></output>
         <button id="higher" aria-label="1オクターブ高くする">高く</button>
       </div>
+      <h2>音が出ないとき</h2>
+      <div class="row"><button id="revive">音を出し直す</button></div>
       <p class="credit">ピアノの音: <a href="https://github.com/Tonejs/audio/tree/master/salamander" target="_blank" rel="noopener">Salamander Grand Piano</a>(Alexander Holm、<a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener">CC BY 3.0</a>)を加工して使用</p>
       <p class="credit">英雄ポロネーズの楽譜: <a href="https://chopinscores.org" target="_blank" rel="noopener">First Editions of Fryderyk Chopin's Music</a>(The Fryderyk Chopin Institute、<a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noopener">CC BY 4.0</a>)を短く編集して使用</p>
     </div>
   </div>
   <p id="note" role="status"></p>
+  <div id="sheet" role="dialog" aria-label="譜面を作る" hidden></div>
 </div>
 
 <div id="start">
@@ -136,6 +154,6 @@
     <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
   </dl>
 </div>
-<script type="module" src="./src/main.js?v=c1a9548a"></script>
+<script type="module" src="./src/main.js?v=c94fcf26"></script>
 </body>
 </html>

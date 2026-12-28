@@ -1,5 +1,5 @@
 // グランドピアノ(ヤマハC5)を短3度おきに録音した Salamander Grand Piano を鳴らす。間の音は近い録音の速さを変えて作る
-const BASE = import.meta.env ? import.meta.env.BASE_URL + 'assets/' : 'public/assets/';
+import { ASSETS as BASE } from './site.js';
 const FILES = new Map();         // midi -> ファイル名
 for (let o = 1; o <= 7; o++) ['C', 'Ds', 'Fs', 'A'].forEach((n, i) => FILES.set(12 * (o + 1) + i * 3, n + o));
 const LEVEL = 0.9, WET = 0.5, LIMIT = -9;
@@ -47,47 +47,80 @@ export class PianoSound {
     this.files = new Map();      // 録音の midi -> 届いたファイル(Promise)
     this.taps = new Map();       // 録音の midi -> 鳴らせる状態の音
     this.queue = Promise.resolve();
+    this.patience = 600;         // 音が動き出すのを待つ長さ(ミリ秒)
+    // iPhoneの消音モードでも鳴るようにする(対応しているiOSのみ)。音を始めるのと同時に変えると鳴り出さないことがあるので、先に決めておく
+    if (globalThis.navigator?.audioSession) navigator.audioSession.type = 'playback';
   }
 
   // スマホでは画面に触れた瞬間にしか音を始められないので、最初の操作で呼ぶ
   start() {
     if (this.ctx) { this.wake(); return; }
-    // iPhoneの消音モードでも鳴るようにする(対応しているiOSのみ)
-    if (navigator.audioSession) navigator.audioSession.type = 'playback';
     this.open();
-    this.prepare(Array.from({ length: 25 }, (_, i) => 60 + i));   // ピアノに着くまでに、最初に使う音を開いておく
+    this.ready();
+    if (this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => {});
+    this.probe();   // 開いた直後から、動いているように見えて止まっていることがある
+  }
+
+  /** ピアノに着くまでに、最初に使う音を開いておく */
+  ready() {
+    this.prepare(Array.from({ length: 25 }, (_, i) => 60 + i));
     this.prepare(Array.from({ length: 36 }, (_, i) => 59 - i));
   }
 
   open() { this.connect(new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' })); }
 
-  /** ほかの画面へ移った。戻ったときに音が本当に動いているか確かめる */
-  sleep() { this.doubt = true; }
+  /**
+   * ほかの画面へ移ったときや、マイクを使ったあとに呼ぶ。音が本当に動いているか確かめる。
+   * スマホでは、時計は進むのに何も聞こえないことがあり、見分けられない。stale なら、次に触れて指を離したときに必ず作り直す
+   */
+  sleep(stale = false) { this.doubt = true; if (stale) this.stale = true; }
+
+  /** 音の出口を作り直す。開いてある録音はそのまま使う */
+  renew() {
+    const { ctx } = this;
+    this.broken = this.stale = false;
+    if (ctx.state !== 'closed') ctx.close?.()?.catch?.(() => {});
+    this.open();
+    this.queue = Promise.resolve();                       // 止まった音の入れ物で開きかけていた録音は、待たずに開き直す
+    this.ready();
+    this.onReopen?.();
+    if (this.ctx.state !== 'running') this.ctx.resume?.()?.catch?.(() => {});
+    this.probe();
+  }
 
   /**
    * 画面に触れるたびに呼ぶ。ほかのアプリや電話から戻ると音が止められたままのことがあるので、動かし直す。
    * 動かし直しても時計が進まないときは壊れているので、次に触れたときに作り直す
    */
-  wake() {
+  wake(lifted = false) {
     const { ctx } = this;
     if (!ctx) return;
-    if (this.broken) {
-      this.broken = this.doubt = false;
-      ctx.close?.()?.catch?.(() => {});
-      this.open();
-      this.onReopen?.();
+    if (this.stale && lifted) { this.renew(); return; }
+    // 始まるのが遅かっただけなら、作り直すとまた最初から待つことになるので、そのまま使う
+    if (this.broken && ctx.state !== 'closed' && ctx.currentTime !== this.stuck) this.broken = this.doubt = false;
+    if (this.broken || ctx.state === 'closed') {
+      this.patience = Math.min(4000, this.patience * 2);   // 遅い端末でも、いつかは待ち切れるようにする
+      this.renew();
       return;
     }
     if (ctx.state !== 'running') ctx.resume()?.catch?.(() => {});
     else if (!this.doubt) return;
-    if (this.probing) return;
-    this.probing = true;
+    this.probe();
+  }
+
+  /** 音の時計が進んでいるか、少し待って確かめる */
+  probe() {
+    const { ctx } = this;
+    if (this.probing === ctx) return;
+    this.probing = ctx;
+    this.doubt = true;
     const at = ctx.currentTime;
     setTimeout(() => {
-      this.probing = false;
-      if (ctx !== this.ctx || globalThis.document?.hidden) return;
-      if (ctx.currentTime === at) this.broken = true; else this.doubt = false;
-    }, 600);
+      if (ctx !== this.ctx) return;
+      this.probing = null;
+      if (globalThis.document?.hidden) return;
+      if (ctx.currentTime === at) { this.broken = true; this.stuck = at; } else { this.doubt = false; this.patience = 600; }
+    }, this.patience);
   }
 
   connect(ctx) {
@@ -198,12 +231,32 @@ export class PianoSound {
     return buf;
   }
 
+  /** ボタンを押したときの「ぽんっ」。泡がはじけるように、高さがすばやく上がって消える */
+  pop() {
+    const { ctx } = this;
+    if (!ctx) return;
+    if (this.bubble?.sampleRate !== ctx.sampleRate) {
+      const sr = ctx.sampleRate, n = Math.floor(sr * .15), d = (this.bubble = ctx.createBuffer(1, n, sr)).getChannelData(0);
+      let p = 0;
+      for (let i = 0; i < n; i++) {
+        const t = i / sr;
+        p += 2 * Math.PI * (420 + 480 * (1 - Math.exp(-t / .03))) / sr;
+        d[i] = (Math.sin(p) + .08 * Math.sin(2 * p)) * Math.min(1, t / .003, (n - i) / (sr * .01)) * Math.exp(-t / .032);
+      }
+    }
+    const src = ctx.createBufferSource(), g = ctx.createGain();
+    src.buffer = this.bubble;
+    g.gain.value = .45;
+    src.connect(g).connect(this.out);
+    src.start();
+  }
+
   static root(midi) { return Math.max(24, Math.min(105, Math.round(midi / 3) * 3)); }
 
   /** 弾いた瞬間に遅れないよう、使う音を先に開いておく */
   prepare(midis) {
     if (!this.ctx) return this.queue;
-    for (const root of new Set(midis.map(PianoSound.root))) this.queue = this.queue.then(() => this.decode(root)).catch(() => {});
+    for (const root of new Set(midis.map(PianoSound.root))) this.queue = this.queue.then(() => Promise.race([this.decode(root), new Promise((ok) => setTimeout(ok, 15000))])).catch(() => {});   // 1つが届かなくても、残りは開く
     return this.queue;
   }
 
