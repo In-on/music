@@ -117,7 +117,7 @@ export class Composer {
   get view() { return this.on.box.store.getItem('sheetview') === 'staff' ? 'staff' : 'pads'; }
   set view(v) { this.on.box.store.setItem('sheetview', v); }
   look() { this.root.className = `at-edit ${this.sheet.song.layout}${this.pads ? ' pads' : ''}`; }
-  hint() { this.say(this.pads ? '同時に押す音を選んで、「次へ」で次のページへ進みます' : '音符の長さを選んで、下の鍵盤を押すと入ります'); }
+  hint() { if (!this.tour?.active) this.say(this.pads ? '同時に押す音を選んで、「次へ」で次のページへ進みます' : '音符の長さを選んで、下の鍵盤を押すと入ります'); }
 
   /** 画面の下に、短い案内を出す */
   say(text) {

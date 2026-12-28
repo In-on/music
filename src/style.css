@@ -251,3 +251,12 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #sheet .hear .rec::before { content: '●'; margin-right: 8px; color: #ff5b45; } #sheet .hear output { margin-left: 8px; font-variant-numeric: tabular-nums; }
 #sheet .hear .meter { height: 14px; border-radius: 7px; background: #4a372b; overflow: hidden; } #sheet .hear .meter i { display: block; height: 100%; background: var(--brass); transform-origin: left; transform: scaleX(0); }
 #sheet .hear .view { border-radius: 8px; background: #fffaf0; color: #2b1c14; overflow: hidden; } #sheet .hear .view svg { width: 100%; height: auto; display: block; }
+/* 初めての人への、譜面作りの案内 */
+#tour { position: absolute; z-index: 7; width: min(310px, 80%); padding: 10px 12px; border-radius: 10px; background: #fffaf0; color: #2b1c14; box-shadow: 0 4px 22px rgb(0 0 0 / .6); font-size: 14px; line-height: 1.5; }
+#tour::before { content: ""; position: absolute; left: var(--tip); top: -7px; width: 14px; height: 14px; margin-left: -7px; background: inherit; transform: rotate(45deg); }
+#tour b { display: block; font-size: 15px; } #tour span.pc { font-size: 13px; color: #6b5342; }
+#tour div { display: flex; align-items: center; gap: 8px; margin-top: 6px; } #tour small { flex: 1; color: #6b5342; }
+#tour button { pointer-events: auto; min-height: 40px; padding: 4px 12px; font-size: 14px; font-weight: 700; background: #eadcc6; color: #2b1c14; touch-action: manipulation; } #tour .go { background: var(--brass); }
+#tourring { position: absolute; z-index: 6; border-radius: 11px; border: 3px solid #ffd65c; box-shadow: 0 0 14px #ffd65c; animation: tourring 1.2s ease-in-out infinite alternate; }
+@keyframes tourring { to { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { #tourring { animation: none; } }

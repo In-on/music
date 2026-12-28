@@ -1,5 +1,6 @@
 // 自分で作る譜面の自動テスト: npm test
 import assert from 'node:assert/strict';
+import { stepFor } from '../src/tour.js';
 import { MySongs, Sheet, clean, isEmpty, keysOf, room, toPlay, used } from '../src/mysongs.js';
 const ok = (name, cond) => { console.log(cond ? 'OK  ' : 'NG  ', name); assert(cond, name); };
 const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; return true; } };
@@ -51,4 +52,8 @@ ok('壊れたデータでも動く', clean(null) === null && clean({ layout: 'x'
   s.open(8); assert(s.page === 1 && s.at === 0); s.open(s.card - 1); assert(s.page === 0 && s.at === 7); s.open(s.card + 1); assert(s.page === 1 && s.at === 0);
   s.undo(); assert(s.cards.length === 9);
   console.log('OK   ボタンで1枚ずつ作る: 選ぶ、外す、2小節をまたいで進む・戻る、もどす');
+}
+{
+  const at = (o) => stepFor({ sheet: true, editing: true, hearing: false, saying: false, button: true, listened: false, ...o });
+  ok('初めての案内: ボタン、タイプ、録音、名前の順に出て、録音中と席にいる間は出ない', [at({ sheet: false }), at({ editing: false }), at({}), at({ listened: true })].join() === 'open,type,listen,name' && [at({ hearing: true }), at({ sheet: false, button: false }), at({ listened: true, saying: true })].every((x) => x === null));
 }
