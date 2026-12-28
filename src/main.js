@@ -585,14 +585,15 @@ async function boot() {
     },
   });
   // ほかのアプリやタブから戻ると、音が止められたままになることがある。触れるたびに確かめて動かし直す
-  for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { if (started) sound.wake(); }, true);
+  for (const t of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(t, () => { if (started) sound.wake(t !== 'pointerdown'); }, true);
   const away = () => {
-    if (document.hidden) { sound.sleep(); return; }
+    if (document.hidden) { sound.sleep(phone); return; }
     if (started) sound.wake();
     if (dream.song) keepAwake(true);
   };
   document.addEventListener('visibilitychange', away);
   addEventListener('pageshow', away);
+  $('revive').addEventListener('click', () => { sound.renew(); note('音を出し直しました。「ぽんっ」と聞こえなければ、端末の音量を確かめてください'); });
   sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); audience?.prepare(sound); };
   // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
   addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });

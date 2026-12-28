@@ -53,12 +53,25 @@ for (const d of DREAMS) {
   const { PianoSound } = await import('../src/sound.js');
   const s = new PianoSound(), wait = (ms) => new Promise((r) => setTimeout(r, ms));
   let resumed = 0, opened = 0;
+  s.ready = () => {};
   s.ctx = { state: 'interrupted', currentTime: 3, resume: async () => { resumed++; } };
   s.open = () => { opened++; s.ctx = { state: 'running', currentTime: 0, resume: async () => {} }; };
   s.wake(); await wait(650);
   ok('音の復帰: 触れると動かし直す', resumed === 1 && !opened);
   s.wake();
   ok('音の復帰: それでも動かなければ作り直す', opened === 1 && !s.broken);
-  s.sleep(); s.wake(); s.ctx.currentTime = .6; await wait(650); s.wake();
+  s.sleep(); s.wake(); s.ctx.currentTime = .6; await wait(1250); s.wake();
   ok('音の復帰: 動いている音は作り直さない', opened === 1 && !s.doubt);
+  s.sleep(true); s.wake();
+  ok('音の復帰: ほかのアプリから戻ったスマホでは、指を離したときに作り直す', opened === 1 && (s.wake(true), opened === 2) && !s.stale);
+  s.wake(true);
+  ok('音の復帰: 作り直しは1回だけ', opened === 2);
+  const f = new PianoSound();
+  let made = 0;
+  f.open = () => { made++; f.ctx = { state: 'running', currentTime: 0, resume: async () => {} }; };
+  f.ready = () => {};
+  f.start(); await wait(650); f.wake();
+  ok('音の始まり: 開いた直後に止まっていたら、次に触れたとき作り直す', made === 2 && f.patience === 1200);
+  await wait(1250); f.ctx.currentTime = .3; f.wake();
+  ok('音の始まり: 遅れて動き出した音は、作り直さずに使う', made === 2 && !f.broken && !f.doubt);
 }
