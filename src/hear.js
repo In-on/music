@@ -1,5 +1,6 @@
 // 録音したピアノの音から、いつ・どの高さの音が鳴ったかを読み取る。計算は全部この端末の中でする
 import { HARMONICS } from './hear-table.js';
+import { judge } from './hear-judge.js';
 
 export const RATE = 22050;
 const N = 4096, LOW = 28, HIGH = 100, TOP = 760, PARTS = 14;      // 調べる音の高さ(midi)と、見る周波数の上限(TOP 番目 = 約4.1kHz)
@@ -171,7 +172,7 @@ function tuning(specs) {
   return Math.atan2(b, a) / (2 * Math.PI);
 }
 
-export const PARAMS = { leap: 1.7, part: .45, hush: 4, over: 1.25, grow: 1.4, sense: 2.2, rise: 2.2, apart: 7, least: 1.1, seen: 2, again: .5, hold: 1.05, octave: .45, sung: .25, gain: .02, clash: .02, faint: .4, most: 6, weak: .1, real: .6, pure: .4, soft: .8 };
+export const PARAMS = { leap: 1.7, part: .45, hush: 4, over: 1.25, grow: 1.4, sense: 2.2, rise: 2.2, apart: 7, least: 1.1, seen: 2, again: .5, hold: 1.05, octave: .45, sung: .25, gain: .02, clash: .02, most: 6, weak: .1, real: .6, pure: .4, soft: .8 };
 
 /**
  * 録音 x(RATE、1ch)から音を読み取る。戻り値は {t: 秒, midi: [低い順], power, end} の一覧。
@@ -182,12 +183,67 @@ export async function hear(x, { progress = () => {}, params = PARAMS } = {}) {
   // 1回目で新しい音が見つからなかった所は出だしから外し、長くなった窓でもう一度読む
   const first = await read(x, found, (v) => progress(v / 2), params);
   found = first.map(({ t, force }) => ({ t, force }));
-  const out = await read(x, found, (v) => progress(.5 + v / 2), params), all = out.flatMap((e) => e.power).sort((a, b) => a - b), usual = all[all.length >> 1];
-  // ふだんよりずっと弱い、下の方の音は、ほとんどが聞き間違い。いちばん高い音(メロディー)は残す
-  return out.map((e) => { const keep = e.midi.map((_, i) => i === e.midi.length - 1 || e.power[i] > usual * params.faint); return { ...e, midi: e.midi.filter((_, i) => keep[i]), power: e.power.filter((_, i) => keep[i]) }; });
+  const maybe = [];
+  await read(x, found, (v) => progress(.5 + v / 2), params, maybe);
+  return choose(maybe, params);
 }
 
-async function read(x, found, progress, params) {
+/** 候補の音を、まわりの流れも見て、本当に弾いた音だけに絞る */
+export function choose(maybe, { sure = .5, double = .9, jumpy = 3, plain = .5, look = judge } = {}) {
+  const forces = maybe.map((e) => e.force).sort((a, b) => a - b), usual = forces[forces.length >> 1] ?? 1, tops = maybe.map((e) => ({ t: e.t, m: e.midi.at(-1) ?? null }));
+  return maybe.map((e, i) => {
+    const near = [], same = new Map(), tone = new Float32Array(12);
+    let all = 1e-9, last = null;
+    for (let k = i - 1; k >= 0 && e.t - maybe[k].t < 4; k--) { last ??= tops[k].m; if (e.t - maybe[k].t < 1.5 && tops[k].m !== null) near.push(tops[k].m); for (const m of maybe[k].midi) { same.set(m, (same.get(m) ?? 0) + 1); tone[m % 12]++; all++; } }
+    for (let k = i + 1; k < maybe.length && maybe[k].t - e.t < 4; k++) { if (maybe[k].t - e.t < 1.5 && tops[k].m !== null) near.push(tops[k].m); for (const m of maybe[k].midi) { same.set(m, (same.get(m) ?? 0) + 1); tone[m % 12]++; all++; } }
+    near.sort((a, b) => a - b);
+    const mid = near.length ? near[near.length >> 1] : null, picked = [];
+    for (const c of e.list) {
+      const f = [...c.f, mid === null ? 0 : c.m - mid, last === null ? 0 : c.m - last, (same.get(c.m) ?? 0) / (near.length + 1), tone[c.m % 12] / all, e.force / usual, Math.min(2, (maybe[i + 1]?.t ?? e.t + 2) - e.t), near.length];
+      const p = look(f, e, c);
+      if (p > sure) picked.push([c.m, c.p, p]);
+    }
+    // 低い音の倍音と同じ高さの音は、聞き間違いが多い。まわりのメロディーから急に高く飛び出すものは、よほど確かなときだけ入れる
+    picked.sort((a, b) => a[0] - b[0]);
+    for (let k = picked.length - 1; k > 0; k--) if (picked[k][2] < (mid !== null && picked[k][0] - mid > jumpy ? double : plain) && picked.slice(0, k).some(([m]) => OVERTONES.some(([d]) => picked[k][0] - m === d))) picked.splice(k, 1);
+    return { t: e.t, force: e.force, midi: picked.map(([m]) => m), power: picked.map(([, p]) => p) };
+  }).filter((e) => e.midi.length);
+}
+
+// 倍音の [半音いくつ上か, 何番目か]
+const OVERTONES = [[12, 2], [19, 3], [24, 4], [28, 5], [31, 6], [36, 8]];
+const ln = (v) => Math.max(-7, Math.min(7, Math.log(v + 1e-9)));
+/** 候補の音 m の手がかり。first: 大まかな強さ、jump: 打つ前と後の強さ、midi: これまでの決まりで選んだ音 */
+function clues(m, { s, v, after, prior, first, jump, midi, ringing, tune, shapes, params }) {
+  const bin = (q, h) => Math.round(freq(q + tune) * h * N / RATE), amp = (w, q, h) => { const c = bin(q, h); return c > 1 && c < TOP - 2 ? big(w, c) : 0; };
+  const top = Math.max(...first.values(), 1e-9), p0 = first.get(m) ?? 0, [a, b, most] = jump.get(m) ?? [0, 0, 1], picked = midi.find(([q]) => q === m);
+  let up = 0, peak = 0, loud = 0;
+  for (let h = 1; h <= 6; h++) peak = Math.max(peak, amp(after, m, h));
+  for (let h = 1; h <= 6; h++) { const now = amp(after, m, h); if (now > peak * .15) up = Math.max(up, now / (amp(prior, m, h) + 1e-7)); }
+  for (let k = 2; k < TOP - 1; k++) if (s.v[k] > loud) loud = s.v[k];
+  // 低い音の倍音の並びの中で、どれだけ飛び出しているか
+  let out = 6, which = 0, rel = 6, odd = 0, held = 0;
+  for (const [d, h] of OVERTONES) {
+    const q = m - d;
+    if (q < LOW) break;
+    const here = midi.some(([o]) => o === q), rang = ringing.has(q), pq = first.get(q) ?? 0;
+    if (!here && !rang && pq < p0 * .3) continue;
+    const o = ln(amp(s.v, m, 1) / (Math.sqrt(amp(s.v, q, h - 1) * amp(s.v, q, h + 1)) + 1e-9));
+    if (o >= out) continue;
+    let x = 0, y = 0;
+    for (let g = 1; g <= 7; g++) if (g % h) { x += amp(after, q, g); y += amp(prior, q, g); }
+    out = o; which = h; rel = ln(p0 / (pq + 1e-9)); odd = ln(x / (y + 1e-9)); held = here ? 2 : rang ? 1 : 0;
+  }
+  const { at, val } = shapes.get(m, s.L)[0], end = freq(m + tune) * 6.5 * N / RATE, w = picked?.[1] ?? p0;
+  let want = 1e-9, is = 0;
+  for (let j = 0; j < at.length && at[j] < end; j++) { const q = w * val[j]; want += q; is += Math.min(q, v[at[j]]); }
+  const high = midi.at(-1)?.[0] ?? m;
+  return [picked ? 1 : 0, ln(p0 / top), ln(picked ? picked[1] / top : 0), ln(a / (b + most * .02 + 1e-9)), ln(a / (most + 1e-9)), ln(up), ln(amp(after, m, 1) / (amp(prior, m, 1) + 1e-7)), out, which, rel, odd, held,
+    ln(amp(s.v, m, 1) / loud), ln(amp(s.v, m, 2) / (amp(s.v, m, 1) + 1e-9)), ln(amp(s.v, m, 3) / (amp(s.v, m, 1) + 1e-9)), is / want, m, m - high, s.t - (ringing.get(m)?.t ?? s.t - 9),
+    ln((first.get(m + 12) ?? 0) / (p0 + 1e-9)), ln((first.get(m - 12) ?? 0) / (p0 + 1e-9)), ln(Math.max(first.get(m - 1) ?? 0, first.get(m + 1) ?? 0) / (p0 + 1e-9)), midi.length, s.L / N, ln(amp(after, m, 1) / (peak + 1e-9))];
+}
+
+async function read(x, found, progress, params, maybe = null) {
   const specs = [];
   const len = (n) => (n >= 4096 ? 4096 : n >= 3072 ? 3072 : n >= 2048 ? 2048 : 1400);
   const at = found.map((o, i) => {
@@ -224,6 +280,7 @@ async function read(x, found, progress, params) {
     const order = notes.map((m, k) => [m, r.power[k]]).sort((a, b) => b[1] - a[1]).slice(0, 11).filter(([, p]) => p > r.total * .008).map(([m]) => m);
     notes = order;
     r = fit(v, notes, shapes, s.L, before, 30);
+    const first = new Map(notes.map((m, k) => [m, r.power[k]]));
     while (notes.length) {
       let least = null;
       for (let k = 0; k < notes.length; k++) {
@@ -290,6 +347,13 @@ async function read(x, found, progress, params) {
       if (a > b * params.hold) midi.push([m, out.at(-1).power[k]]);
     }
     midi.sort((a, b) => a[0] - b[0]);
+    if (maybe) {
+      const list = [...new Set([...first.keys(), ...ringing.keys(), ...midi.map(([m]) => m)])], both = new Map();
+      const [a, b] = [after, prior].map((w) => fit(w.map((u, k) => (u * eq[k]) ** params.soft), list, shapes, quick, null, 25).power), most = Math.max(...a, 1e-9), weak = midi.length ? Math.min(...midi.map(([, p]) => p)) : first.values().next().value ?? 1;
+      list.forEach((m, k) => both.set(m, [a[k], b[k], most]));
+      const all = { s, v, after, prior, first, jump: both, midi, ringing, tune, shapes, params };
+      maybe.push({ t: s.t, force: s.force, midi: midi.map(([m]) => m), list: list.map((m) => ({ m, p: midi.find(([q]) => q === m)?.[1] ?? first.get(m) ?? weak, f: clues(m, all) })) });
+    }
     for (const [m, p] of midi) {
       let loud = 0;
       for (let h = 1; h <= 6; h++) { const k = Math.round(freq(m + tune) * h * N / RATE); if (k < TOP - 1) loud = Math.max(loud, after[k - 1], after[k], after[k + 1]); }
