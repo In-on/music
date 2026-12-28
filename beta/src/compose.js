@@ -336,7 +336,7 @@ export class Composer {
   }
 
   /** ゲームの音を、また鳴らせるようにする */
-  sound() { this.on.sound.sleep(); this.on.sound.wake(); }
+  sound() { this.on.sound.sleep(true); this.on.sound.wake(); }
 
   /** 録音を止めて読み取る */
   async heard() {
