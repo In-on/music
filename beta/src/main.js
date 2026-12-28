@@ -123,7 +123,9 @@ async function boot() {
   const LAYOUTS = {
     // ドから順に5個ずつ3段
     simple: { min: -3, max: 2, keys: Array.from({ length: 15 }, (_, i) => white(i, i % 5, Math.floor(i / 5))) },
-    // 上から高い・真ん中・低いの3段。白鍵の間に黒鍵
+    // 上から高い・真ん中・低いの3段で、それぞれド〜シ
+    three: { min: -2, max: 2, keys: [1, 0, -1].flatMap((oct, y) => Array.from({ length: 7 }, (_, d) => white(oct * 7 + d, d, y))) },
+    // 21個と同じ3段に、一番上のドと、白鍵の間の黒鍵を足したもの
     full: { min: -2, max: 2, keys: [1, 0, -1].flatMap((oct, y) => {
       const x0 = y ? 0.5 : 0, row = [];
       for (let d = 0; d < (y ? 7 : 8); d++) {
@@ -134,7 +136,7 @@ async function boot() {
       return row;
     }) },
   };
-  // tone は15音の配置の調。sounding はいま鳴らしている調(3オクターブの配置ではいつもハ長調のまま)
+  // tone は白鍵だけの配置(15個と21個)の調。sounding はいま鳴らしている調(黒鍵のある配置ではいつもハ長調のまま)
   const HOME = new Key();
   let tone = Key.from(store.getItem('tone')), sounding = HOME;
   const midiOf = (n) => 60 + 12 * piano.octave + sounding.move(n);
@@ -142,7 +144,7 @@ async function boot() {
   const padOf = (midi) => padAt.get(midi - 60 - 12 * piano.octave);
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let layoutName = 'simple';
-  if (store.getItem('pads') === 'full') layoutName = 'full';
+  if (Object.hasOwn(LAYOUTS, store.getItem('pads') ?? '')) layoutName = store.getItem('pads');
   const sparkle = new Sparkle($('sparkle'), phone);
   addEventListener('resize', () => sparkle.resize(view.w, view.h));
   sparkle.resize(view.w, view.h);
@@ -172,7 +174,7 @@ async function boot() {
     return el;
   }
   /** 鳴らす調を変え、ボタンの文字を合わせる */
-  function tune15(key) {
+  function retune(key) {
     piano.releaseAll();
     sounding = key;
     padAt = new Map([...pads.keys()].map((n) => [key.move(n), n]));
@@ -189,7 +191,7 @@ async function boot() {
   function choose(key) {
     tone = key;
     store.setItem('tone', `${key}`);
-    if (layoutName === 'simple') tune15(key);
+    if (layoutName !== 'full') retune(key);
     showTone();
   }
   function showTone() {
@@ -220,12 +222,12 @@ async function boot() {
     spots.clear();
     tools();
     for (const b of document.querySelectorAll('[data-layout]')) b.setAttribute('aria-pressed', b.dataset.layout === name);
-    tune15(name === 'simple' ? tone : HOME);
+    retune(name === 'full' ? HOME : tone);
   }
   /** 曲を選ぶボタンの出し分け。採点モードでは妄想モードの曲だけを選べる */
   function tools() {
     $('dream').hidden = layoutName !== 'full' && !contest;
-    $('key').hidden = layoutName !== 'simple' || !!contest;
+    $('key').hidden = layoutName === 'full' || !!contest;
     $('pick').hidden = !!contest;
     $('pick').textContent = '♪ 曲を選ぶ';
   }
@@ -261,7 +263,7 @@ async function boot() {
     light([], []);
     $('pads').classList.remove('guided', 'dreaming', 'watch');
     $('now').hidden = true;
-    if (layoutName === 'simple' && sounding !== tone) tune15(tone);
+    if (layoutName !== 'full' && sounding !== tone) retune(tone);
     tools();
   }
   function halt() { if (guide.song) guide.stop(); else if (gap || loading) finish(); dream.stop(); }
@@ -418,7 +420,7 @@ async function boot() {
   function play(s, listen, more = []) {
     panel(null);
     setLayout(s.layout ?? 'simple', false);        // 練習曲は15個の配置用。選んである配置は変えない
-    if (layoutName === 'simple') tune15(tone.forSongs);
+    if (layoutName === 'simple') retune(tone.forSongs);
     $('key').hidden = true;
     song = s;
     rest = more;

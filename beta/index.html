@@ -14,7 +14,7 @@
 <title>お試し版 妄想ピアノ</title>
 <meta name="robots" content="noindex">
 <meta name="description" content="3Dの音楽ホールを歩いて、グランドピアノでクラシックの名曲を弾けるゲーム。">
-<link rel="stylesheet" href="./src/style.css?v=7d9045e7">
+<link rel="stylesheet" href="./src/style.css?v=2056e0ad">
 <!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
 <script type="importmap">
 { "imports": {
@@ -32,7 +32,7 @@
   "./src/hear-table.js": "./src/hear-table.js?v=95ef9f4a",
   "./src/hear.js": "./src/hear.js?v=56518b4a",
   "./src/input.js": "./src/input.js?v=52865d79",
-  "./src/keys.js": "./src/keys.js?v=8f473938",
+  "./src/keys.js": "./src/keys.js?v=b1b2b3db",
   "./src/materials.js": "./src/materials.js?v=a667d5bc",
   "./src/mic.js": "./src/mic.js?v=9a134fcf",
   "./src/mysongs.js": "./src/mysongs.js?v=019e123f",
@@ -110,7 +110,8 @@
       <h2>ボタンの配置</h2>
       <div class="row">
         <button data-layout="simple">15個<small>2オクターブ</small></button>
-        <button data-layout="full">37個<small>3オクターブと黒鍵</small></button>
+        <button data-layout="three">21個<small>3オクターブ</small></button>
+        <button data-layout="full">37個<small>黒鍵つき</small></button>
       </div>
       <h2>音の高さ</h2>
       <div class="row">
@@ -143,6 +144,6 @@
     <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
   </dl>
 </div>
-<script type="module" src="./src/main.js?v=e657c31a"></script>
+<script type="module" src="./src/main.js?v=c7fcf9d6"></script>
 </body>
 </html>
