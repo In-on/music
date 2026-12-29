@@ -8,7 +8,7 @@ import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
 import { Key } from './keys.js';
-import { BIG, C, GATE, STUMP, TOP, pathAway } from './land.js';
+import { C, FACE, GATE, STUMP, pathAway } from './land.js';
 import { Meadow } from './meadow.js';
 import { MySongs, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
@@ -550,11 +550,12 @@ async function boot() {
     if (place === 'meadow') avatar.follow(walker, meadow.scene);
     notes.clear();
     notes.mesh.visible = false;
-    const [lx, ly, lz] = layout.piano.leave;
-    if (place === 'meadow') player.teleport(C.x + (lx - C.x) * BIG, ly, C.z + (lz - C.z) * BIG); else player.teleport(lx, ly, lz);
-    player.yaw = -Math.PI / 2;
+    const at = new THREE.Vector3(...layout.piano.leave), out = place === 'meadow';
+    if (out) meadow.stand.localToWorld(at);
+    player.teleport(at.x, layout.piano.leave[1], at.z);
+    player.yaw = (out ? FACE : 0) - Math.PI / 2;
     player.pitch = -0.1;
-    walker.face = Math.PI / 2;
+    walker.face = walker.yaw + Math.PI;
     $('play').hidden = $('result').hidden = true;
     $('corner').hidden = false;
     $('compose').hidden = !!contest;
@@ -629,7 +630,7 @@ async function boot() {
     await veil(false);
   });
   $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); hop(); });
-  function hop() { if (place === 'meadow' && !piano.active && !busy && walker.jump()) steps.play(under(), .6); }
+  function hop() { if (place === 'meadow' && !piano.active && !busy) walker.jump(); }
   /** 草原の足もと。足音の種類に使う */
   function under() {
     const { x, y, z } = walker.pos, r = Math.hypot(x - C.x, z - C.z);
@@ -680,6 +681,7 @@ async function boot() {
   };
   document.addEventListener('visibilitychange', away);
   addEventListener('pageshow', away);
+  for (const [o, t] of [[window, 'pagehide'], [document, 'freeze']]) o.addEventListener(t, () => sound.sleep(phone));      // 隠れた知らせが来ないまま閉じられることもある
   $('revive').addEventListener('click', () => { sound.renew(); note('音を出し直しました。「ぽんっ」と聞こえなければ、端末の音量を確かめてください'); });
   sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); breeze.prepare(); audience?.prepare(sound); };
   // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
@@ -694,7 +696,7 @@ async function boot() {
     const facing = (x, z) => -Math.sin(player.yaw) * (x - p.x) - Math.cos(player.yaw) * (z - p.z) > 0;
     target = null;
     if (!piano.active) {
-      if (piano.near(place === 'meadow' ? { x: C.x + (p.x - C.x) / BIG, y: p.y, z: C.z + (p.z - C.z) / BIG } : p) && (place === 'meadow' || facing(layout.piano.x + 0.4, layout.piano.z))) target = 'piano';
+      if (piano.near(place === 'meadow' ? meadow.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)) : p) && (place === 'meadow' || facing(layout.piano.x + 0.4, layout.piano.z))) target = 'piano';
       else if (place === 'meadow') { if (Math.hypot(p.x - C.x - GATE.u, p.z - C.z - GATE.w) < 1.9) target = 'gate'; } else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
     }
     const label = target === 'piano' ? 'ピアノを弾く' : target === 'gate' ? '音楽ホールへ入る' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
@@ -741,7 +743,8 @@ async function boot() {
         player.update(dt, a.x, a.z, a.run);
         const moved = Math.hypot(player.pos.x - x, player.pos.z - z);
         if (!out) steps.update(dt, player.pos, moved);
-        else if (walker.landed) steps.play(under(), Math.min(1.3, .5 + walker.landed * .16));
+        else if (walker.hopped) { walker.hopped = false; steps.spring(under(), true); }
+        else if (walker.landed) { if (walker.landed > 2) steps.spring(under(), false, Math.min(1.15, .4 + walker.landed * .15)); else steps.play(under(), .8); }
         else if (!walker.air) steps.update(dt, player.pos, moved, under());
       }
       if (contest) {
@@ -763,7 +766,7 @@ async function boot() {
       avatar.update(dt);
       notes.update(dt);
       stage.update(dt, camera, avatar.quiet < 4, calm);
-      if (out) camera.position.set(C.x + (camera.position.x - C.x) * BIG, TOP + (camera.position.y - TOP) * BIG, C.z + (camera.position.z - C.z) * BIG);
+      if (out) { meadow.stand.localToWorld(camera.position); camera.quaternion.premultiply(meadow.stand.quaternion); }
       sparkle.update(dt);
     } else {
       if (out) avatar.update(dt);

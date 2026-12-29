@@ -202,6 +202,45 @@ export class Distance {
   }
 }
 
+/** 舞い落ちる木の葉。カメラのまわりに降らせ、地面に着いたらしばらく残って消える。動きは全部、描画側で計算する */
+export function petals(n) {
+  const g = new THREE.InstancedBufferGeometry(), d = new Float32Array(n * 4);
+  g.setAttribute('position', new THREE.Float32BufferAttribute([0, -1, 0, .34, -.35, .10, .40, .15, .12, 0, 1, -.06, -.40, .15, .12, -.34, -.35, .10, 0, -.1, -.02], 3));
+  g.setIndex([0, 1, 6, 1, 2, 6, 2, 3, 6, 3, 4, 6, 4, 5, 6, 5, 0, 6]);
+  for (let i = 0; i < d.length; i++) d[i] = Math.random();
+  g.setAttribute('seat', new THREE.InstancedBufferAttribute(d, 4)); g.instanceCount = n;
+  const m = new THREE.ShaderMaterial({ side: THREE.DoubleSide, uniforms: { ...Object.fromEntries(['uTime', 'uHeight', 'uSpan', 'uCenter', 'uEye'].map((k) => [k, air[k]])), tint: { value: new THREE.Color() } },
+    vertexShader: `attribute vec4 seat; uniform float uTime, uSpan; uniform sampler2D uHeight; uniform vec2 uCenter; uniform vec4 uEye; varying vec3 vC; varying float vL;
+      mat2 rot( float a ) { float s = sin( a ), c = cos( a ); return mat2( c, s, -s, c ); }
+      void main() {
+        const float W = 21., TOP = 6.2;
+        float run = uTime * ( .055 + .035 * seat.w ) + seat.z * 7., k = fract( run ), n = floor( run ), t = min( k / .84, 1. ), air = 1. - smoothstep( .94, 1., t );
+        vec2 home = fract( seat.xy + n * vec2( .377, .619 ) ) * W, eye = uEye.xy;
+        // ひらり、ひらりと左右にすべりながら、風に流されて落ちる
+        float sway = t * ( 15. + 9. * seat.x ) + seat.y * 6.28, lead = seat.w * 6.28;
+        vec2 p = home + vec2( cos( lead ), sin( lead ) ) * sin( sway ) * .55 + vec2( .9, .35 ) * t * 3.;
+        p = mod( p - eye, W ) - W * .5 + eye;
+        float ground = max( texture2D( uHeight, ( p - uCenter ) / uSpan + .5 ).r, length( p - uCenter ) < 3.3 ? .5 : -9. );
+        float size = ( .055 + .045 * seat.y ) * smoothstep( .0, .05, t ) * ( 1. - smoothstep( .95, 1., k ) ) * ( 1. - smoothstep( .42, .5, length( p - eye ) / W ) );
+        vec3 q = position * size;
+        q.xy = rot( seat.x * 6.28 + sway * .4 ) * q.xy;
+        q.yz = rot( mix( 1.57, 1.57 + cos( sway ) * .95, air ) ) * q.yz;
+        q.xz = rot( lead + uTime * .7 * air * ( seat.x - .5 ) ) * q.xz;
+        vec3 w = vec3( p.x, ground + .03 + ( 1. - t ) * TOP + .10 * cos( sway * 2. ) * air, p.y );
+        float old = fract( seat.z * 13.7 );
+        vC = old < .5 ? mix( vec3( .20, .36, .05 ), vec3( .42, .52, .08 ), old * 2. ) : mix( vec3( .66, .55, .09 ), vec3( .72, .34, .07 ), old * 2. - 1. );
+        vL = .75 + .4 * abs( cos( sway ) );
+        gl_Position = projectionMatrix * viewMatrix * vec4( w + q, 1. );
+      }`,
+    fragmentShader: `varying vec3 vC; varying float vL; uniform vec3 tint;
+      void main() { gl_FragColor = vec4( vC * tint * vL, 1. );
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+      }` });
+  const o = new THREE.Mesh(g, m); o.frustumCulled = false;
+  return o;
+}
+
 /** まわりの景色を写して、水面の映り込みに使う */
 export function mirror(renderer, scene, at, hide) {
   const t = new THREE.WebGLCubeRenderTarget(256, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(.3, 220, t), pm = new THREE.PMREMGenerator(renderer);

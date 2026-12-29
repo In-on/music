@@ -73,7 +73,12 @@ export class PianoSound {
    * ほかの画面へ移ったときや、マイクを使ったあとに呼ぶ。音が本当に動いているか確かめる。
    * スマホでは、時計は進むのに何も聞こえないことがあり、見分けられない。stale なら、次に触れて指を離したときに必ず作り直す
    */
-  sleep(stale = false) { this.doubt = true; if (stale) this.stale = true; }
+  sleep(stale = false) {
+    this.doubt = true;
+    if (stale) this.stale = true;
+    // 止めないと、閉じたあとも風や鳥や曲が鳴り続ける
+    this.ctx?.suspend?.()?.catch?.(() => {});
+  }
 
   /** 音の出口を作り直す。開いてある録音はそのまま使う */
   renew() {
@@ -94,7 +99,7 @@ export class PianoSound {
    */
   wake(lifted = false) {
     const { ctx } = this;
-    if (!ctx) return;
+    if (!ctx || globalThis.document?.hidden) return;      // 閉じている間に、次の曲などが音を動かし直さないようにする
     if (this.stale && lifted) { this.renew(); return; }
     // 始まるのが遅かっただけなら、作り直すとまた最初から待つことになるので、そのまま使う
     if (this.broken && ctx.state !== 'closed' && ctx.currentTime !== this.stuck) this.broken = this.doubt = false;
