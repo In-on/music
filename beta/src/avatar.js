@@ -116,7 +116,7 @@ export class Avatar {
       const name = o.name.replace(/_\d+$/, (m) => (/^(eye|shine|foot|pompom|cord|cap|knob|wing)/.test(o.name) && m.length < 3 && !o.parent?.isMesh ? m : '')) || o.name;
       const from = o.parent && o.parent !== gltf.scene && o.parent.name ? o.parent.name : name;
       const mat = o.material;
-      if (mat.name === 'wing') { this.wingMat ??= this.material(mat); return; }
+      if (mat.name === 'wing') return;               // 羽は wing() で作る
       if (!DRESSED && /^(bead|brooch|gem|cord|cap|collar|hood|pompom|trim)/.test(from)) return;
       const g = o.geometry.clone().applyMatrix4(o.matrixWorld), p = g.attributes.position, n = p.count;
       if (/^(brooch|gem|bead)/.test(from)) jewel.push({ mat, geo: g.clone() });
@@ -164,19 +164,23 @@ export class Avatar {
     }
     // 骨の行列は世界の座標で計算されるので、模型の座標に戻す
     this.unroot = inverse;
-    this.wings = this.hands.map(() => this.wing());
+    // 羽は体と同じ材質にし、同じ高さの背中の模様を貼る。どこから見ても体と同じ色になる
+    const skin = groups.get('penguin_body'), { position: bp, uv: bu } = skin.geos[0].attributes, back = [];
+    for (let i = 0; i < bp.count; i++) if (bu.getX(i) < .001) back.push([bp.getY(i), bu.getY(i)]);
+    back.sort((a, b) => a[0] - b[0]);
+    this.wingMat = this.material(skin.mat);
+    this.wings = this.hands.map(() => this.wing((y) => back.find(([h]) => h >= y)?.[1] ?? 1));
     this.ready = true;
     this.update(0.016);
   }
 
   /** 会場の光は焼き込みなので、映り込み用の画像を環境光に使い、舞台の照明をひとつ足す */
   material(src) {
-    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body|hat_silk|wing/.test(src.name);
+    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body|hat_silk/.test(src.name);
     const m = rich ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
     m.name = 'avatar_' + src.name;
     for (const k of ['map', 'normalMap', 'roughness', 'metalness', 'side', 'alphaTest', 'emissiveIntensity']) if (src[k] !== undefined && src[k] !== null) m[k] = src[k];
     m.color.copy(src.color);
-    if (src.name === 'wing') { m.map = null; m.color.set(0x40425f); }      // 体の背中と同じ色
     m.emissive.copy(src.emissive);
     if (m.map) m.map.anisotropy = 4;
     if (m.normalMap) m.normalScale.copy(src.normalScale);
@@ -198,10 +202,10 @@ export class Avatar {
   }
 
   /** 羽(手)。毎回、肩から鍵盤までの曲線に沿って形を作り直す */
-  wing() {
+  wing(tall) {
     const g = new THREE.BufferGeometry(), n = RINGS * SEG, uv = [], index = [];
     for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEG; j++) {
-      uv.push(Math.abs(j / SEG * 2 - 1), 1 - i / (RINGS - 1));
+      uv.push(.03 + .06 * Math.abs(j / SEG * 2 - 1), tall(.80 - .55 * i / (RINGS - 1)));
       if (i < RINGS - 1) { const a = i * SEG + j, b = i * SEG + (j + 1) % SEG; index.push(a, a + SEG, b, b, a + SEG, b + SEG); }
     }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -380,7 +384,12 @@ export class Avatar {
         const g = j / SEG * Math.PI * 2, x = Math.cos(g), y = Math.sin(g), at = i * SEG + j;
         pos.setXYZ(at, P.x + F.x * x * w + N.x * y * k, P.y + F.y * x * w + N.y * y * k, P.z + F.z * x * w + N.z * y * k);
         const nx = x * k, ny = y * w, len = Math.hypot(nx, ny) || 1, tip = u > .9 ? (u - .9) * 7 : 0;
-        nor.setXYZ(at, (F.x * nx + N.x * ny) / len + D.x * tip, (F.y * nx + N.y * ny) / len + D.y * tip, (F.z * nx + N.z * ny) / len + D.z * tip);
+        let ax = (F.x * nx + N.x * ny) / len + D.x * tip, ay = (F.y * nx + N.y * ny) / len + D.y * tip, az = (F.z * nx + N.z * ny) / len + D.z * tip;
+        if (this.rested && ax * side > 0) {          // たらした羽の外側は、体の丸みと同じ向きの光を受ける
+          const x = pos.getX(at), z = pos.getZ(at), r = Math.hypot(x, z) || 1, q = .85 * (1 - ramp(.05, .5, this.lift));
+          ax += (x / r - ax) * q; ay *= 1 - q; az += (z / r - az) * q;
+        }
+        nor.setXYZ(at, ax, ay, az);
       }
     }
     pos.needsUpdate = nor.needsUpdate = true;
