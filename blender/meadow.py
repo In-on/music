@@ -108,6 +108,7 @@ class Mesh:
 
 
 OBJ = {}
+STEP_FLIP = True
 def model(f): OBJ[f.__name__] = f; return f
 
 
@@ -186,11 +187,30 @@ def log(m, p, q, r, seed, seg=28, cut=None, moss=.8, tile=.7):
 
 @model
 def steps():
-    """舞台の階段。前は -y。上の段ほど奥。舞台の縁に少し食い込む"""
-    m = Mesh('steps')
-    for i, (top, y, w) in enumerate(((-.60, -1.22, 2.3), (-.40, -.80, 2.15), (-.20, -.38, 2.0))):
-        r = .30; log(m, (-w / 2, y, top - .09), (w / 2, y, top - .09 + .004), r, i * 3.1, seg=36, cut=.09, moss=.7)
-        for x in (-w * .36, w * .36): log(m, (x, y + .24, top - .34), (x + .01, y - .20, top - .34), .13, i + x, seg=14, moss=.9)
+    """舞台の階段。切り株の根が張り出して段になった形。原点は切り株の上の面の中心。寸法は src/land.js の STAIRS と揃える"""
+    m = Mesh('steps'); R = 3.35; A = .23; S = 64; T = 11; K = 12
+    for k, (top, d, half) in enumerate(((-.60, 1.34, .40), (-.40, .90, .355), (-.20, .46, .31))):
+        def edge(t): return R + d * max(0, 1 - abs(t) ** 3.2) ** .5 + (n3(t * 2.6 + k * 5, k, 1) * .075 + n3(t * 7 + k * 3, k, 4) * .03) * (1 - t ** 4)
+        def spot(t, r): a = A + t * half; return math.sin(a) * r, -math.cos(a) * r
+        def lift(x, y): return n3(x + k * 3, y, k, 1.1) * .030 + n3(x, y, k + 5, 3.4) * .010      # 踏み面のゆるいでこぼこ
+        face = []; side = []
+        for i in range(T + 1):
+            f = [0, .15, .32, .48, .62, .74, .84, .91, .955, .982, .995, 1][i]; row = []
+            for j in range(S + 1):
+                t = -1 + 2 * j / S; e = edge(t); r = 2.95 + (e - 2.95) * f; x, y = spot(t, r); back = sm(.0, .20, r - (R + [.90, .46, 0][k]))
+                z = top + lift(x, y) - .045 * sm(.90, 1, f) ** 1.7 - .012 * math.exp(-(t / .5) ** 2)
+                moss = max(sm(.86, 1, f + n3(x, y, 2, 2) * .12) * .62, (1 - back) * .55 * (.5 + n3(x, y, 7, 3)), sm(.72, 1, abs(t)) * .8)
+                row.append(m.vert((x, y, z), (.5 + x / 9.8, .5 + y / 9.8), ((.50 + .50 * back) * (1 - .25 * sm(.95, 1, f)), min(1, moss), .5 + .5 * n3(x, y, 3, .7))))
+            face.append(row)
+        for i in range(K + 1):
+            q = i / K; row = []
+            for j in range(S + 1):
+                t = -1 + 2 * j / S; e = edge(t); a = A + t * half; z = top - .045 - q * (1.25 + top); g = abs(noise.noise(V((a * 9, k * 3, z * .8)))) + .5 * abs(noise.noise(V((a * 21, k, z * 1.7)))); h = 1 - math.exp(-g * 3.2)
+                flare = .20 * sm(.25, 1, q) * (1 + 1.3 * max(0, n3(a * 5, k, 2))) + .05 * math.sin(math.pi * min(1, q * 2)); r = e + (0 if i == 0 else (h - .7) * .075 + flare); x, y = math.sin(a) * r, -math.cos(a) * r
+                if i == 0: z = m.v[face[-1][j]][2]
+                row.append(m.vert((x, y, z), (a * 3.7 / 1.1, z / 1.1), (.42 + .56 * h, min(1, .75 * sm(.1, .7, n3(a * 6, z * 3, k) + .35 * q) + .5 * sm(.75, 1, abs(t))), .5 + .5 * n3(x, y, z, 1))))
+            side.append(row)
+        m.grid(face, 'rings', flip=STEP_FLIP); m.grid(side, 'bark', flip=STEP_FLIP)
     return m.make()
 
 
@@ -399,7 +419,7 @@ def leafy(m, blobs, cards, size, rnd, core=True, dense=1.):
         if core:                                              # すき間から向こうが見えないようにする暗い芯
             b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=1 if cards <= 100 else 2, radius=1)
             at = len(m.v)
-            for v in b.verts: d = v.co.normalized(); m.vert(c + V((d.x * s.x, d.y * s.y, d.z * s.z)) * (.74 + .08 * n3(d.x + k, d.y, d.z, 2)), (.5, .5), (.30, .40, .16), (d + (c - mid).normalized() * .6 + V((0, 0, .3))).normalized())
+            for v in b.verts: d = v.co.normalized(); m.vert(c + V((d.x * s.x, d.y * s.y, d.z * s.z)) * (.68 + .10 * n3(d.x + k, d.y, d.z, 2)), (.5, .5), (.30, .40, .16), (d + (c - mid).normalized() * .6 + V((0, 0, .3))).normalized())
             for f in b.faces: m.face([at + v.index for v in f.verts], 'core')
             b.free()
         made = tries = 0
@@ -435,13 +455,13 @@ def tree(name, seed, height, trunk, limbs, spread, cards, size, puff, base=.32, 
 
 
 @model
-def oak(): return tree('oak', 4, 9.4, .62, 10, 4.7, 2300, .80, 1.62, base=.36, seg=22, lean=.5)
+def oak(): return tree('oak', 4, 9.4, .62, 10, 4.7, 4300, .80, 1.62, base=.36, seg=22, lean=.5)
 @model
-def tree_a(): return tree('tree_a', 9, 7.6, .34, 8, 2.7, 900, .86, 1.36, seg=12)
+def tree_a(): return tree('tree_a', 9, 7.6, .34, 8, 2.7, 1900, .82, 1.36, seg=12)
 @model
-def tree_b(): return tree('tree_b', 17, 6.4, .30, 7, 2.5, 760, .84, 1.30, base=.28, seg=11)
+def tree_b(): return tree('tree_b', 17, 6.4, .30, 7, 2.5, 1650, .80, 1.30, base=.28, seg=11)
 @model
-def tree_c(): return tree('tree_c', 31, 9.0, .32, 9, 2.1, 860, .86, 1.24, base=.26, seg=11, flat=.85)
+def tree_c(): return tree('tree_c', 31, 9.0, .32, 9, 2.1, 1800, .82, 1.24, base=.26, seg=11, flat=.85)
 
 
 def far(name, seed, h, w, cards):
@@ -459,7 +479,7 @@ def far_b(): return far('far_b', 6, 9.0, 2.0, 95)
 
 @model
 def bush():
-    m = Mesh('bush'); r = random.Random(12); leafy(m, [(V((0, 0, .32)), V((.62, .58, .46))), (V((.52, .15, .22)), V((.42, .42, .34))), (V((-.45, .22, .20)), V((.44, .4, .32))), (V((.05, -.42, .16)), V((.42, .36, .28)))], 190, .42, r); return m.make()
+    m = Mesh('bush'); r = random.Random(12); leafy(m, [(V((0, 0, .32)), V((.62, .58, .46))), (V((.52, .15, .22)), V((.42, .42, .34))), (V((-.45, .22, .20)), V((.44, .4, .32))), (V((.05, -.42, .16)), V((.42, .36, .28)))], 300, .40, r); return m.make()
 
 
 # ---------- 草花。色は頂点の色 ----------

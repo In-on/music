@@ -66,6 +66,16 @@ for (const d of DREAMS) {
   ok('音の復帰: ほかのアプリから戻ったスマホでは、指を離したときに作り直す', opened === 1 && (s.wake(true), opened === 2) && !s.stale);
   s.wake(true);
   ok('音の復帰: 作り直しは1回だけ', opened === 2);
+  { // 閉じたら止まり、閉じている間は動き出さない
+    const q = new PianoSound(), had = globalThis.document; let state = 'running';
+    q.ctx = { get state() { return state; }, currentTime: 1, suspend: async () => { state = 'suspended'; }, resume: async () => { state = 'running'; } };
+    globalThis.document = { hidden: true };
+    q.sleep(); q.wake(); q.start();
+    ok('閉じると音が止まり、閉じている間は動き出さない', state === 'suspended');
+    globalThis.document = { hidden: false }; q.wake();
+    ok('戻ると、また鳴る', state === 'running');
+    if (had === undefined) delete globalThis.document; else globalThis.document = had;
+  }
   const f = new PianoSound();
   let made = 0;
   f.open = () => { made++; f.ctx = { state: 'running', currentTime: 0, resume: async () => {} }; };

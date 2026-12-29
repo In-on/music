@@ -112,6 +112,18 @@ export class Steps {
     src.start(when);
   }
 
+  /** 跳ぶときの「ぴょんっ」と、着地の「ぽふっ」。足音より少しだけはっきり鳴らす */
+  spring(floor, up, force = 1) {
+    const { ctx } = this.sound;
+    this.play(floor, up ? 1.3 : 1.7 * force);
+    if (!ctx || !this.bus) return;
+    const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(), long = up ? .15 : .13;
+    o.type = up ? 'triangle' : 'sine';
+    o.frequency.setValueAtTime(up ? 330 : 260, t); o.frequency.exponentialRampToValueAtTime(up ? 720 : 125, t + long * .8);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(up ? .055 : .10 * force, t + .012); g.gain.exponentialRampToValueAtTime(.0005, t + long);
+    o.connect(g).connect(this.bus); o.start(t); o.stop(t + long + .02);
+  }
+
   /** moved はこの間に実際に進んだ距離。壁に当たって進めない間は鳴らない */
   update(dt, pos, moved, floor = floorAt(pos)) {
     const v = moved / Math.max(dt, .001);

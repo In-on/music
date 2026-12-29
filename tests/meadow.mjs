@@ -1,7 +1,7 @@
 // 音楽の草原の歩行テスト: node tests/meadow.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { BIG, C, GATE, REACH, STUMP, TOP, height, plan, streamAway } from '../src/land.js';
+import { BIG, C, GATE, REACH, STUMP, TOP, height, plan, streamAway, unturn } from '../src/land.js';
 import { Walker } from '../src/walker.js';
 
 const L = JSON.parse(readFileSync(new URL('../public/assets/layout.json', import.meta.url)));
@@ -17,12 +17,16 @@ let p = go(start(.8, 8, 0), 3.2);
 ok('階段で舞台に上がれる', Math.abs(p.pos.y - TOP) < .01 && Math.hypot(p.pos.x - C.x, p.pos.z - C.z) < STUMP, at(p));
 p = go(start(-2.6, 6, 0), 3);
 ok('階段でない所からは、歩いて舞台に上がれない', p.pos.y < 0, at(p));
-p = go(start(-1.4, 2.7, 0, TOP), 4, true);
-ok('ピアノとその椅子をすり抜けない', p.pos.z - C.z > .3 || Math.abs(p.pos.x + 1) > .6, at(p));
-p = go(start(2, -1.5, -Math.PI / 2, TOP), 3);
+let into = 0;
+for (let a = 0; a < 24; a++) { const t = a / 12 * Math.PI, q = start(Math.sin(t) * 2.9, Math.cos(t) * 2.9, t, TOP); go(q, 3, true, (w) => { const [x, z] = unturn(w.pos.x, w.pos.z); if (w.pos.y < 1 && boxes.some((b) => b.y1 > w.pos.y + .3 && x > b.x0 && x < b.x1 && z > b.z0 && z < b.z1)) into++; }); }
+ok('どこから歩いても、ピアノとその椅子をすり抜けない', into === 0, into);
+p = go(start(2.6, -1.5, -Math.PI / 2, TOP), 3);
 ok('舞台の縁から草原へ下りられる', p.pos.y < 0 && !p.air, at(p));
 p = start(0, 14, 0); let high = 0; p.jump(); for (let i = 0; i < 90; i++) { p.update(1 / 60, 0, 0); high = Math.max(high, p.pos.y - height(p.pos.x, p.pos.z)); }
 ok('跳べて、着地する', high > .5 && high < 1 && !p.air, high.toFixed(2));
+// 走りながら、いつ押しても跳ぶ
+let hops = 0; for (let k = 0; k < 40; k++) { const q = go(start(-6, 6, 2.2 + k), .5 + k * .013, true); q.jump(); go(q, .25, true); if (q.hopped) hops++; }
+ok('走りながら跳べる', hops === 40, hops);
 p = go(start(-.6, 9, Math.atan2(-.6 - GATE.u, 9 - GATE.w)), 2.2);
 ok('ホールへの門まで行ける', Math.hypot(p.pos.x - C.x - GATE.u, p.pos.z - C.z - GATE.w) < 1.9, at(p));
 p = go(start(-3, 12, Math.PI), 5, true);

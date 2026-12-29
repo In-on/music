@@ -271,16 +271,16 @@ export class Avatar {
     if (w.landed) { this.land = Math.min(1, w.landed / 4.5); w.landed = 0; }
     this.blink -= dt; if (this.blink < -.14) this.blink = 1.8 + Math.random() * 3.2;
     this.lid += ((this.blink < 0 ? 1 : 0) - this.lid) * (1 - Math.exp(-dt * 34));
-    this.lean.to = s * .13 * go; this.lean.update(dt);
+    this.lean.to = s * (.19 + .05 * fast) * go; this.lean.update(dt);
     this.ball.to = this.ball2.to = -this.lean.x; if (go > .5) { this.ball.kick(s * dt * 9, 4); this.ball2.kick(-s * dt * 9, 4); } this.ball.update(dt); this.ball2.update(dt);
-    const hop = Math.abs(Math.cos(this.legs)) * .035 * go, squash = 1 - this.land * .10 + this.lift * .03;
+    const hop = Math.abs(Math.cos(this.legs)) * (.045 + .02 * fast) * go, squash = 1 - this.land * .10 + this.lift * .03;
     this.root.position.set(w.pos.x, w.pos.y + hop * BIG, w.pos.z);
     this.root.rotation.set(0, w.face, 0);
     const size = SIZE * BIG; this.root.scale.set(size / Math.sqrt(squash), size * squash, size / Math.sqrt(squash));
     const hip = b('hip'), chest = b('chest'), head = b('head');
-    hip.position.set(this.rest.hip[0], this.rest.hip[1], this.rest.hip[2]);
-    hip.rotation.set(.05 * go + .16 * fast, s * .10 * go, this.lean.x);
-    chest.rotation.set(.04 * go + .02 * Math.sin(t * 1.5), -s * .07 * go, -this.lean.x * .35);
+    hip.position.set(this.rest.hip[0] - s * .035 * go, this.rest.hip[1], this.rest.hip[2]);      // 体重をのせた足の方へ、腰ごとゆれる
+    hip.rotation.set(.04 * go + .15 * fast, s * .17 * go, this.lean.x);
+    chest.rotation.set(.04 * go + .02 * Math.sin(t * 1.5), -s * .11 * go, -this.lean.x * .30);
     chest.scale.setScalar(1 + Math.sin(t * 1.5) * .006);
     head.rotation.set(-.07 * go - .12 * fast - .12 * this.lift + (1 - go) * .03 * Math.sin(t * .7), (1 - go) * .32 * Math.sin(t * .45) * Math.sin(t * .17), -this.lean.x * .6 + (1 - go) * .05 * Math.sin(t * .6), 'YXZ');
     b('tail').rotation.set(.12 * go + .18 * this.lift, 0, -this.lean.x * .8);
@@ -289,8 +289,11 @@ export class Avatar {
     for (const n of ['eyeL', 'eyeR']) b(n).scale.set(1 + this.lid * .06, 1 - this.lid * .90, 1);
     this.root.updateMatrixWorld(true);
     this.unroot.copy(this.root.matrixWorld).invert();
+    // 走ると羽を横へ広げてパタパタ、跳んでいる間はもっと速く羽ばたく
+    const wide = Math.max(this.lift, fast * .72), flap = Math.sin(this.legs * 2) * .15 * fast * (1 - this.lift) + Math.sin(t * 34) * .10 * this.lift;
+    this.spread = wide;
     this.hands.forEach((h, i) => {                       // 羽の先。[横, 高さ, 前後]。首元から体に沿って下へたらし、跳ぶと横へ上がる
-      const e = -h.side, sw = s * e * go; this.rested = [e * (.56 + .05 * go + .30 * this.lift + .05 * fast + .008 * Math.sin(t * 1.5)), .25 + .02 * go + .34 * this.lift, .03 + sw * .13 - .12 * fast];
+      const e = -h.side, sw = s * e * go; this.rested = [e * (.56 + .05 * go + .30 * wide - .25 * Math.abs(flap) + .008 * Math.sin(t * 1.5)), .25 + .02 * go + .34 * wide + flap * 1.35, .03 + sw * .13 * (1 - fast * .6) - .08 * fast];
       this.reach(h, this.wings[i], chest);
     });
     this.rested = null;
@@ -386,7 +389,7 @@ export class Avatar {
         const nx = x * k, ny = y * w, len = Math.hypot(nx, ny) || 1, tip = u > .9 ? (u - .9) * 7 : 0;
         let ax = (F.x * nx + N.x * ny) / len + D.x * tip, ay = (F.y * nx + N.y * ny) / len + D.y * tip, az = (F.z * nx + N.z * ny) / len + D.z * tip;
         if (this.rested && ax * side > 0) {          // たらした羽の外側は、体の丸みと同じ向きの光を受ける
-          const x = pos.getX(at), z = pos.getZ(at), r = Math.hypot(x, z) || 1, q = .85 * (1 - ramp(.05, .5, this.lift));
+          const x = pos.getX(at), z = pos.getZ(at), r = Math.hypot(x, z) || 1, q = .85 * (1 - ramp(.05, .5, this.spread));
           ax += (x / r - ax) * q; ay *= 1 - q; az += (z / r - az) * q;
         }
         nor.setXYZ(at, ax, ay, az);

@@ -1,4 +1,4 @@
-import { C, REACH, STUMP, TOP, WATER, height as land } from './land.js';
+import { C, REACH, STUMP, TOP, WATER, height as land, turn, unturn } from './land.js';
 
 // 草原を三人称で歩く。地形の高さと、丸や四角の当たり判定だけを相手にする。player.js と同じ使い方ができる
 const RADIUS = .27, STEP = .24, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.3, FALL = 12.5;
@@ -10,7 +10,7 @@ export class Walker {
     this.pos = { x: spawn[0], y: 0, z: spawn[1] };
     this.pos.y = this.floor();
     this.vel = { x: 0, z: 0 };
-    this.fall = 0; this.air = false;
+    this.fall = 0; this.air = false; this.wish = 0; this.aloft = 0;
     this.yaw = yaw; this.pitch = -.07;             // カメラの向き
     this.face = yaw + Math.PI;                     // 体の向き(模型は +z が顔)
     this.zoom = this.want = 5; this.reach = 5; this.eye = this.pos.y;
@@ -20,16 +20,18 @@ export class Walker {
   look(dx, dy) { this.yaw -= dx; this.pitch = Math.max(-1.2, Math.min(.42, this.pitch - dy)); }
   /** k が1より小さいと近づく */
   dolly(k) { this.want = Math.max(NEAR, Math.min(FAR, this.want * k)); }
-  jump() { if (this.air) return false; this.fall = -JUMP; this.air = true; return true; }
+  /** 跳ぶ。着地の直前や、段差で足が浮いた直後に押しても、ちゃんと跳ぶ */
+  jump() { this.wish = .16; }
 
-  teleport(x, y, z) { Object.assign(this.pos, { x, y, z }); this.vel.x = this.vel.z = this.fall = this.speed = 0; this.air = false; this.eye = y; }
+  teleport(x, y, z) { Object.assign(this.pos, { x, y, z }); this.vel.x = this.vel.z = this.fall = this.speed = this.wish = 0; this.air = false; this.eye = y; }
 
   /** 足もとの高さ */
   floor(p = this.pos) {
     let g = land(p.x, p.z);
     for (const b of this.solids) {
       if (b.y1 > p.y + STEP || b.y1 < g) continue;
-      if (b.box ? p.x > b.x0 - .06 && p.x < b.x1 + .06 && p.z > b.z0 - .06 && p.z < b.z1 + .06 : (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < (b.r + .04) ** 2) g = b.y1;
+      const [x, z] = b.box ? unturn(p.x, p.z) : [p.x, p.z];
+      if (b.box ? x > b.x0 - .06 && x < b.x1 + .06 && z > b.z0 - .06 && z < b.z1 + .06 : (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < (b.r + .04) ** 2) g = b.y1;
     }
     return g;
   }
@@ -40,15 +42,16 @@ export class Walker {
       let hit = false;
       for (const b of this.solids) {
         if (b.y1 <= p.y + STEP || b.y0 >= p.y + BODY) continue;
-        let cx, cz, r = RADIUS;
-        if (b.box) { cx = Math.max(b.x0, Math.min(p.x, b.x1)); cz = Math.max(b.z0, Math.min(p.z, b.z1)); } else { cx = b.x; cz = b.z; r += b.r; }
-        const dx = p.x - cx, dz = p.z - cz, d = Math.hypot(dx, dz);
+        let cx, cz, r = RADIUS, [x, z] = b.box ? unturn(p.x, p.z) : [p.x, p.z];      // 四角はピアノと椅子。ピアノと同じ向きにして比べる
+        if (b.box) { cx = Math.max(b.x0, Math.min(x, b.x1)); cz = Math.max(b.z0, Math.min(z, b.z1)); } else { cx = b.x; cz = b.z; r += b.r; }
+        const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
         if (d >= r) continue;
         hit = true;
-        if (d > 1e-6) { p.x = cx + dx / d * r; p.z = cz + dz / d * r; } else if (b.box) {
-          const e = [p.x - b.x0, b.x1 - p.x, p.z - b.z0, b.z1 - p.z], m = e.indexOf(Math.min(...e));
-          if (m === 0) p.x = b.x0 - r; else if (m === 1) p.x = b.x1 + r; else if (m === 2) p.z = b.z0 - r; else p.z = b.z1 + r;
-        } else p.x += r;
+        if (d > 1e-6) { x = cx + dx / d * r; z = cz + dz / d * r; } else if (b.box) {
+          const e = [x - b.x0, b.x1 - x, z - b.z0, b.z1 - z], m = e.indexOf(Math.min(...e));
+          if (m === 0) x = b.x0 - r; else if (m === 1) x = b.x1 + r; else if (m === 2) z = b.z0 - r; else z = b.z1 + r;
+        } else x += r;
+        [p.x, p.z] = b.box ? turn(x, z) : [x, z];
       }
       if (!hit) break;
     }
@@ -58,6 +61,10 @@ export class Walker {
   }
 
   update(dt, mx, mz, run) {
+    if (this.wish > 0) {
+      if (!this.air || (this.fall > 0 && this.aloft < .14)) { this.fall = -JUMP; this.air = this.hopped = true; this.wish = 0; this.aloft = 9; } else this.wish -= dt;
+    }
+    this.aloft = this.air ? this.aloft + dt : 0;
     const len = Math.hypot(mx, mz);
     if (len > 1) { mx /= len; mz /= len; }
     const top = (run ? RUN : WALK), s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = 1 - Math.exp(-dt * (this.air ? 3 : 10)), old = { ...this.pos };

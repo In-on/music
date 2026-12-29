@@ -5,6 +5,14 @@ export const TOP = .5, GROUND = -.3, WATER = -.62;   // 舞台の上、草原、
 export const STUMP = 3.35, REACH = 17, LIVE = 23.5;  // 舞台の半径、歩ける広さ(柵の少し外)、そのまま描く広さ(外は、ぼかした1枚の景色)
 export const BIG = 1.4;                          // 草原でのピアノとペンギンの大きさ(ホールの何倍か)。舞台の中心から広げる
 
+export const FACE = 50 * Math.PI / 180;          // 草原でのピアノの向き。階段から見て斜め横になるように、ホールの向きから回す
+/** ピアノといっしょに回った物を、回す前の向きに戻す / 回す */
+export const unturn = (x, z) => { const s = Math.sin(FACE), c = Math.cos(FACE), u = x - C.x, w = z - C.z; return [C.x + u * c - w * s, C.z + u * s + w * c]; };
+export const turn = (x, z) => { const s = Math.sin(FACE), c = Math.cos(FACE), u = x - C.x, w = z - C.z; return [C.x + u * c + w * s, C.z - u * s + w * c]; };
+// 階段。切り株の根が張り出したような、弓なりの3段。[上の面の高さ, 張り出し, 半分の開き(角度)]。blender/meadow.py の steps と揃える
+export const STAIRS = { a: .23, steps: [[-.60, 1.34, .40], [-.40, .90, .355], [-.20, .46, .31]] };
+export const stairEdge = ([, d], t) => STUMP + d * Math.max(0, 1 - Math.abs(t) ** 3.2) ** .5;
+
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const mix = (a, b, t) => a + (b - a) * t;
 export function random(seed) { let s = seed >>> 0; return () => { s = (s + 0x6D2B79F5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -70,7 +78,7 @@ export function height(x, z) {
 export function ground(x, z) {
   const u = x - C.x, w = z - C.z, r = Math.hypot(u, w), rough = (noise(u * 1.7, w * 1.7) - .5) * .7 + (noise(u * 5, w * 5) - .5) * .3;
   const path = (1 - smooth(.35, .95, pathAway(u, w) + rough)) * .92, d = streamAway(u, w), wet = 1 - smooth(1.0, 2.1, d + rough * .6), wood = smooth(18, 25, r + rough * 4 + 4 * (noise(u * .15, w * .15) - .5));
-  const lawn = Math.min(1, smooth(.0, .45, 1 - path - .3)) * (1 - smooth(.35, .8, wet)) * (r < STUMP + .45 ? 0 : 1) * (1 - .55 * wood);
+  const lawn = Math.min(1, smooth(.0, .45, 1 - path - .3)) * (1 - smooth(.35, .8, wet)) * (r < STUMP + .45 || (r < STUMP + 1.5 && Math.abs(Math.atan2(u, w) - STAIRS.a) < .42) ? 0 : 1) * (1 - .55 * wood);
   return { path, wet, wood, lawn };
 }
 
@@ -90,9 +98,9 @@ export function plan() {
 
   // 舞台と階段
   put('stump', 0, 0, { y: TOP, turn: 0 });
-  put('steps', .8, STUMP + .05, { y: TOP, turn: 0 });
+  put('steps', 0, 0, { y: TOP, turn: 0 });
   solids.push({ x: C.x, z: C.z, r: STUMP - .02, y0: -2, y1: TOP });
-  for (const [top, w, half] of [[-.60, 1.22, 1.15], [-.40, .80, 1.07], [-.20, .38, 1.0]]) solids.push({ box: true, x0: C.x + .8 - half, x1: C.x + .8 + half, z0: C.z + STUMP + .05 + w - .29, z1: C.z + STUMP + .05 + w + .29, y0: -2, y1: TOP + top });
+  for (const step of STAIRS.steps) for (let t = -.92; t < .93; t += .115) { const r = stairEdge(step, t) - .28, a = STAIRS.a + t * step[2], [x, z] = at(Math.sin(a) * r, Math.cos(a) * r); solids.push({ x, z, r: .28, y0: -2, y1: TOP + step[0] }); }
   // 大きな木。舞台の左手前と右、奥
   for (const [u, w, size, turn] of [[-9.2, 1.6, 1.12, 2.2], [13.8, -4.6, .98, .4], [-17.6, -13, 1.05, 4], [9, 20.3, 1, 1.2], [29.5, 14, 1.05, 5.2]]) put('oak', u, w, { size, turn, r: .72, room: 3.2, sink: .1 });
   // 灯り。light は、まわりを照らす光を置くか
