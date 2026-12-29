@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { C, GROUND, LIVE } from './land.js';
 
 // 音楽の草原の材質と空。風、苔、葉の透け、ランタンの灯りを、three.js の材質に足して作る
-export const LAMPS = 10;
+export const LAMPS = 11;
 // 霧を、奥行きではなく距離で付ける。景色を6面に写したとき、面の境目が出ないようにするため
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = length( mvPosition.xyz );\n#endif';
 /** 全部の材質で共有する値。ここを変えると、草原全体に効く */
@@ -69,7 +69,7 @@ export function dress(m, { wind = 0, moss, leaf = 0, round = false, ground = fal
           mat4 place = modelMatrix;
         #endif
         vWorld = ( place * vec4( transformed, 1. ) ).xyz;
-        ${wind ? `{ vec3 w = breeze( vWorld ) * ${wind === 'tree' ? '( .010 + .0045 * transformed.y ) ' : 'transformed.y * max( 0., transformed.y ) * 1.1 '};
+        ${wind ? `{ vec3 w = breeze( vWorld ) * ${wind === 'tree' ? '( .010 + .0045 * transformed.y ) ' : wind === 'reed' ? 'transformed.y * max( 0., transformed.y ) * .16 ' : 'transformed.y * max( 0., transformed.y ) * 1.1 '};
           ${wind === 'tree' ? 'w += .022 * sin( uTime * vec3( 2.1, 2.7, 1.9 ) + vWorld.yzx * 3.1 );' : ''}
           mat3 r = mat3( place ); transformed += transpose( r ) * w / dot( r[ 0 ], r[ 0 ] ); }` : ''}`);
     sh.vertexShader = v;

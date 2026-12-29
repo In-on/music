@@ -9,7 +9,10 @@ import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
 import { Key } from './keys.js';
-import { C, FACE, FURNITURE, GATE, HOME as TREE, ROOM, STUMP, height, pathAway } from './land.js';
+import { Bag } from './angling.js';
+import { Fishing } from './fishing.js';
+import { Phone } from './phone.js';
+import { C, DOCK, FACE, FURNITURE, GATE, HOME as TREE, LAKE, ROOM, STUMP, WATER, height, lakeAway, pathAway } from './land.js';
 import { Meadow } from './meadow.js';
 import { MySongs, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
@@ -527,7 +530,7 @@ async function boot() {
     if (contest) setLayout('full', false); else setLayout(layoutName);
     panel(contest ? 'dreams' : null);
     $('play').hidden = false;
-    $('corner').hidden = $('compose').hidden = $('jump').hidden = true;
+    $('corner').hidden = $('compose').hidden = $('jump').hidden = $('phone').hidden = true;
     if (!contest) note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
@@ -560,6 +563,7 @@ async function boot() {
     $('play').hidden = $('result').hidden = true;
     $('corner').hidden = false;
     $('compose').hidden = !!contest;
+    $('phone').hidden = false;
     showPlace();
     resize();
   }
@@ -569,21 +573,74 @@ async function boot() {
     else if (target === 'tree') travel('den');
     else if (target === 'out') travel('meadow');
     else if (target === 'piano') sit();
+    else if (target === 'lake') angle();
   }
 
   // ---- 草原と音楽ホールの行き来 ----
+  // ---------- 妄想の湖での釣り ----------
+  const bag = new Bag(store);
+  const fishing = new Fishing({ meadow, avatar, walker, sound, bag, phone, closed: () => {
+    for (const id of ['corner', 'compose', 'phone']) $(id).hidden = false;
+    showPlace();
+    if (!phone) input.lock();
+  } });
+  function angle() {
+    if (fishing.on || busy || contest) return;
+    input.unlock(); input.reset(); $('note').classList.remove('on');
+    for (const id of ['corner', 'compose', 'phone', 'jump', 'act']) $(id).hidden = true;
+    $('area').classList.remove('on');
+    fishing.enter();
+  }
+  // 湖に近づいたら、場所の名前を出す
+  let nearLake = false, areaTimer;
+  function areas() {
+    const d = place === 'meadow' && !piano.active ? lakeAway(player.pos.x - C.x, player.pos.z - C.z) : 99;
+    if (!nearLake && d < 2) {
+      nearLake = true;
+      const [name, about] = $('area').children; name.textContent = LAKE.name; about.textContent = LAKE.about;
+      $('area').classList.add('on'); clearTimeout(areaTimer); areaTimer = setTimeout(() => $('area').classList.remove('on'), 3600);
+    } else if (nearLake && d > 5) nearLake = false;
+  }
+
+  // ---------- スマホ ----------
+  // 行き先。[名前の id, 名前, 説明]。草原の中は、立つ場所と向き(舞台の中心から 右・手前)で決める
+  const SPOTS = {
+    piano: () => [1.6, 8.4, .20], lake: () => [DOCK.u + Math.sin(DOCK.turn) * 2.3 + .5, DOCK.w + Math.cos(DOCK.turn) * 2.0, DOCK.turn + .12],
+    tree: () => [TREE.u + Math.sin(TREE.turn) * 5, TREE.w + Math.cos(TREE.turn) * 5, TREE.turn],
+  };
+  const mobile = new Phone({ button: $('phone'), root: $('mobile'), bag, phone, on: {
+    spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ['hall', '音楽ホール', '客席と舞台のある建物']],
+    here: () => (place === 'meadow' ? null : place),
+    go: async (to) => {
+      if (to === 'den' || to === 'hall') { travel(to); return; }
+      if (busy) return;
+      if (place !== 'meadow') { await travel('meadow', () => jumpTo(to)); return; }
+      busy = true; $('veil').textContent = '';
+      await veil(true); jumpTo(to); busy = false; await veil(false);
+    },
+    hours: () => Object.entries(HOURS).map(([id, h]) => [id, h.name]), hour: () => meadow.hour, setHour,
+    compose: () => compose(),
+    opened: () => { input.unlock(); input.reset(); input.enabled = false; $('note').classList.remove('on'); },
+    closed: () => { input.enabled = true; if (!phone) input.lock(); },
+  } });
+  fishing.caught = (first) => { if (first) mobile.news(); };
+  function jumpTo(id) {
+    const [u, w, yaw] = SPOTS[id](), x = C.x + u, z = C.z + w;
+    walker.teleport(x, height(x, z), z); walker.yaw = yaw; walker.face = yaw + Math.PI; walker.pitch = -.10; walker.reach = 3;
+  }
+
   const veil = (on) => new Promise((ok) => { $('veil').classList.toggle('on', on); setTimeout(ok, 420); });
   function showPlace() {
     const out = place === 'meadow';
     $('contest').hidden = place !== 'hall';
-    $('travel').textContent = out ? '♪ 音楽ホールへ' : place === 'den' ? '外へ出る' : '草原へもどる';
-    $('hour').hidden = !out;
-    $('hour').textContent = `${{ day: '☀', dusk: '◐', night: '☾' }[meadow.hour]} ${HOURS[meadow.hour].name}`;
+    $('travel').hidden = out;                      // 草原からの移動は、スマホで選ぶ
+    $('travel').textContent = place === 'den' ? '外へ出る' : '草原へもどる';
     $('jump').hidden = place === 'hall' || !phone;
   }
   let busy = false, den = null, nook = null;
-  async function travel(to) {
-    if (busy || piano.active || to === place) return;
+  /** arrive は、着いて画面が明ける前にすること */
+  async function travel(to, arrive) {
+    if (busy || piano.active || fishing.on || to === place) return;
     busy = true;
     if (contest) toggleContest();
     input.reset();
@@ -617,6 +674,7 @@ async function boot() {
           const s = Math.sin(TREE.turn), c = Math.cos(TREE.turn), x = C.x + TREE.u + s * 4.4, z = C.z + TREE.w + c * 4.4;
           walker.teleport(x, height(x, z), z); walker.face = TREE.turn; walker.yaw = TREE.turn + Math.PI; walker.pitch = -.12; walker.reach = 2;
         }
+        arrive?.();
       } else if (to === 'den') {
         avatar.settleIn(den.scene, den.scene.environment, true, .8); avatar.follow(nook, den.scene);
         nook.teleport(0, 0, 1.7); nook.yaw = 0; nook.face = Math.PI; nook.pitch = -.16;
@@ -636,44 +694,50 @@ async function boot() {
     busy = false;
     await veil(false);
   }
-  $('travel').addEventListener('click', () => { $('travel').blur(); travel(place === 'meadow' ? 'hall' : 'meadow'); });
+  $('travel').addEventListener('click', () => { $('travel').blur(); travel('meadow'); });
   meadow.onHour = () => { if (place === 'meadow') { outdoors(); renderer.toneMappingExposure = meadow.exposure; } };
-  $('hour').addEventListener('click', async () => {
-    if (busy) return;
+  async function setHour(name) {
+    if (busy || name === meadow.hour) return;
     busy = true;
-    $('hour').blur();
-    const names = Object.keys(HOURS);
     $('veil').textContent = '';
     await veil(true);
-    meadow.setHour(names[(names.indexOf(meadow.hour) + 1) % names.length]);
-    showPlace();
+    if (place === 'den') den.leave();              // 部屋の灯りをいったん戻してから、草原の時間を変える
+    meadow.setHour(name);
+    if (place === 'den') den.enter();
     busy = false;
     await veil(false);
-  });
+  }
   $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); hop(); });
-  function hop() { if (place !== 'hall' && !piano.active && !busy) player.jump(); }
+  function hop() { if (place !== 'hall' && !piano.active && !fishing.on && !busy) player.jump(); }
   /** 草原の足もと。足音の種類に使う */
   function under() {
     if (place === 'den') return Math.hypot(nook.pos.x / 1.12, nook.pos.z + .35) < 1.46 && nook.pos.y < .1 ? 'carpet' : 'stage';
     const { x, y, z } = walker.pos, r = Math.hypot(x - C.x, z - C.z);
+    if (y < WATER - .02) return 'water';
+    if (y > height(x, z) + .06 && Math.hypot(x - C.x - DOCK.u, z - C.z - DOCK.w) < 1.4) return 'stage';      // 桟橋の板
     if (y > .1 && r < STUMP + 1.5) return 'stump';
     return pathAway(x - C.x, z - C.z) < .8 ? 'path' : 'grass';
   }
 
   const input = new Input($('view'), $('stick'), {
     point,
-    look: (x, y) => { if (!piano.active) player.look(x, y); },
+    look: (x, y) => { if (fishing.on) fishing.drag(x, y); else if (!piano.active) player.look(x, y); },
     act,
-    leave: stand,
+    leave: () => { if (fishing.on) fishing.leave(); else stand(); },
     blur: () => {
       // お手本はやめる。自分で弾いている曲は、戻ってから続きを弾ける
       if ((guide.song && guide.listen) || gap || (dream.song && dreamListen)) halt(); else if (dream.song) { dream.rest(); judge?.rest(); }
       piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who);
     },
-    playing: () => piano.active,
+    playing: () => piano.active || fishing.on,
     jump: () => hop(),
-    zoom: (k) => { if (place !== 'hall' && !piano.active) player.dolly(k); },
+    zoom: (k) => { if (place !== 'hall' && !piano.active && !fishing.on) player.dolly(k); },
     key: (code, down) => {
+      if (fishing.on) {
+        if (!/^(Space|KeyE|Enter)$/.test(code)) return false;
+        fishing.key(down); return true;
+      }
+      if (code === 'KeyQ' && !piano.active) { if (down && !busy && !$('phone').hidden) mobile.show(); return true; }
       if (!piano.active) {
         if (code !== 'KeyC' || place !== 'hall') return false;
         if (down) toggleContest();
@@ -708,21 +772,25 @@ async function boot() {
   sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); breeze.prepare(); audience?.prepare(sound); };
   // ジャンプの「ぽんっ」は跳んだ瞬間に鳴らす。スマホでは、走っている指があると2本目の指のクリックが届かないため。
   // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
-  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys, #jump') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
+  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys, #jump, #cast') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
   $('act').addEventListener('click', act);
   $('leave').addEventListener('click', stand);
   $('lower').addEventListener('click', () => shift(-1));
   $('higher').addEventListener('click', () => shift(1));
 
+  // スマホを開いている間は input を止めているので、閉じるキーは別に受け取る
+  addEventListener('keydown', (e) => { if (mobile.open && (e.code === 'Escape' || e.code === 'KeyQ')) { e.preventDefault(); e.stopImmediatePropagation(); mobile.close(); } }, true);
+
   function updateTarget() {
+    if (fishing.on) { target = null; $('act').hidden = true; return; }
     const p = player.pos;
     const facing = (x, z) => -Math.sin(player.yaw) * (x - p.x) - Math.cos(player.yaw) * (z - p.z) > 0;
     target = null;
     if (place === 'den') { if (Math.hypot(p.x - ROOM.door[0], p.z - ROOM.door[1]) < 1.25) target = 'out'; } else if (!piano.active) {
       if (piano.near(place === 'meadow' ? meadow.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)) : p) && (place === 'meadow' || facing(layout.piano.x + 0.4, layout.piano.z))) target = 'piano';
-      else if (place === 'meadow') { if (Math.hypot(p.x - C.x - GATE.u, p.z - C.z - GATE.w) < 1.9) target = 'gate'; else if (Math.hypot(p.x - C.x - TREE.u - 2.3 * Math.sin(TREE.turn), p.z - C.z - TREE.w - 2.3 * Math.cos(TREE.turn)) < 1.4) target = 'tree'; } else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
+      else if (place === 'meadow') { if (Math.hypot(p.x - C.x - GATE.u, p.z - C.z - GATE.w) < 1.9) target = 'gate'; else if (Math.hypot(p.x - C.x - TREE.u - 2.3 * Math.sin(TREE.turn), p.z - C.z - TREE.w - 2.3 * Math.cos(TREE.turn)) < 1.4) target = 'tree'; else if (fishing.near(p)) target = 'lake'; } else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
     }
-    const label = target === 'piano' ? 'ピアノを弾く' : target === 'gate' ? '音楽ホールへ入る' : target === 'tree' ? '木の中へ入る' : target === 'out' ? '外へ出る' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
+    const label = target === 'piano' ? 'ピアノを弾く' : target === 'gate' ? '音楽ホールへ入る' : target === 'tree' ? '木の中へ入る' : target === 'out' ? '外へ出る' : target === 'lake' ? '釣りをする' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
     const text = label && (phone ? label : `E　${label}`);
     if ($('act').textContent !== text) $('act').textContent = text;
     $('act').hidden = !label;
@@ -735,7 +803,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, meadow, walker, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, meadow, walker, fishing, mobile, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -761,7 +829,7 @@ async function boot() {
     const dt = Math.min(ms / 1000, 0.05);
     if (started) {
       const a = piano.active ? { x: 0, z: 0 } : input.axes();
-      if (!piano.active) {
+      if (!piano.active && !fishing.on) {
         const { x, z } = player.pos;
         player.update(dt, a.x, a.z, a.run);
         const moved = Math.hypot(player.pos.x - x, player.pos.z - z);
@@ -779,6 +847,7 @@ async function boot() {
         audience.update(dt);
       }
       updateTarget();
+      areas();
       if (ms < 200) avg += (ms - avg) * 0.05;
       if (adapt) tune(dt);
     }
@@ -791,12 +860,13 @@ async function boot() {
       stage.update(dt, camera, avatar.quiet < 4, calm);
       if (out) { meadow.stand.localToWorld(camera.position); camera.quaternion.premultiply(meadow.stand.quaternion); }
       sparkle.update(dt);
-    } else {
+    } else if (fishing.on) fishing.update(dt, camera);
+    else {
       if (out || inside) avatar.update(dt);
       if (!started) walker.yaw = .16 * Math.sin(now / 9000);      // 始まる前は、ゆっくり見わたす
       player.apply(camera, dt);
     }
-    if (out) { meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); renderer.render(meadow.scene, camera); return; }
+    if (out) { fishing.water(dt); meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); renderer.render(meadow.scene, camera); return; }
     if (inside) { den.update(dt, nook); renderer.render(den.scene, camera); return; }
     world.cull(camera.position, door.t === 0);
     renderer.render(scene, camera);

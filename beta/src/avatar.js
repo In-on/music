@@ -279,10 +279,10 @@ export class Avatar {
     const size = SIZE * BIG; this.root.scale.set(size / Math.sqrt(squash), size * squash, size / Math.sqrt(squash));
     const hip = b('hip'), chest = b('chest'), head = b('head');
     hip.position.set(this.rest.hip[0] - s * .035 * go, this.rest.hip[1], this.rest.hip[2]);      // 体重をのせた足の方へ、腰ごとゆれる
-    hip.rotation.set(.04 * go + .15 * fast, s * .17 * go, this.lean.x);
+    hip.rotation.set(.04 * go + .15 * fast + (this.carry?.lean ?? 0), s * .17 * go, this.lean.x);
     chest.rotation.set(.04 * go + .02 * Math.sin(t * 1.5), -s * .11 * go, -this.lean.x * .30);
     chest.scale.setScalar(1 + Math.sin(t * 1.5) * .006);
-    head.rotation.set(-.07 * go - .12 * fast - .12 * this.lift + (1 - go) * .03 * Math.sin(t * .7), (1 - go) * .32 * Math.sin(t * .45) * Math.sin(t * .17), -this.lean.x * .6 + (1 - go) * .05 * Math.sin(t * .6), 'YXZ');
+    head.rotation.set(-.07 * go - .12 * fast - .12 * this.lift + (1 - go) * .03 * Math.sin(t * .7) + (this.carry?.nod ?? 0), (1 - go) * (this.carry ? .06 : .32) * Math.sin(t * .45) * Math.sin(t * .17), -this.lean.x * .6 + (1 - go) * .05 * Math.sin(t * .6), 'YXZ');
     b('tail').rotation.set(.12 * go + .18 * this.lift, 0, -this.lean.x * .8);
     b('ballL').rotation.set(-.04 + this.ball.x * .25, 0, this.ball.x * .8); b('ballR').rotation.set(-.04 + this.ball2.x * .25, 0, this.ball2.x * .8);
     for (const [n, e] of [['footL', 1], ['footR', -1]]) { const f = b(n), q = Math.max(0, Math.cos(this.legs) * e) * go, r = this.rest[n]; f.position.set(r[0], r[1] + q * .10 + this.lift * .02, r[2] + s * e * -.13 * go); f.rotation.set(-q * .35 + this.lift * .55, 0, 0); }
@@ -294,6 +294,7 @@ export class Avatar {
     this.spread = wide;
     this.hands.forEach((h, i) => {                       // 羽の先。[横, 高さ, 前後]。首元から体に沿って下へたらし、跳ぶと横へ上がる
       const e = -h.side, sw = s * e * go; this.rested = [e * (.56 + .05 * go + .30 * wide - .22 * Math.abs(flap) + .008 * Math.sin(t * 1.5)), .25 + .02 * go + .34 * wide + flap * 1.35, .03 + sw * .13 * (1 - fast * .6) - .08 * fast];
+      if (this.carry) this.rested = e > 0 ? this.carry.L : this.carry.R;      // 竿や魚を持つ手
       this.reach(h, this.wings[i], chest);
     });
     this.rested = null;
@@ -370,7 +371,7 @@ export class Avatar {
     // 肩から、ケープのすその下(E)を通って鍵盤へ。E までは体と一緒に動くので、腕がケープを突き抜けない
     const local = (v, x, y, z) => v.set(side * x, y - BONES.chest[1][1], z).applyMatrix4(chest.matrixWorld).applyMatrix4(this.unroot);
     if (this.rested) { local(S, .36, .82, -.01); local(E, .50, .72, .0); } else { local(S, .30, .78, .0); local(E, .47, .68, .15); }
-    if (this.rested) { T.set(...this.rested); C.set(side * (.40 + Math.abs(T.x) * .28), .30 + T.y * .75, .02 + T.z * .4); } else T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
+    if (this.rested) { T.set(...this.rested); C.set(side * (.40 + Math.abs(T.x) * .28), this.carry ? T.y * .80 + .08 : .30 + T.y * .75, this.carry ? T.z * .72 : .02 + T.z * .4); if (this.carry) C.x = side * Math.max(.50, Math.abs(T.x) * 1.1); } else T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
     if (!this.rested) C.set(side * .47 * .55 + T.x * .45, T.y + .07 + h.y.x * .2, E.z + (T.z - E.z) * .52);
     const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
     const press = h.press * .05;
