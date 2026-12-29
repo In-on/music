@@ -1,11 +1,11 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { C, CLIFF, GROUND, MILL, POND, STREAM, WATER, ground, height, plan, random } from './land.js';
-import { HOURS, Sky, air, dress, halo, mirror } from './nature.js';
+import { BIG, C, CLIFF, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, ground, height, plan, random } from './land.js';
+import { Distance, HOURS, Sky, air, dress, halo, mirror } from './nature.js';
 import { ASSETS as BASE, store } from './site.js';
 import { BENCH_EDGE, BENCH_SHIFT, pullBench } from './world.js';
 
-const SPAN = air.uSpan.value, SHADE = 41;          // 地面の地図の広さ、影を付ける広さ(m)
+const SPAN = air.uSpan.value, SHADE = 26, WIDE = 46;   // 地面の地図の広さ、影を付ける広さ(m)、遠くの景色を写すときの影の広さ
 const V = THREE.Vector3;
 
 /** 音楽の草原。ゲームが始まる場所 */
@@ -16,6 +16,8 @@ export class Meadow {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xffffff, .008);
     this.time = 0;
+    this.far = new THREE.Group(); this.near = new THREE.Group(); this.scene.add(this.far, this.near);     // far は、遠くの景色を写すときだけ見せる
+    this.distance = new Distance(renderer, this.hi ? 1024 : 640); this.scene.add(this.distance.mesh);
   }
 
   async load(onProgress) {
@@ -56,18 +58,19 @@ export class Meadow {
 
   materials() {
     const { maps } = this, std = (o) => new THREE.MeshStandardMaterial(o), lam = (o) => new THREE.MeshLambertMaterial(o), moss = maps.blades;
-    const solid = (map, normalMap, n, roughness, color = 0xffffff) => dress(std({ map, normalMap, normalScale: new THREE.Vector2(n, n), roughness, color, vertexColors: true }), { moss });
+    // スマホでは、凸凹と映り込みの計算を省いた軽い材質にする
+    const solid = (map, normalMap, n, roughness, color = 0xffffff) => dress(!this.hi && map !== maps.rings ? lam({ map, color, vertexColors: true }) : std({ map, normalMap, normalScale: new THREE.Vector2(n, n), roughness, color, vertexColors: true }), { moss });
     air.uBlades.value = maps.blades; air.uDirt.value = maps.dirt;
     this.mats = {
       bark: solid(maps.bark, maps.barkN, 1.1, .92, 0xf2e4d6), rings: solid(maps.rings, maps.ringsN, .7, .72, 0xf4e6d4), rock: solid(maps.rock, maps.rockN, .9, .9, 0xe6e4de), plank: solid(maps.plank, maps.plankN, .8, .8, 0xf6e8d6),
       leaf: dress(lam({ map: maps.leaf, vertexColors: true, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), { wind: 'tree', leaf: 1.1, round: true }),
       core: dress(lam({ color: 0x9fb070, vertexColors: true }), { wind: 'tree', leaf: .3, round: true }),
       petal: dress(lam({ vertexColors: true, side: THREE.DoubleSide }), { wind: 'low', leaf: .6, round: true }),
-      paint: dress(std({ vertexColors: true, roughness: .55 })),
+      paint: dress(this.hi ? std({ vertexColors: true, roughness: .55 }) : lam({ vertexColors: true })),
       iron: dress(std({ color: 0x2a211b, roughness: .5, metalness: .65 })),
       cloth: dress(std({ color: 0xd9c9a4, roughness: .95, side: THREE.DoubleSide })),
       glow: dress(std({ color: 0xffd9a0, roughness: .4, emissive: 0xff8a2c })),
-      soil: dress(lam({}), { ground: true }),
+      soil: dress(lam({}), { ground: true }), turf: dress(lam({}), { ground: true, edge: true }),
       grass: dress(lam({ vertexColors: true, side: THREE.DoubleSide }), { grass: true, leaf: .7, round: true }),
     };
   }
@@ -85,7 +88,7 @@ export class Meadow {
   }
 
   land() {
-    const around = this.hi ? 256 : 160, step = this.hi ? .45 : .72, rs = [];
+    const around = this.hi ? 200 : 144, step = this.hi ? .55 : .8, rs = [];
     for (let r = 2.4; r < 46; r += step) rs.push(r);
     for (let r = 47.2, d = 1.5; r < 178; r += d, d *= 1.14) rs.push(r);
     const pos = [], nor = [], index = [], n = new V(), e = .22;
@@ -98,15 +101,19 @@ export class Meadow {
     });
     const g = new THREE.BufferGeometry();
     g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); g.setIndex(index);
-    this.soil = new THREE.Mesh(g, this.mats.soil); this.soil.receiveShadow = true; this.scene.add(this.soil);
+    this.soil = new THREE.Mesh(g, this.mats.soil); this.soil.receiveShadow = true; this.far.add(this.soil);
+    const close = new THREE.BufferGeometry(); close.setAttribute('position', g.attributes.position); close.setAttribute('normal', g.attributes.normal); close.setIndex(index.slice(0, (rs.findIndex((r) => r > LIVE + 3.2)) * around * 6));
+    this.turf = new THREE.Mesh(close, this.mats.turf); this.turf.receiveShadow = true; this.turf.frustumCulled = false; this.near.add(this.turf);
   }
 
   /** 模型を、決めた場所へ並べる。同じ形はまとめて描き、向きごとに分けて画面の外を省く */
   arrange() {
     const { things } = this.plan, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), p = new V(), s = new V(), col = new THREE.Color();
     const place = (t) => m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.turn, t.tilt)), s.setScalar(t.size));
-    const thin = { far_a: .75, far_b: .75, daisy: .5, anemone: .5, butter: .5, bluebell: .5, fern: .6, bush: .75, mushrooms: .5, tree_a: .8, tree_b: .8, tree_c: .8 }, plants = /^(daisy|anemone|butter|bluebell|fern)$/;
-    for (const [kind, all] of Object.entries(things)) {
+    const thin = { far_a: .75, far_b: .75, daisy: .5, anemone: .5, butter: .5, bluebell: .5, fern: .6, mushrooms: .5 }, plants = /^(daisy|anemone|butter|bluebell|fern)$/;
+    for (const [kind, every] of Object.entries(things)) for (const live of [true, false]) {
+      const all = every.filter((t) => (Math.hypot(t.x - C.x, t.z - C.z) < LIVE) === live), home = live ? this.near : this.far;
+      if (!all.length) continue;
       const list = this.hi || !thin[kind] ? all : all.filter((_, i) => i % 20 < thin[kind] * 20), node = this.models[kind], meshes = [];
       node.traverse((o) => { if (o.isMesh) meshes.push(o); });
       const count = list.length > 24 ? (this.hi ? 8 : 5) : 1, parts = Array.from({ length: count }, () => []);
@@ -125,15 +132,17 @@ export class Meadow {
           });
           o.computeBoundingSphere();
           o.castShadow = !far && !plants.test(kind) && kind !== 'ivy'; o.receiveShadow = !far;
-          this.scene.add(o);
+          home.add(o);
         }
       }
     }
-    const { u, w } = CLIFF, one = (name, x, y, z, turn, size = 1) => { const o = this.models[name]; o.traverse((c) => { if (c.isMesh) { c.material = this.mats[c.material.name]; c.castShadow = c.receiveShadow = true; } }); o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(size); this.scene.add(o); o.updateMatrixWorld(true); return o; };
+    const { u, w } = CLIFF, one = (name, x, y, z, turn, size = 1) => { const o = this.models[name]; o.traverse((c) => { if (c.isMesh) { c.material = this.mats[c.material.name]; c.castShadow = c.receiveShadow = true; } }); o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(size); this.far.add(o); o.updateMatrixWorld(true); return o; };
     this.cliff = one('cliff', C.x + u, GROUND - .1, C.z + w, CLIFF.turn);
     const mx = C.x + MILL.u, mz = C.z + MILL.w, my = height(mx, mz) - .2, turn = -.22, big = 1.35;
     one('mill', mx, my, mz, turn, big);
     const sail = one('mill_sail', mx + Math.sin(turn) * 1.95 * big, my + 8.1 * big, mz + Math.cos(turn) * 1.95 * big, turn, big); this.sail = sail;
+    // 羽根だけは回し続けたいので、囲む面のすぐ手前に、同じ大きさに見えるように縮めて置く
+    const from = this.distance.at, k = (Distance.R - 1.5) / sail.position.distanceTo(from); sail.position.sub(from).multiplyScalar(k).add(from); sail.scale.multiplyScalar(k); this.near.add(sail); sail.traverse((c) => { c.castShadow = false; });
   }
 
   /** 葉の板を間引く。芯があるので、すき間は目立たない */
@@ -148,11 +157,11 @@ export class Meadow {
   /** 足もとの草。カメラのまわりだけに生やし、動くと前へ回す */
   grass() {
     let src; this.models.grass.traverse((o) => { if (o.isMesh) src = o; });
-    const n = this.hi ? 30000 : 6000, g = new THREE.InstancedBufferGeometry(), d = new Float32Array(n * 4), rnd = random(77);
+    const n = this.hi ? 8500 : 2600, g = new THREE.InstancedBufferGeometry(), d = new Float32Array(n * 4), rnd = random(77);
     g.index = src.geometry.index; for (const k of ['position', 'normal', 'color']) g.setAttribute(k, src.geometry.attributes[k]);
     for (let i = 0; i < n; i++) d.set([rnd(), rnd(), .02 + rnd() * .96, rnd() * Math.PI * 2], i * 4);
     g.setAttribute('seat', new THREE.InstancedBufferAttribute(d, 4)); g.instanceCount = n;
-    air.uEye.value.set(0, 0, this.hi ? 36 : 22, this.hi ? 1.05 : 1.35);
+    air.uEye.value.set(0, 0, this.hi ? 30 : 21, this.hi ? 1.05 : 1.2);
     this.lawn = new THREE.Mesh(g, this.mats.grass); this.lawn.frustumCulled = false; this.lawn.receiveShadow = true; this.scene.add(this.lawn);
   }
 
@@ -197,7 +206,12 @@ export class Meadow {
         .replace('#include <normal_fragment_maps>', 'normal = normalize( ( viewMatrix * vec4( normalize( vec3( wn.x * .16, 1., wn.y * .16 ) ), 0. ) ).xyz );');
     };
     mat.customProgramCacheKey = () => 'meadow-water';
-    this.pool = new THREE.Mesh(g, mat); this.pool.receiveShadow = true; this.pool.renderOrder = 1; this.scene.add(this.pool);
+    const sheet = (close) => {
+      const part = new THREE.BufferGeometry(), pick = []; for (const k in g.attributes) part.setAttribute(k, g.attributes[k]);
+      for (let i = 0; i < index.length; i += 3) if (!close || Math.hypot(pos[index[i] * 3] - C.x, pos[index[i] * 3 + 2] - C.z) < LIVE + 1.5) pick.push(index[i], index[i + 1], index[i + 2]);
+      part.setIndex(pick); const o = new THREE.Mesh(part, mat); o.receiveShadow = true; o.renderOrder = 1; o.frustumCulled = false; return o;
+    };
+    this.pool = sheet(false); this.brook = sheet(true); this.far.add(this.pool); this.near.add(this.brook);
 
     // 滝。岩の面をさぐって、その少し手前に沿わせる
     const ray = new THREE.Raycaster(), rows = 34, cols = 8, P = [], U = [], I = [], back = new V(-Math.sin(CLIFF.turn), 0, -Math.cos(CLIFF.turn)), side = new V(Math.cos(CLIFF.turn), 0, -Math.sin(CLIFF.turn)), at = new V(C.x + CLIFF.u, 0, C.z + CLIFF.w), line = [];
@@ -222,18 +236,19 @@ export class Meadow {
     const mat = (n) => (mats[n] ??= dress(new THREE.MeshStandardMaterial({ color: spec[n][0], roughness: spec[n][1], metalness: spec[n][2] })));
     const by = Object.fromEntries(src.children.map((o) => [o.name, o])), { layout } = this;
     pullBench(by.piano); this.shine = mat('piano');
-    this.scene.add(by.piano);
+    // ホールと同じ座標のまま、舞台の中心から広げる。弾くペンギンと音符もこの中に入れる
+    const stand = this.stand = new THREE.Group(); stand.scale.setScalar(BIG); stand.position.set(C.x, TOP, C.z).multiplyScalar(1 - BIG); this.near.add(stand);
+    this.pages(by.piano); stand.add(by.piano);
     by.piano.traverse((o) => { if (o.isMesh) { o.material = mat(o.material.name); o.castShadow = o.receiveShadow = true; } });
-    this.pages(by.piano);
     for (const b of layout.colliders) if (b.tag === 'bench') { b.x0 += BENCH_SHIFT; b.x1 += BENCH_SHIFT; }
     // 鍵盤。演奏の動きは piano.js が付ける
     this.keys = [0, 1].map((black) => {
       const items = layout.keys.map((k, i) => ({ i, midi: k[0], black: k[1], pos: k.slice(2) })).filter((k) => k.black === black), one = by[black ? 'key_black' : 'key_white'], m = new THREE.Matrix4(); let g, n;
       one.traverse((o) => { if (o.isMesh) { g = o.geometry; n = o.material.name; } });
-      const mesh = new THREE.InstancedMesh(g, mat(n), items.length); items.forEach(({ pos }, k) => mesh.setMatrixAt(k, m.makeTranslation(...pos))); mesh.computeBoundingSphere(); mesh.receiveShadow = true; this.scene.add(mesh);
+      const mesh = new THREE.InstancedMesh(g, mat(n), items.length); items.forEach(({ pos }, k) => mesh.setMatrixAt(k, m.makeTranslation(...pos))); mesh.computeBoundingSphere(); mesh.receiveShadow = true; stand.add(mesh);
       return { mesh, items };
     });
-    this.boxes = layout.colliders.filter((b) => b.x1 > BENCH_EDGE - .8 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3);
+    this.boxes = layout.colliders.filter((b) => b.x1 > BENCH_EDGE - .8 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * BIG; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
   }
 
   /** 譜面台に開いて置く楽譜。譜面台の面をさぐって、その手前に立てかける */
@@ -253,14 +268,13 @@ export class Meadow {
     for (let i = 0; i < p.count; i++) { const u = Math.abs(p.getX(i)) / .21; p.setZ(i, .004 + .022 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u * .4)); }
     geo.computeVertexNormals();
     const o = new THREE.Mesh(geo, dress(new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide }))), tilt = Math.atan2(b - a, .10);
-    o.rotation.set(0, -Math.PI / 2, 0); o.rotateX(-tilt); o.position.set((a + b) / 2 - .006, 1.555, C.z); o.castShadow = true; this.scene.add(o);
+    o.rotation.set(0, -Math.PI / 2, 0); o.rotateX(-tilt); o.position.set((a + b) / 2 - .006, 1.555, C.z); o.castShadow = true; this.stand.add(o);
   }
 
   lights() {
-    const { renderer } = this;
     this.sun = new THREE.DirectionalLight(0xffffff, 3); this.fill = new THREE.HemisphereLight(0xffffff, 0x88aa66, 1); this.scene.add(this.sun, this.sun.target, this.fill);
     this.sun.castShadow = true;
-    const s = this.sun.shadow, side = this.hi ? Math.min(4096, renderer.capabilities.maxTextureSize) : 2048;
+    const s = this.sun.shadow, side = this.hi ? 2048 : 1536;
     s.mapSize.set(side, side); Object.assign(s.camera, { left: -SHADE, right: SHADE, top: SHADE, bottom: -SHADE, near: 1, far: 150 }); s.bias = -.0006; s.normalBias = .06; s.radius = 2.2;
     s.autoUpdate = false;                          // 影の元は動かないので、時間帯が変わったときだけ作る
     air.uLamps.value.forEach((v, i) => { const l = this.plan.lamps[i]; if (l) v.set(l.x, l.y, l.z, l.light); });
@@ -272,10 +286,10 @@ export class Meadow {
     this.plan.lamps.forEach((l, i) => this.flares.geometry.attributes.position.setXYZ(i, l.x, l.y, l.z));
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: dot, color: 0x0a1206, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -8 })); this.blob.renderOrder = 3; this.scene.add(this.blob);
     // 昼は光る綿毛、夜は蛍。滝の水けむり
-    const rnd = random(8), n = this.hi ? 170 : 80; this.motes = glow(n, .07, 0xfff0c0); this.drift = Array.from({ length: n }, () => [rnd() * 40 - 20, .2 + rnd() * 3.2, rnd() * 40 - 20, rnd() * 9, .5 + rnd()]);
+    const rnd = random(8), n = this.hi ? 90 : 40; this.motes = glow(n, .07, 0xfff0c0); this.drift = Array.from({ length: n }, () => [rnd() * 40 - 20, .2 + rnd() * 3.2, rnd() * 40 - 20, rnd() * 9, .5 + rnd()]);
     this.mist = glow(14, 3.4, 0xffffff, THREE.NormalBlending); this.mist.material.opacity = .13; this.mist.renderOrder = 3;
     // 木もれ日。大きな木の間から差し込む、うすい光の帯
-    const g = new THREE.BufferGeometry(); this.beamRoots = [[-6.2, 3.2, 1.6], [-7.4, 5.6, 1.1], [-5.2, .4, 1.0], [-10.4, 6.8, 1.4], [11.6, -1.6, 1.4], [15.4, -.4, 1.1]];
+    const g = new THREE.BufferGeometry(); this.beamRoots = [[-6.2, 3.2, 1.6], [-7.4, 5.6, 1.1], [11.6, -1.6, 1.4]];
     this.beams = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, fog: false, map: null, vertexColors: true })); this.beams.frustumCulled = false; this.beams.renderOrder = 5; this.scene.add(this.beams);
   }
 
@@ -311,8 +325,16 @@ export class Meadow {
     this.exposure = h.expose;
     this.shine.envMap = scene.environment; this.shine.envMapIntensity = name === 'night' ? 2.2 : .95;
     // 水面に映る景色を、橋のそばで写しておく
-    const ex = renderer.toneMappingExposure, shown = [this.pool, this.lawn, this.flares, this.motes, this.mist, this.beams];
-    this.mats.water.envMap = mirror(renderer, scene, new V(C.x + 20.6, WATER + .9, C.z - 2), shown); this.mats.water.envMapIntensity = 1; this.mats.water.needsUpdate = true;
+    const shade = (r) => { const s = sun.shadow; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix(); s.needsUpdate = true; };
+    this.far.visible = true; shade(WIDE);
+    const ex = renderer.toneMappingExposure, hide = [this.pool, this.brook, this.lawn, this.flares, this.motes, this.mist, this.beams, this.distance.mesh, this.sail, this.blob];
+    this.mats.water.envMap = mirror(renderer, scene, new V(C.x + 20.6, WATER + .9, C.z - 2), hide); this.mats.water.envMapIntensity = 1; this.mats.water.needsUpdate = true;
+    // 遠くの景色を写したら、もう描かない
+    const over = scene.children.filter((o) => o.visible && o !== this.far && !o.isLight);
+    for (const o of over) o.visible = false;
+    sun.shadow.needsUpdate = true; this.distance.capture(scene);
+    for (const o of over) o.visible = true;
+    this.far.visible = false; shade(SHADE);
     renderer.toneMappingExposure = ex;
     for (const t of old) if (t && t !== scene.environment) t.dispose();
     this.onHour?.(name);
@@ -329,7 +351,7 @@ export class Meadow {
     this.blob.visible = !!walker;
     if (walker) {                                  // 足もとの影
       const g = up ? Math.max(height(walker.x, walker.z), Math.hypot(walker.x - C.x, walker.z - C.z) < 3.35 ? .5 : -9) : walker.y, k = 1 / (1 + (walker.y - g) * 1.2);
-      this.blob.position.set(walker.x, Math.max(g, WATER) + .025, walker.z); this.blob.scale.setScalar(.95 * k); this.blob.material.opacity = .46 * k;
+      this.blob.position.set(walker.x, Math.max(g, WATER) + .025, walker.z); this.blob.scale.setScalar(.95 * BIG * k); this.blob.material.opacity = .46 * k;
     }
     this.sail.rotation.z = -t * .32;
     this.scene.backgroundRotation.y = this.scene.environmentRotation.y = t * .0012;

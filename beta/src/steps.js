@@ -17,6 +17,7 @@ Object.assign(FLOORS, {
   stump: { slap: [1350, .8, .018], body: [360, 190, .62, .036], board: [[190, .16, .040]], peel: .045, level: .44, room: .05 },
   water: { slap: [1050, 1.1, .055], body: [420, 620, .35, .050], board: [], peel: .09, level: .36, room: .05 },
 });
+const VOLUME = .38;              // 足音全体の大きさ
 const KINDS = 6;                 // 床ごとに作っておく数
 
 /** 足もとの床。layout.json には当たり判定しかないので、敷物の範囲は blender/build.py と揃える */
@@ -98,7 +99,7 @@ export class Steps {
     const src = ctx.createBufferSource(), g = ctx.createGain(), room = ctx.createGain();
     src.buffer = this.bank[floor][k];
     src.playbackRate.value = .95 + Math.random() * .1;
-    g.gain.value = FLOORS[floor].level * force * (.85 + Math.random() * .3);
+    g.gain.value = FLOORS[floor].level * VOLUME * force * (.85 + Math.random() * .3);
     room.gain.value = FLOORS[floor].room;
     src.connect(g);
     this.foot = -this.foot;       // 左右の足
