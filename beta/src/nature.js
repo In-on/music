@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { C, GROUND, LIVE } from './land.js';
 
 // 音楽の草原の材質と空。風、苔、葉の透け、ランタンの灯りを、three.js の材質に足して作る
-export const LAMPS = 8;
+export const LAMPS = 10;
 // 霧を、奥行きではなく距離で付ける。景色を6面に写したとき、面の境目が出ないようにするため
 THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = length( mvPosition.xyz );\n#endif';
 /** 全部の材質で共有する値。ここを変えると、草原全体に効く */
@@ -199,6 +199,35 @@ export class Distance {
     this.tap.raw.value = raw.texture;
     new THREE.CubeCamera(.1, 10, this.soft).update(renderer, this.wash);
     scene.background = sky; renderer.setClearColor(color, alpha); this.tap.raw.value = null; raw.dispose();
+  }
+}
+
+/** 遠くで動く物。まわりの景色と同じだけぼかした絵に写し、その絵を動かす */
+export class Soft {
+  constructor(model, eye) {
+    const box = new THREE.Box3().setFromObject(model), far = model.position.distanceTo(eye), half = this.half = Math.max(box.max.y - model.position.y, model.position.y - box.min.y) * 1.25;
+    this.model = model; this.far = far;
+    this.rt = new THREE.WebGLRenderTarget(320, 320, { type: THREE.HalfFloatType });
+    this.mesh = new THREE.Mesh(new THREE.PlaneGeometry(half * 2, half * 2), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, premultipliedAlpha: true, blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor, uniforms: { view: { value: this.rt.texture }, wide: { value: .0085 * far / (half * 2) } },
+      vertexShader: 'varying vec2 vAt; void main() { vAt = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
+      fragmentShader: `varying vec2 vAt; uniform sampler2D view; uniform float wide;
+        void main() {
+          vec4 sum = vec4( 0. ); float all = 0.;
+          for ( int i = 0; i < 25; i ++ ) { float r = sqrt( float( i ) / 25. ), t = float( i ) * 2.39996, w = 1. - .6 * r; vec4 c = texture2D( view, vAt + vec2( cos( t ), sin( t ) ) * r * wide ); sum += vec4( min( c.rgb, 6. ), 1. ) * step( .02, c.a ) * w; all += w; }
+          float a = sum.a / all; if ( a < .004 ) discard;
+          gl_FragColor = vec4( sum.rgb / max( sum.a, .001 ), 1. );
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+          gl_FragColor = vec4( gl_FragColor.rgb * a, a );
+        }` }));
+  }
+
+  /** ほかの物が全部見えない状態で呼ぶ */
+  capture(renderer, scene) {
+    const { model, half } = this, cam = new THREE.OrthographicCamera(-half, half, half, -half, 1, this.far * 2), sky = scene.background, color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha(), was = renderer.getRenderTarget();
+    cam.position.copy(model.position).add(new THREE.Vector3(0, 0, this.far).applyQuaternion(model.quaternion)); cam.quaternion.copy(model.quaternion); cam.updateMatrixWorld();
+    scene.add(model); scene.background = null; renderer.setClearColor(0x000000, 0); renderer.setRenderTarget(this.rt); renderer.clear(); renderer.render(scene, cam);
+    renderer.setRenderTarget(was); renderer.setClearColor(color, alpha); scene.background = sky; scene.remove(model);
   }
 }
 

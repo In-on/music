@@ -1,11 +1,13 @@
 import { C, REACH, STUMP, TOP, WATER, height as land, turn, unturn } from './land.js';
 
 // 草原を三人称で歩く。地形の高さと、丸や四角の当たり判定だけを相手にする。player.js と同じ使い方ができる
-const RADIUS = .27, STEP = .30, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.0, FALL = 11, FLOAT = 7.5;      // 跳んだ頂上のあたりは、ゆっくり落ちてふんわりさせる
+const RADIUS = .27, STEP = .30, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.6, FALL = 11.8;      // 高さ約0.9m、着地まで約0.78秒
 const NEAR = 1.5, FAR = 9;
 
 export class Walker {
-  constructor({ solids, boxes = [] }, spawn, yaw = 0) {
+  /** room は部屋の中を歩くとき。{reach 歩ける半径, wall カメラが出られる半径, top カメラの高さの上限}。中心は (0, 0)、床は 0 */
+  constructor({ solids, boxes = [], room = null }, spawn, yaw = 0) {
+    this.room = room; this.middle = room ? { x: 0, z: 0 } : C; this.edge = room?.reach ?? REACH;
     this.solids = [...solids, ...boxes.map((b) => ({ ...b, box: true }))];
     this.pos = { x: spawn[0], y: 0, z: spawn[1] };
     this.pos.y = this.floor();
@@ -27,7 +29,7 @@ export class Walker {
 
   /** 足もとの高さ */
   floor(p = this.pos) {
-    let g = land(p.x, p.z);
+    let g = this.room ? 0 : land(p.x, p.z);
     for (const b of this.solids) {
       if (b.y1 > p.y + STEP || b.y1 < g) continue;
       const [x, z] = b.box ? unturn(p.x, p.z) : [p.x, p.z];
@@ -56,8 +58,8 @@ export class Walker {
       if (!hit) break;
     }
     // 草原の端では、森の手前でそっと止める
-    const u = p.x - C.x, w = p.z - C.z, r = Math.hypot(u, w);
-    if (r > REACH) { p.x = C.x + u / r * REACH; p.z = C.z + w / r * REACH; }
+    const { middle: c, edge } = this, u = p.x - c.x, w = p.z - c.z, r = Math.hypot(u, w);
+    if (r > edge) { p.x = c.x + u / r * edge; p.z = c.z + w / r * edge; }
   }
 
   update(dt, mx, mz, run) {
@@ -71,7 +73,7 @@ export class Walker {
     this.vel.x += ((mx * c - mz * s) * top - this.vel.x) * k;
     this.vel.z += ((-mx * s - mz * c) * top - this.vel.z) * k;
     // 草原の端では、急に止めずに、外へ向かう速さだけをだんだん弱める
-    const eu = this.pos.x - C.x, ew = this.pos.z - C.z, er = Math.hypot(eu, ew), out = er > REACH - 1.4 ? (this.vel.x * eu + this.vel.z * ew) / er : 0;
+    const eu = this.pos.x - C.x, ew = this.pos.z - C.z, er = Math.hypot(eu, ew), out = !this.room && er > REACH - 1.4 ? (this.vel.x * eu + this.vel.z * ew) / er : 0;
     if (out > 0) { const cut = out - Math.min(out, (REACH - er) * 2.4); this.vel.x -= cut * eu / er; this.vel.z -= cut * ew / er; }
     const n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .07));
     for (let i = 0; i < n; i++) {
@@ -79,7 +81,7 @@ export class Walker {
       this.pos.x += this.vel.x * dt / n; this.pos.z += this.vel.z * dt / n;
       this.pushOut();
       // 岩山のような急な坂は登れない
-      if (!this.air && land(this.pos.x, this.pos.z) - land(x, z) > 1.6 * Math.hypot(this.pos.x - x, this.pos.z - z) + .002 && this.floor() - this.pos.y > .02 && land(this.pos.x, this.pos.z) > .4) { this.pos.x = x; this.pos.z = z; }
+      if (!this.room && !this.air && land(this.pos.x, this.pos.z) - land(x, z) > 1.6 * Math.hypot(this.pos.x - x, this.pos.z - z) + .002 && this.floor() - this.pos.y > .02 && land(this.pos.x, this.pos.z) > .4) { this.pos.x = x; this.pos.z = z; }
       this.settle(dt / n);
     }
     const moved = Math.hypot(this.pos.x - old.x, this.pos.z - old.z);
@@ -94,7 +96,7 @@ export class Walker {
   settle(dt) {
     const g = this.floor(), p = this.pos;
     if (this.fall < 0 || p.y > g + (this.air ? .001 : .12)) {
-      this.fall += (Math.abs(this.fall) < 1.6 ? FLOAT : FALL) * dt; p.y += -this.fall * dt; this.air = true;
+      this.fall += FALL * dt; p.y += -this.fall * dt; this.air = true;
       if (this.fall >= 0 && p.y <= g) { p.y = g; this.landed = this.fall; this.fall = 0; this.air = false; }
     } else { p.y += (g - p.y) * (1 - Math.exp(-dt * 16)); if (Math.abs(p.y - g) < .002) p.y = g; this.fall = 0; this.air = false; }
   }
@@ -109,9 +111,15 @@ export class Walker {
       const x = tx + dx * q, y = ty + dy * q, z = tz + dz * q;
       if (this.solids.some((b) => !b.box && b.r > .3 && y < b.y1 && y > b.y0 && (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + .22) ** 2)) { free = Math.max(.7, q - .25); break; }
     }
+    if (this.room) {                               // 部屋では、壁と天井の内側まで
+      const { wall, top } = this.room, a = dx * dx + dz * dz, b = tx * dx + tz * dz;
+      if (a > 1e-6) free = Math.min(free, (-b + Math.sqrt(Math.max(0, b * b - a * (tx * tx + tz * tz - wall * wall)))) / a);
+      if (dy > 1e-3) free = Math.min(free, (top - ty) / dy);
+      free = Math.max(.5, free);
+    }
     this.reach += (free - this.reach) * (1 - Math.exp(-dt * (free < this.reach ? 18 : 4)));
-    const x = tx + dx * this.reach, z = tz + dz * this.reach, over = Math.hypot(x - C.x, z - C.z) < STUMP + .3 ? TOP : land(x, z);
-    camera.position.set(x, Math.max(ty + dy * this.reach, over + .22, WATER + .3), z);
+    const x = tx + dx * this.reach, z = tz + dz * this.reach, over = this.room ? 0 : Math.hypot(x - C.x, z - C.z) < STUMP + .3 ? TOP : land(x, z);
+    camera.position.set(x, Math.max(ty + dy * this.reach, over + .22, this.room ? 0 : WATER + .3), z);
     camera.lookAt(tx, ty, tz);
   }
 }

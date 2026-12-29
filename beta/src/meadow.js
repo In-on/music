@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BIG, C, CLIFF, FACE, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, ground, height, plan, random } from './land.js';
-import { Distance, HOURS, Sky, air, petals, dress, halo, mirror } from './nature.js';
+import { BIG, C, CLIFF, FACE, GRAND, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, ground, height, plan, random } from './land.js';
+import { Distance, HOURS, Soft, Sky, air, petals, dress, halo, mirror } from './nature.js';
 import { ASSETS as BASE, store } from './site.js';
 import { BENCH_EDGE, BENCH_SHIFT, pullBench } from './world.js';
 
@@ -39,7 +39,7 @@ export class Meadow {
     const m = (n, color, wrap) => tex(`meadow/${n}.webp`, color, wrap);
     this.maps = { bark: m('bark_c', 1), barkN: m('bark_n'), rings: m('rings_c', 1), ringsN: m('rings_n'), rock: m('rock_c', 1), rockN: m('rock_n'), blades: m('grass_c'), dirt: m('dirt_c', 1), water: m('water_n'), leaf: m('leaf_c', 1, false), plank: m('plank_c', 1), plankN: m('plank_n') };
     this.maps.leaf.flipY = false;
-    const [parts, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=3'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
+    const [parts, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=4'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
     await Promise.all(waits);
     if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));
     this.layout = layout;
@@ -128,7 +128,7 @@ export class Meadow {
       for (const src of meshes) {
         const mat = this.mats[src.material.name];
         if (!mat) throw new Error('未定義の材質: ' + src.material.name);
-        if (!this.hi && src.material.name === 'leaf') this.prune(src.geometry, .56);
+        if (!this.hi && src.material.name === 'leaf') this.prune(src.geometry, kind === 'home' ? .66 : .56);
         const far = kind.startsWith('far'), leafy = /^(leaf|core)$/.test(src.material.name);
         for (const part of parts) {
           if (!part.length) continue;
@@ -149,9 +149,10 @@ export class Meadow {
     this.cliff = one('cliff', C.x + u, GROUND - .1, C.z + w, CLIFF.turn);
     const mx = C.x + MILL.u, mz = C.z + MILL.w, my = height(mx, mz) - .2, turn = -.22, big = 1.35;
     one('mill', mx, my, mz, turn, big);
-    const sail = one('mill_sail', mx + Math.sin(turn) * 1.95 * big, my + 8.1 * big, mz + Math.cos(turn) * 1.95 * big, turn, big); this.sail = sail;
-    // 羽根だけは回し続けたいので、囲む面のすぐ手前に、同じ大きさに見えるように縮めて置く
-    const from = this.distance.at, k = (Distance.R - 1.5) / sail.position.distanceTo(from); sail.position.sub(from).multiplyScalar(k).add(from); sail.scale.multiplyScalar(k); this.near.add(sail); sail.traverse((c) => { c.castShadow = false; });
+    const sail = one('mill_sail', mx + Math.sin(turn) * 1.95 * big, my + 8.1 * big, mz + Math.cos(turn) * 1.95 * big, turn, big); this.far.remove(sail);
+    // 羽根だけは回し続けたいので、ぼかした絵に写し、囲む面のすぐ手前に、同じ大きさに見えるように縮めて置く
+    sail.traverse((c) => { c.castShadow = c.receiveShadow = false; }); this.vane = new Soft(sail, this.distance.at);
+    const from = this.distance.at, k = (Distance.R - 1.5) / sail.position.distanceTo(from); this.sail = this.vane.mesh; this.sail.position.copy(sail.position).sub(from).multiplyScalar(k).add(from); this.sail.rotation.y = turn; this.sail.scale.setScalar(k); this.near.add(this.sail);
   }
 
   /** 葉の板を間引く。芯があるので、すき間は目立たない */
@@ -247,7 +248,7 @@ export class Meadow {
     const by = Object.fromEntries(src.children.map((o) => [o.name, o])), { layout } = this;
     pullBench(by.piano); this.shine = mat('piano');
     // ホールと同じ座標のまま、舞台の中心から広げる。弾くペンギンと音符もこの中に入れる
-    const stand = this.stand = new THREE.Group(); stand.scale.setScalar(BIG); stand.rotation.y = FACE; stand.position.set(C.x, TOP, C.z).sub(new V(C.x, TOP, C.z).multiplyScalar(BIG).applyAxisAngle(new V(0, 1, 0), FACE)); stand.updateMatrixWorld(true); this.near.add(stand);
+    const stand = this.stand = new THREE.Group(); stand.scale.setScalar(GRAND); stand.rotation.y = FACE; stand.position.set(C.x, TOP, C.z).sub(new V(C.x, TOP, C.z).multiplyScalar(GRAND).applyAxisAngle(new V(0, 1, 0), FACE)); stand.updateMatrixWorld(true); this.near.add(stand);
     this.pages(by.piano); stand.add(by.piano);
     by.piano.traverse((o) => { if (o.isMesh) { o.material = mat(o.material.name); o.castShadow = o.receiveShadow = true; } });
     for (const b of layout.colliders) if (b.tag === 'bench') { b.x0 += BENCH_SHIFT; b.x1 += BENCH_SHIFT; }
@@ -258,7 +259,7 @@ export class Meadow {
       const mesh = new THREE.InstancedMesh(g, mat(n), items.length); items.forEach(({ pos }, k) => mesh.setMatrixAt(k, m.makeTranslation(...pos))); mesh.computeBoundingSphere(); mesh.receiveShadow = true; stand.add(mesh);
       return { mesh, items };
     });
-    this.boxes = layout.colliders.filter((b) => b.x1 > BENCH_EDGE - .8 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * BIG; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
+    this.boxes = layout.colliders.filter((b) => b.x1 > BENCH_EDGE - .8 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * GRAND; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
   }
 
   /** 譜面台に開いて置く楽譜。譜面台の面をさぐって、その手前に立てかける */
@@ -345,6 +346,7 @@ export class Meadow {
     const over = scene.children.filter((o) => o.visible && o !== this.far && !o.isLight);
     for (const o of over) o.visible = false;
     sun.shadow.needsUpdate = true; this.distance.capture(scene);
+    this.far.visible = false; this.vane.capture(renderer, scene);
     for (const o of over) o.visible = true;
     this.far.visible = false; shade(SHADE);
     renderer.toneMappingExposure = ex;

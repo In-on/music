@@ -5,12 +5,13 @@ export const TOP = .5, GROUND = -.3, WATER = -.62;   // 舞台の上、草原、
 export const STUMP = 3.35, REACH = 17, LIVE = 23.5;  // 舞台の半径、歩ける広さ(柵の少し外)、そのまま描く広さ(外は、ぼかした1枚の景色)
 export const BIG = 1.4;                          // 草原でのピアノとペンギンの大きさ(ホールの何倍か)。舞台の中心から広げる
 
+export const GRAND = 1.62;                       // 草原のピアノの大きさ(ホールの何倍か)。歩くペンギンは BIG
 export const FACE = 50 * Math.PI / 180;          // 草原でのピアノの向き。階段から見て斜め横になるように、ホールの向きから回す
 /** ピアノといっしょに回った物を、回す前の向きに戻す / 回す */
 export const unturn = (x, z) => { const s = Math.sin(FACE), c = Math.cos(FACE), u = x - C.x, w = z - C.z; return [C.x + u * c - w * s, C.z + u * s + w * c]; };
 export const turn = (x, z) => { const s = Math.sin(FACE), c = Math.cos(FACE), u = x - C.x, w = z - C.z; return [C.x + u * c + w * s, C.z - u * s + w * c]; };
 // 階段。切り株の根が張り出したような、弓なりの3段。[上の面の高さ, 張り出し, 半分の開き(角度)]。blender/meadow.py の steps と揃える
-export const STAIRS = { a: .23, steps: [[-.60, 1.34, .322], [-.40, .90, .355], [-.20, .46, .31]] };
+export const STAIRS = { a: .23, steps: [[-.60, 1.34, .252], [-.40, .90, .278], [-.20, .46, .31]] };
 export const stairEdge = ([, d], t) => STUMP + d * Math.max(0, 1 - Math.abs(t) ** 3.2) ** .5;
 
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -53,6 +54,7 @@ export const PATHS = [
   curve([[23, 2.3], [26, 1.8], [31, 5], [39, 5]]),
 ];
 export const GATE = { u: -1.6, w: 15, turn: -.25 };
+export const HOME = { u: 13.8, w: -4.6, turn: -1.12, door: 1.66 };      // 中に入れる大木。橋の手前
 export const BRIDGE = { u: 20.55, w: 3.05, turn: .3 };
 export const MILL = { u: 17, w: -72 };
 
@@ -102,7 +104,12 @@ export function plan() {
   solids.push({ x: C.x, z: C.z, r: STUMP - .02, y0: -2, y1: TOP });
   for (const step of STAIRS.steps) for (let t = -.92; t < .93; t += .115) { const r = stairEdge(step, t) - .28, a = STAIRS.a + t * step[2], [x, z] = at(Math.sin(a) * r, Math.cos(a) * r); solids.push({ x, z, r: .28, y0: -2, y1: TOP + step[0] }); }
   // 大きな木。舞台の左手前と右、奥
-  for (const [u, w, size, turn] of [[-9.2, 1.6, 1.12, 2.2], [13.8, -4.6, .98, .4], [-17.6, -13, 1.05, 4], [9, 20.3, 1, 1.2], [29.5, 14, 1.05, 5.2]]) put('oak', u, w, { size, turn, r: .64, room: 3.2, sink: .1 });
+  for (const [u, w, size, turn] of [[-9.2, 1.6, 1.12, 2.2], [-17.6, -13, 1.05, 4], [9, 20.3, 1, 1.2], [29.5, 14, 1.05, 5.2]]) put('oak', u, w, { size, turn, r: .64, room: 3.2, sink: .1 });
+  // 中に入れる大木。扉の横にランタン
+  { const { u, w, turn } = HOME, s = Math.sin(turn), c = Math.cos(turn), y = height(...at(u, w)) - .02; put('home', u, w, { y, turn, r: 1.78, room: 5.0 }); used.push([u + s * 3, w + c * 3, 1.2]); const l = [u + .92 * c + 1.95 * s, w - .92 * s + 1.95 * c]; HOME.lamp = [...l, y + 1.18];
+    // 秘密基地。扉の前だけを空けて、葉の茂みで囲む。うしろほど高くし、2列目ですき間をふさぐ
+    for (let k = 0; k < 11; k++) { const a = turn + 1.12 + (Math.PI * 2 - 2.24) * k / 10, back = Math.sin(Math.PI * k / 10), q = 3.1 + (k % 2) * .5; put('heap', u + Math.sin(a) * q, w + Math.cos(a) * q, { turn: a + Math.PI + (k % 3 - 1) * .5, size: .86 + .42 * back + .08 * (k % 2), sink: .08, r: 1.0, tall: 1.5 }); }
+    for (const [a, q, size] of [[.98, 2.75, .9], [-.92, 2.9, 1.05], [1.42, 2.5, .7], [-1.5, 2.55, .75], [.80, 4.5, .6]]) put('pile', u + Math.sin(turn + a) * q, w + Math.cos(turn + a) * q, { size, sink: .02 }); }
   // 灯り。light は、まわりを照らす光を置くか
   const lamp = (u, w, up, light = 1) => { const [x, z] = at(u, w); lamps.push({ x, y: up, z, light }); };
   for (const [u, w] of [[-2.35, 1.55], [2.62, .95]]) { put('lantern', u, w, { y: TOP, r: .13, tall: .46, size: 1.05 }); lamp(u, w, TOP + .19, 2); }
@@ -110,6 +117,7 @@ export function plan() {
   for (const [u, w, turn] of [[2.7, 9.6, 2.9], [-10.8, -5.6, .4], [10.2, 5.6, 2.6]]) {
     const y = put('lamp_post', u, w, { turn, r: .1, tall: 2, room: .8, sink: .02 }); lamp(u + .42 * Math.cos(turn), w - .42 * Math.sin(turn), y + 1.26);
   }
+  lamp(HOME.lamp[0], HOME.lamp[1], HOME.lamp[2]);
   // 門と橋
   const gy = height(...at(GATE.u, GATE.w)), gs = Math.sin(GATE.turn), gc = Math.cos(GATE.turn);
   put('gate', GATE.u, GATE.w, { y: gy, turn: GATE.turn });
@@ -139,7 +147,7 @@ export function plan() {
     for (let l = -.75; l <= .76; l += .25) { const [x, z] = at(u + l * Math.cos(turn), w - l * Math.sin(turn)); solids.push({ x, z, r: .21, y0: y - 1, y1: y + top }); }
   }
   // 岩。水ぎわと木のそばに多い
-  const rocks = [['rock_b', -7.0, 3.6, 1], ['rock_a', -11.4, 3.4, 1.1], ['rock_a', 4.6, 4.3, .55], ['rock_c', -2.4, 4.4, .9], ['rock_c', 3.0, 5.2, .7], ['rock_b', 12.4, -2.2, .9], ['rock_a', 15.6, -6.4, 1.2], ['rock_c', 11.5, 10.8, 1.2]];
+  const rocks = [['rock_b', -7.0, 3.6, 1], ['rock_a', -11.4, 3.4, 1.1], ['rock_a', 4.6, 4.3, .55], ['rock_c', -2.4, 4.4, .9], ['rock_c', 3.0, 5.2, .7], ['rock_c', 11.5, 10.8, 1.2]];
   for (let i = 6; i < STREAM.length - 14; i += 2) {
     const [a, b] = STREAM[i], [c, d] = STREAM[i + 1], l = Math.hypot(c - a, d - b), s = rnd() < .5 ? -1 : 1, o = 1.1 + rnd() * 1.5, u = a - (d - b) / l * s * o, w = b + (c - a) / l * s * o;
     if (Math.hypot(u - BRIDGE.u, w - BRIDGE.w) > 3 && pathAway(u, w) > 1.4) rocks.push([['rock_a', 'rock_b', 'rock_c'][Math.floor(rnd() * 3)], u, w, .5 + rnd() * .9]);
@@ -184,7 +192,7 @@ export function plan() {
     if (!(r > 17 || (s < 3.4 && s > 1.7) || !free(u, w, .7)) || pathAway(u, w) < 1.3 || s < 1.7 || Math.hypot(u, w) < 4.6) continue;
     n++; put('fern', u, w, { size: .8 + rnd() * .7 });
   }
-  for (const t of [...things.oak, ...(things.logpile ?? [])]) for (let k = 0; k < 2; k++) { const a = rnd() * Math.PI * 2, q = .95 + rnd() * .5; put('mushrooms', t.x - C.x + Math.cos(a) * q, t.z - C.z + Math.sin(a) * q, { size: .8 + rnd() * .7 }); }
+  for (const t of [...things.oak, ...things.home, ...(things.logpile ?? [])]) for (let k = 0; k < 2; k++) { const a = rnd() * Math.PI * 2, q = (t === things.home[0] ? 1.9 : .95) + rnd() * .5; put('mushrooms', t.x - C.x + Math.cos(a) * q, t.z - C.z + Math.sin(a) * q, { size: .8 + rnd() * .7 }); }
   // 舞台の縁のツタと花。階段の前は空ける
   for (let k = 0; k < 24; k++) {
     const a = k / 24 * Math.PI * 2 + (rnd() - .5) * .16, u = Math.sin(a), w = Math.cos(a);
@@ -194,3 +202,14 @@ export function plan() {
   for (let k = 0; k < 13; k++) { const a = k * 2.4 + .9; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - .24) < .5) continue; put(['daisy', 'butter', 'anemone'][k % 3], Math.sin(a) * (STUMP - .13), Math.cos(a) * (STUMP - .13), { y: TOP, size: .48 + rnd() * .2 }); }
   return { things, solids, lamps };
 }
+
+// 大木の中の部屋。床の中心が (0, 0, 0)、扉は +z。家具の場所は blender/meadow.py の den と揃える
+export const ROOM = { reach: 3.55, wall: 3.75, top: 3.2, door: [0, 3.9] };
+const round = (x, z, r, top) => ({ x, z: -z, r, y0: -1, y1: top });
+export const FURNITURE = [
+  round(-2.95, 1.95, .62, .62), round(-2.65, 1.25, .62, .56), round(-2.32, .55, .60, .56),        // ベッド
+  round(0, 3.75, .75, 3), round(-.6, 3.65, .5, 3), round(.6, 3.65, .5, 3),                        // 暖炉
+  round(3.10, 2.30, .34, 3), round(3.32, 1.75, .34, 3), round(3.48, 1.20, .34, 3),                // 本棚
+  round(2.55, -1.25, .60, .67), round(1.65, -.75, .25, .34), round(2.2, -2.3, .25, .34),          // 机と腰かけ
+  round(-3.05, -1.55, .27, .9),                                                                   // 鉢植え
+];
