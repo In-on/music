@@ -148,17 +148,7 @@ def stump_shape(m, R, H, seg, rows, seed, root=.9, deep=.3, tile=1.1, rim=.05, b
 
 @model
 def stump():
-    m = Mesh('stump'); stump_shape(m, 3.35, .8, 288, 26, 3); return m.make()
-
-
-@model
-def seat():
-    m = Mesh('seat'); stump_shape(m, .30, .34, 56, 9, 8, root=.9, deep=.12, tile=.5, rim=.02, bark=.02); return m.make()
-
-
-@model
-def seat_big():
-    m = Mesh('seat_big'); stump_shape(m, .50, .46, 80, 12, 12, root=1., deep=.14, tile=.7, rim=.025, bark=.03); return m.make()
+    m = Mesh('stump'); stump_shape(m, 3.35, .8, 176, 16, 3); return m.make()
 
 
 def log(m, p, q, r, seed, seg=28, cut=None, moss=.8, tile=.7):
@@ -188,8 +178,8 @@ def log(m, p, q, r, seed, seg=28, cut=None, moss=.8, tile=.7):
 @model
 def steps():
     """舞台の階段。切り株の根が張り出して段になった形。原点は切り株の上の面の中心。寸法は src/land.js の STAIRS と揃える"""
-    m = Mesh('steps'); R = 3.35; A = .23; S = 64; T = 11; K = 12
-    for k, (top, d, half) in enumerate(((-.60, 1.34, .40), (-.40, .90, .355), (-.20, .46, .31))):
+    m = Mesh('steps'); R = 3.35; A = .23; S = 44; T = 11; K = 8
+    for k, (top, d, half) in enumerate(((-.60, 1.34, .322), (-.40, .90, .355), (-.20, .46, .31))):
         def edge(t): return R + d * max(0, 1 - abs(t) ** 3.2) ** .5 + (n3(t * 2.6 + k * 5, k, 1) * .075 + n3(t * 7 + k * 3, k, 4) * .03) * (1 - t ** 4)
         def spot(t, r): a = A + t * half; return math.sin(a) * r, -math.cos(a) * r
         def lift(x, y): return n3(x + k * 3, y, k, 1.1) * .030 + n3(x, y, k + 5, 3.4) * .010      # 踏み面のゆるいでこぼこ
@@ -288,14 +278,14 @@ def box(m, p, s, mat, bevel=.01, rot=None, tile=.8, wear=.012, moss=.0, sub=0, s
 
 def post(m, x, y, h, r, seed, lean=.03, top=True):
     a = random.Random(seed); d = V((a.uniform(-lean, lean), a.uniform(-lean, lean), 1)); base = V((x, y, -.35))
-    log(m, base, base + d * (h + .35), r, seed, seg=16, moss=.9, tile=.45)
+    log(m, base, base + d * (h + .35), r, seed, seg=10, moss=.9, tile=.45)
 
 
 @model
 def fence():
     """柵ひと区切り(1.9m)。左の柱つき"""
     m = Mesh('fence'); post(m, 0, 0, .86, .072, 3)
-    for z, s in ((.34, 1), (.66, 2)): log(m, (-.12, -.015 * s, z + .02 * s), (2.02, .02, z - .025 * s), .042, s * 5, seg=12, moss=.5, tile=.4)
+    for z, s in ((.34, 1), (.66, 2)): log(m, (-.12, -.015 * s, z + .02 * s), (2.02, .02, z - .025 * s), .042, s * 5, seg=7, moss=.5, tile=.4)
     return m.make()
 
 

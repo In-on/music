@@ -26,6 +26,11 @@ p = start(0, 14, 0); let high = 0; p.jump(); for (let i = 0; i < 90; i++) { p.up
 ok('跳べて、着地する', high > .5 && high < 1 && !p.air, high.toFixed(2));
 // 走りながら、いつ押しても跳ぶ
 let hops = 0; for (let k = 0; k < 40; k++) { const q = go(start(-6, 6, 2.2 + k), .5 + k * .013, true); q.jump(); go(q, .25, true); if (q.hopped) hops++; }
+{ // 物が置いてある所にだけ、当たり判定がある
+  const { things, solids } = plan(), spots = Object.entries(things).filter(([k]) => !/^(daisy|anemone|butter|bluebell|fern|ivy|bush)$/.test(k)).flatMap(([, l]) => l);
+  const lost = solids.filter((b) => !b.box && Math.hypot(b.x - C.x, b.z - C.z) > STUMP + 1.5 && !spots.some((t) => Math.hypot(t.x - b.x, t.z - b.z) < 2.3 && t.y > height(t.x, t.z) - .3));
+  ok('何もない所に当たり判定がない', lost.length === 0 && !things.seat && !things.seat_big, lost.length);
+}
 ok('走りながら跳べる', hops === 40, hops);
 p = go(start(-.6, 9, Math.atan2(-.6 - GATE.u, 9 - GATE.w)), 2.2);
 ok('ホールへの門まで行ける', Math.hypot(p.pos.x - C.x - GATE.u, p.pos.z - C.z - GATE.w) < 1.9, at(p));

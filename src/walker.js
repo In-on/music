@@ -1,7 +1,7 @@
 import { C, REACH, STUMP, TOP, WATER, height as land, turn, unturn } from './land.js';
 
 // 草原を三人称で歩く。地形の高さと、丸や四角の当たり判定だけを相手にする。player.js と同じ使い方ができる
-const RADIUS = .27, STEP = .24, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.3, FALL = 12.5;
+const RADIUS = .27, STEP = .30, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.0, FALL = 11, FLOAT = 7.5;      // 跳んだ頂上のあたりは、ゆっくり落ちてふんわりさせる
 const NEAR = 1.5, FAR = 9;
 
 export class Walker {
@@ -70,6 +70,9 @@ export class Walker {
     const top = (run ? RUN : WALK), s = Math.sin(this.yaw), c = Math.cos(this.yaw), k = 1 - Math.exp(-dt * (this.air ? 3 : 10)), old = { ...this.pos };
     this.vel.x += ((mx * c - mz * s) * top - this.vel.x) * k;
     this.vel.z += ((-mx * s - mz * c) * top - this.vel.z) * k;
+    // 草原の端では、急に止めずに、外へ向かう速さだけをだんだん弱める
+    const eu = this.pos.x - C.x, ew = this.pos.z - C.z, er = Math.hypot(eu, ew), out = er > REACH - 1.4 ? (this.vel.x * eu + this.vel.z * ew) / er : 0;
+    if (out > 0) { const cut = out - Math.min(out, (REACH - er) * 2.4); this.vel.x -= cut * eu / er; this.vel.z -= cut * ew / er; }
     const n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .07));
     for (let i = 0; i < n; i++) {
       const { x, z } = this.pos;
@@ -91,7 +94,7 @@ export class Walker {
   settle(dt) {
     const g = this.floor(), p = this.pos;
     if (this.fall < 0 || p.y > g + (this.air ? .001 : .12)) {
-      this.fall += FALL * dt; p.y += -this.fall * dt; this.air = true;
+      this.fall += (Math.abs(this.fall) < 1.6 ? FLOAT : FALL) * dt; p.y += -this.fall * dt; this.air = true;
       if (this.fall >= 0 && p.y <= g) { p.y = g; this.landed = this.fall; this.fall = 0; this.air = false; }
     } else { p.y += (g - p.y) * (1 - Math.exp(-dt * 16)); if (Math.abs(p.y - g) < .002) p.y = g; this.fall = 0; this.air = false; }
   }

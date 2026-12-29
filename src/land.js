@@ -10,7 +10,7 @@ export const FACE = 50 * Math.PI / 180;          // 草原でのピアノの向�
 export const unturn = (x, z) => { const s = Math.sin(FACE), c = Math.cos(FACE), u = x - C.x, w = z - C.z; return [C.x + u * c - w * s, C.z + u * s + w * c]; };
 export const turn = (x, z) => { const s = Math.sin(FACE), c = Math.cos(FACE), u = x - C.x, w = z - C.z; return [C.x + u * c + w * s, C.z - u * s + w * c]; };
 // 階段。切り株の根が張り出したような、弓なりの3段。[上の面の高さ, 張り出し, 半分の開き(角度)]。blender/meadow.py の steps と揃える
-export const STAIRS = { a: .23, steps: [[-.60, 1.34, .40], [-.40, .90, .355], [-.20, .46, .31]] };
+export const STAIRS = { a: .23, steps: [[-.60, 1.34, .322], [-.40, .90, .355], [-.20, .46, .31]] };
 export const stairEdge = ([, d], t) => STUMP + d * Math.max(0, 1 - Math.abs(t) ** 3.2) ** .5;
 
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -102,7 +102,7 @@ export function plan() {
   solids.push({ x: C.x, z: C.z, r: STUMP - .02, y0: -2, y1: TOP });
   for (const step of STAIRS.steps) for (let t = -.92; t < .93; t += .115) { const r = stairEdge(step, t) - .28, a = STAIRS.a + t * step[2], [x, z] = at(Math.sin(a) * r, Math.cos(a) * r); solids.push({ x, z, r: .28, y0: -2, y1: TOP + step[0] }); }
   // 大きな木。舞台の左手前と右、奥
-  for (const [u, w, size, turn] of [[-9.2, 1.6, 1.12, 2.2], [13.8, -4.6, .98, .4], [-17.6, -13, 1.05, 4], [9, 20.3, 1, 1.2], [29.5, 14, 1.05, 5.2]]) put('oak', u, w, { size, turn, r: .72, room: 3.2, sink: .1 });
+  for (const [u, w, size, turn] of [[-9.2, 1.6, 1.12, 2.2], [13.8, -4.6, .98, .4], [-17.6, -13, 1.05, 4], [9, 20.3, 1, 1.2], [29.5, 14, 1.05, 5.2]]) put('oak', u, w, { size, turn, r: .64, room: 3.2, sink: .1 });
   // 灯り。light は、まわりを照らす光を置くか
   const lamp = (u, w, up, light = 1) => { const [x, z] = at(u, w); lamps.push({ x, y: up, z, light }); };
   for (const [u, w] of [[-2.35, 1.55], [2.62, .95]]) { put('lantern', u, w, { y: TOP, r: .13, tall: .46, size: 1.05 }); lamp(u, w, TOP + .19, 2); }
@@ -133,8 +133,7 @@ export function plan() {
   fence([[-13.4, -4.2], [-11.6, -9.0], [-7.5, -12.2], [-1.5, -13.4]]); fence([[2.2, -13.6], [8.2, -12.2], [12.4, -9.0]]);
   fence([[14.4, -1.0], [13.8, 4.4], [11.2, 9.2], [6.6, 12.6], [2.0, 14.2]]); fence([[-4.6, 13.8], [-9.2, 11.6], [-12.6, 7.2], [-13.9, 1.6]]);
 
-  // 腰かけ。舞台を囲むように
-  for (const [k, u, w, turn, size = 1] of [['seat_big', -5.3, 3.6, 1], ['seat', -4.4, 5.3, 2], ['seat', -6.3, 5.0, 4, 1.1], ['seat_big', 5.6, 2.9, 3], ['seat', 6.9, 4.2, 1]]) put(k, u, w, { turn, size, r: k === 'seat' ? .31 : .52, tall: k === 'seat' ? .34 : .46, room: .5, sink: .02 });
+  // 腰かけの丸太
   for (const [k, u, w, turn] of [['bench', -4.2, 8.6, .55], ['bench', 5.0, 7.7, -.5], ['logpile', 8.4, 6.4, 1]]) {
     const y = put(k, u, w, { turn, sink: .02 }), top = k === 'bench' ? .37 : .36; used.push([u, w, 1]);
     for (let l = -.75; l <= .76; l += .25) { const [x, z] = at(u + l * Math.cos(turn), w - l * Math.sin(turn)); solids.push({ x, z, r: .21, y0: y - 1, y1: y + top }); }
@@ -146,7 +145,7 @@ export function plan() {
     if (Math.hypot(u - BRIDGE.u, w - BRIDGE.w) > 3 && pathAway(u, w) > 1.4) rocks.push([['rock_a', 'rock_b', 'rock_c'][Math.floor(rnd() * 3)], u, w, .5 + rnd() * .9]);
   }
   for (let k = 0; k < 16; k++) { const a = CLIFF.turn + (k / 15 - .5) * 2.6, q = POND.r + .2 + rnd() * 1.4, u = POND.at[0] + Math.sin(a + Math.PI * (k % 2)) * q, w = POND.at[1] + Math.cos(a) * q * .9; if (away(STREAM, u, w) > 1.6) rocks.push([k % 3 ? 'rock_a' : 'rock_b', u, w, .8 + rnd()]); }
-  for (const [k, u, w, size] of rocks) put(k, u, w, { size, sink: .12 * size, r: { rock_a: .56, rock_b: .72, rock_c: .34 }[k], tall: { rock_a: .40, rock_b: .56, rock_c: .16 }[k], room: .6 });
+  for (const [k, u, w, size] of rocks) put(k, u, w, { size, sink: .12 * size, r: { rock_a: .48, rock_b: .62, rock_c: .30 }[k], tall: { rock_a: .40, rock_b: .56, rock_c: .16 }[k], room: .6 });
 
   // 森。草原をかこむ近い木、その奥の遠い木
   for (let k = 0, n = 0; k < 4000 && n < 100; k++) {
