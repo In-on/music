@@ -5,8 +5,18 @@ import { Materials, cell, glass } from './materials.js';
 import { ASSETS as BASE } from './site.js';
 
 const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby', 'backstage'];
-const BENCH_EDGE = -1.12, BENCH_SHIFT = .12;      // この x より手前が椅子。寄せる長さ(m)
+export const BENCH_EDGE = -1.12, BENCH_SHIFT = .12;      // この x より手前が椅子。寄せる長さ(m)
 const SEAT_GRID = 13, KEY_GRID = 10;
+
+/** 椅子を、弾きやすいようにピアノへ寄せる */
+export function pullBench(node) {
+  node.updateMatrixWorld(true);
+  node.traverse((o) => {
+    if (!o.isMesh) return;
+    const p = o.geometry.attributes.position, v = new THREE.Vector3(), back = o.matrixWorld.clone().invert();
+    for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).x < BENCH_EDGE) { v.x += BENCH_SHIFT; v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
+  });
+}
 
 /** モデルと焼き込んだ光を読み込んで scene に組み立てる */
 export async function loadWorld(renderer, scene, { quality, onProgress }) {
@@ -55,11 +65,7 @@ export async function loadWorld(renderer, scene, { quality, onProgress }) {
   });
 
   // 椅子を、弾きやすいようにピアノへ寄せる。椅子はピアノと同じモデルに入っている
-  byName.piano.traverse((o) => {
-    if (!o.isMesh) return;
-    const p = o.geometry.attributes.position, v = new THREE.Vector3(), back = o.matrixWorld.clone().invert();
-    for (let i = 0; i < p.count; i++) if (v.fromBufferAttribute(p, i).applyMatrix4(o.matrixWorld).x < BENCH_EDGE) { v.x += BENCH_SHIFT; v.applyMatrix4(back); p.setXYZ(i, v.x, v.y, v.z); }
-  });
+  pullBench(byName.piano);
   for (const b of layout.colliders) if (b.tag === 'bench') { b.x0 += BENCH_SHIFT; b.x1 += BENCH_SHIFT; }
 
   // 同じ形の物(客席・鍵盤)はまとめて描く

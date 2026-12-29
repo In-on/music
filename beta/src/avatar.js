@@ -74,6 +74,8 @@ export class Avatar {
   constructor(world, piano, quality) {
     this.piano = piano;
     this.env = world.env.hall;
+    this.open = { value: 0 };    // 1 なら屋外。舞台の照明を足さない
+    this.legs = 0;               // 歩幅の位相
     this.quality = quality;
     this.root = new THREE.Group();
     this.root.position.set(SEAT.x, SEAT.y, SEAT.z);
@@ -173,15 +175,17 @@ export class Avatar {
     if (m.map) m.map.anisotropy = 4;
     if (m.normalMap) m.normalScale.copy(src.normalScale);
     if (rich) { m.sheen = .35; m.sheenColor.set(0x8fb0ff); m.sheenRoughness = .5; }
+    this.mats ??= []; this.mats.push(m);
     const fur = src.name.startsWith('fur_');
     if (fur) { m.emissiveIntensity = .05; m.side = THREE.FrontSide; }
     m.envMap = this.env;
-    m.envMapIntensity = /gold|gem/.test(src.name) ? 1.8 : 1.75;
+    m.userData.shine = m.envMapIntensity = /gold|gem/.test(src.name) ? 1.8 : 1.75;
     m.onBeforeCompile = (sh) => {
-      sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+      sh.uniforms.uOpen = this.open;
+      sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         { vec3 L = normalize( ( viewMatrix * vec4( -0.25, 0.85, 0.60, 0.0 ) ).xyz ), B = normalize( ( viewMatrix * vec4( 0.5, 0.35, -0.8, 0.0 ) ).xyz );
           float wrap = max( 0.0, ( dot( normal, L ) + 0.25 ) / 1.25 ), rim = pow( 1.0 - max( 0.0, dot( normal, normalize( vViewPosition ) ) ), 3.0 );
-          totalEmissiveRadiance += diffuseColor.rgb * ( vec3( 1.0, 0.86, 0.68 ) * wrap * 0.42 + vec3( 0.45, 0.62, 1.0 ) * max( 0.0, dot( normal, B ) ) * 0.14 + vec3( 0.7, 0.8, 1.0 ) * rim * 0.16 ); }`);
+          totalEmissiveRadiance += ( 1.0 - uOpen ) * diffuseColor.rgb * ( vec3( 1.0, 0.86, 0.68 ) * wrap * 0.42 + vec3( 0.45, 0.62, 1.0 ) * max( 0.0, dot( normal, B ) ) * 0.14 + vec3( 0.7, 0.8, 1.0 ) * rim * 0.16 ); }`);
     };
     m.customProgramCacheKey = () => 'avatar';
     return m;
@@ -224,6 +228,62 @@ export class Avatar {
     if (h === l) this.pedal.kick(1.2, 2.4);
   }
 
+  /** 居場所を変える。env は映り込みに使うまわりの景色、open は屋外か */
+  settleIn(scene, env, open, shine = 1) {
+    scene.add(this.root);
+    this.env = env;
+    this.open.value = open ? 1 : 0;
+    for (const m of this.mats ?? []) {
+      m.envMap = env; m.envMapIntensity = m.userData.shine * shine;
+      if (!!m.defines.ENV_OPEN !== open || m.defines.ENV_OPEN === undefined) { if (open) m.defines.ENV_OPEN = 1; else delete m.defines.ENV_OPEN; m.needsUpdate = true; }
+    }
+    this.shine = shine;
+  }
+
+  /** 椅子に座る(null)か、歩く人(walker)について動くか */
+  follow(walker) {
+    this.walker = walker;
+    this.root.rotation.set(0, Math.PI / 2, 0);
+    this.root.position.set(SEAT.x, SEAT.y, SEAT.z);
+    if (this.ready) { this.root.updateMatrixWorld(true); this.unroot.copy(this.root.matrixWorld).invert(); }
+  }
+
+  /** 歩く・走る・跳ぶ。よちよち左右にゆれ、羽を少し広げる */
+  stroll(dt) {
+    const w = this.walker, v = w.speed, go = ramp(.1, 1.2, v), fast = ramp(2.4, 4.4, v), b = (n) => this.bones[ID[n]];
+    this.time += dt;
+    this.legs += dt * (v > .1 ? 4.2 + v * 2.1 : 0);
+    const t = this.time, s = Math.sin(this.legs), up = w.air ? 1 : 0, float = w.swim ? 1 : 0;
+    this.lift = (this.lift ?? 0) + (up - (this.lift ?? 0)) * (1 - Math.exp(-dt * 12));
+    this.land = Math.max(0, (this.land ?? 0) - dt * 4.5);
+    if (w.landed) { this.land = Math.min(1, w.landed / 4.5); w.landed = 0; }
+    this.blink -= dt; if (this.blink < -.14) this.blink = 1.8 + Math.random() * 3.2;
+    this.lid += ((this.blink < 0 ? 1 : 0) - this.lid) * (1 - Math.exp(-dt * 34));
+    this.lean.to = s * .13 * go; this.lean.update(dt);
+    this.ball.to = this.ball2.to = -this.lean.x; if (go > .5) { this.ball.kick(s * dt * 9, 4); this.ball2.kick(-s * dt * 9, 4); } this.ball.update(dt); this.ball2.update(dt);
+    const hop = Math.abs(Math.cos(this.legs)) * .035 * go, squash = 1 - this.land * .10 + this.lift * .03;
+    this.root.position.set(w.pos.x, w.pos.y + (hop + (float ? .02 * Math.sin(t * 2) : 0)) * 1, w.pos.z);
+    this.root.rotation.set(0, w.face, 0);
+    this.root.scale.set(SIZE / Math.sqrt(squash), SIZE * squash, SIZE / Math.sqrt(squash));
+    const hip = b('hip'), chest = b('chest'), head = b('head');
+    hip.position.set(this.rest.hip[0], this.rest.hip[1], this.rest.hip[2]);
+    hip.rotation.set(.05 * go + .16 * fast, s * .10 * go, this.lean.x);
+    chest.rotation.set(.04 * go + .02 * Math.sin(t * 1.5), -s * .07 * go, -this.lean.x * .35);
+    chest.scale.setScalar(1 + Math.sin(t * 1.5) * .006);
+    head.rotation.set(-.07 * go - .12 * fast - .12 * this.lift + (1 - go) * .03 * Math.sin(t * .7), (1 - go) * .32 * Math.sin(t * .45) * Math.sin(t * .17), -this.lean.x * .6 + (1 - go) * .05 * Math.sin(t * .6), 'YXZ');
+    b('tail').rotation.set(.12 * go + .18 * this.lift, 0, -this.lean.x * .8);
+    b('ballL').rotation.set(-.04 + this.ball.x * .25, 0, this.ball.x * .8); b('ballR').rotation.set(-.04 + this.ball2.x * .25, 0, this.ball2.x * .8);
+    for (const [n, e] of [['footL', 1], ['footR', -1]]) { const f = b(n), q = Math.max(0, Math.cos(this.legs) * e) * go, r = this.rest[n]; f.position.set(r[0], r[1] + q * .10 + this.lift * .02, r[2] + s * e * -.13 * go); f.rotation.set(-q * .35 + this.lift * .55 + float * .3 * Math.sin(t * 5 + e), 0, 0); }
+    for (const n of ['eyeL', 'eyeR']) b(n).scale.set(1 + this.lid * .06, 1 - this.lid * .90, 1);
+    this.root.updateMatrixWorld(true);
+    this.unroot.copy(this.root.matrixWorld).invert();
+    this.hands.forEach((h, i) => {                       // 羽の先。[横, 高さ, 前後]
+      const e = -h.side, sw = s * e * go; this.rested = [e * (.62 + .10 * go + .20 * this.lift + .10 * fast), .30 + .05 * go + .42 * this.lift + .03 * Math.sin(t * 1.5), .10 + sw * .16 - .16 * fast];
+      this.reach(h, this.wings[i], chest);
+    });
+    this.rested = null;
+  }
+
   show(on) {
     this.root.visible = on;
     if (!on) { this.hold.clear(); for (const h of this.hands) h.held = 0; this.quiet = 9; this.energy = 0; }
@@ -231,6 +291,7 @@ export class Avatar {
 
   update(dt) {
     if (!this.ready) return;
+    if (this.walker) { this.stroll(dt); return; }
     const steps = Math.max(1, Math.ceil(dt / .012));
     for (let i = 0; i < steps; i++) this.move(dt / steps);
     this.pose();
@@ -281,6 +342,7 @@ export class Avatar {
     b('tail').rotation.set(-this.bow.x * .35, 0, this.sway.x * .5);
     b('ballL').rotation.set(-this.bow.x - .04 + this.ball.x * .25, 0, this.ball.x * .8 - this.lean.x);
     b('ballR').rotation.set(-this.bow.x - .04 + this.ball2.x * .25, 0, this.ball2.x * .8 - this.lean.x);
+    for (const n of ['footL', 'footR']) b(n).position.set(...this.rest[n]);
     b('footL').rotation.set(.38 + .05 * Math.sin(t * 1.7), 0, 0);
     b('footR').rotation.set(.38 + this.pedal.x, 0, 0);
     for (const n of ['eyeL', 'eyeR']) b(n).scale.set(1 + this.lid * .06, 1 - this.lid * .90, 1);
@@ -294,8 +356,8 @@ export class Avatar {
     const local = (v, x, y, z) => v.set(side * x, y - BONES.chest[1][1], z).applyMatrix4(chest.matrixWorld).applyMatrix4(this.unroot);
     local(S, .30, .56, -.02);
     local(E, .49, .565, .20);
-    T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
-    C.set(side * .47 * .55 + T.x * .45, T.y + .07 + h.y.x * .2, E.z + (T.z - E.z) * .52);
+    if (this.rested) { T.set(...this.rested); C.set(side * .70, .46, .16); } else T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
+    if (!this.rested) C.set(side * .47 * .55 + T.x * .45, T.y + .07 + h.y.x * .2, E.z + (T.z - E.z) * .52);
     const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
     const press = h.press * .05;
     for (let i = 0; i < RINGS; i++) {
