@@ -290,10 +290,10 @@ export class Avatar {
     this.root.updateMatrixWorld(true);
     this.unroot.copy(this.root.matrixWorld).invert();
     // 走ると羽を横へ広げてパタパタ、跳んでいる間はもっと速く羽ばたく
-    const wide = Math.max(this.lift, fast * .72), flap = Math.sin(this.legs * 2) * .15 * fast * (1 - this.lift) + Math.sin(t * 34) * .10 * this.lift;
+    const wide = Math.max(this.lift, fast * .72), flap = Math.sin(this.legs * 2) * .15 * fast * (1 - this.lift) + Math.sin(t * 23) * .21 * this.lift;
     this.spread = wide;
     this.hands.forEach((h, i) => {                       // 羽の先。[横, 高さ, 前後]。首元から体に沿って下へたらし、跳ぶと横へ上がる
-      const e = -h.side, sw = s * e * go; this.rested = [e * (.56 + .05 * go + .30 * wide - .25 * Math.abs(flap) + .008 * Math.sin(t * 1.5)), .25 + .02 * go + .34 * wide + flap * 1.35, .03 + sw * .13 * (1 - fast * .6) - .08 * fast];
+      const e = -h.side, sw = s * e * go; this.rested = [e * (.56 + .05 * go + .30 * wide - .22 * Math.abs(flap) + .008 * Math.sin(t * 1.5)), .25 + .02 * go + .34 * wide + flap * 1.35, .03 + sw * .13 * (1 - fast * .6) - .08 * fast];
       this.reach(h, this.wings[i], chest);
     });
     this.rested = null;

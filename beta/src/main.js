@@ -44,7 +44,7 @@ let place = 'meadow';
 const camera = new THREE.PerspectiveCamera(50, 1, 0.12, 330);
 
 // 重いときは描画の細かさを自動で下げる
-let scale = Math.min(devicePixelRatio, phone ? 1.6 : 2);
+let scale = Math.min(devicePixelRatio, phone ? 1.4 : 2);
 const full = scale, minScale = Math.min(scale, 0.8);
 // 表示の大きさ。スマホを縦に持っているときは、幅と高さを入れ替えて中身を90度回し、いつも横画面にする
 const view = { w: 1, h: 1, turned: false };
@@ -684,8 +684,9 @@ async function boot() {
   for (const [o, t] of [[window, 'pagehide'], [document, 'freeze']]) o.addEventListener(t, () => sound.sleep(phone));      // 隠れた知らせが来ないまま閉じられることもある
   $('revive').addEventListener('click', () => { sound.renew(); note('音を出し直しました。「ぽんっ」と聞こえなければ、端末の音量を確かめてください'); });
   sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); breeze.prepare(); audience?.prepare(sound); };
+  // ジャンプの「ぽんっ」は跳んだ瞬間に鳴らす。スマホでは、走っている指があると2本目の指のクリックが届かないため。
   // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
-  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
+  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys, #jump') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
   $('act').addEventListener('click', act);
   $('leave').addEventListener('click', stand);
   $('lower').addEventListener('click', () => shift(-1));
@@ -720,7 +721,7 @@ async function boot() {
   let adapt = true;
   // 遅い状態が続いたら細かさを下げる。下げても速くならなければ、画面側の上限(省電力の30fpsなど)なので元に戻す
   function tune(dt) {
-    slow = avg > (playing ? 60 : 24) ? slow + dt : 0;
+    slow = avg > (playing ? 60 : 21) ? slow + dt : 0;
     if (slow < 2) return;
     slow = 0;
     if (before && avg > before * 0.9) { scale = Math.min(full, scale / 0.8); adapt = false; }
@@ -743,7 +744,7 @@ async function boot() {
         player.update(dt, a.x, a.z, a.run);
         const moved = Math.hypot(player.pos.x - x, player.pos.z - z);
         if (!out) steps.update(dt, player.pos, moved);
-        else if (walker.hopped) { walker.hopped = false; steps.spring(under(), true); }
+        else if (walker.hopped) { walker.hopped = false; sound.pop(); steps.spring(under(), true); }
         else if (walker.landed) { if (walker.landed > 2) steps.spring(under(), false, Math.min(1.15, .4 + walker.landed * .15)); else steps.play(under(), .8); }
         else if (!walker.air) steps.update(dt, player.pos, moved, under());
       }

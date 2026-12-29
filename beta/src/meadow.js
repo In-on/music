@@ -24,9 +24,13 @@ export class Meadow {
     const mgr = new THREE.LoadingManager(), failed = [];
     mgr.onProgress = (_, done, total) => onProgress(done / Math.max(total, 15) * .8);
     mgr.onError = (u) => failed.push(u);
-    const gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr), aniso = Math.min(this.hi ? 8 : 4, this.renderer.capabilities.getMaxAnisotropy()), waits = [];
+    const gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr), aniso = Math.min(this.hi ? 8 : 2, this.renderer.capabilities.getMaxAnisotropy()), waits = [];
     const tex = (url, color, wrap = true) => {
-      let t; waits.push(new Promise((ok) => { t = tl.load(BASE + url, ok, undefined, ok); }));
+      let t; waits.push(new Promise((ok) => { t = tl.load(BASE + url, () => {
+        // スマホでは、画像を縦横半分にして、読む量を減らす
+        if (!this.hi && t.image.width > 256) { const { width: w, height: h } = t.image, cv = document.createElement('canvas'); cv.width = w / 2; cv.height = h / 2; const g = cv.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(t.image, 0, 0, w / 2, h / 2); t.image = cv; t.needsUpdate = true; }
+        ok();
+      }, undefined, ok); }));
       if (wrap) t.wrapS = t.wrapT = THREE.RepeatWrapping;
       t.anisotropy = aniso; t.flipY = false;
       if (color) t.colorSpace = THREE.SRGBColorSpace;
@@ -35,7 +39,7 @@ export class Meadow {
     const m = (n, color, wrap) => tex(`meadow/${n}.webp`, color, wrap);
     this.maps = { bark: m('bark_c', 1), barkN: m('bark_n'), rings: m('rings_c', 1), ringsN: m('rings_n'), rock: m('rock_c', 1), rockN: m('rock_n'), blades: m('grass_c'), dirt: m('dirt_c', 1), water: m('water_n'), leaf: m('leaf_c', 1, false), plank: m('plank_c', 1), plankN: m('plank_n') };
     this.maps.leaf.flipY = false;
-    const [parts, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=2'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
+    const [parts, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=3'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
     await Promise.all(waits);
     if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));
     this.layout = layout;
@@ -60,12 +64,14 @@ export class Meadow {
     const { maps } = this, std = (o) => new THREE.MeshStandardMaterial(o), lam = (o) => new THREE.MeshLambertMaterial(o), moss = maps.blades;
     // スマホでは、凸凹と映り込みの計算を省いた軽い材質にする
     const solid = (map, normalMap, n, roughness, color = 0xffffff) => dress(!this.hi && map !== maps.rings ? lam({ map, color, vertexColors: true }) : std({ map, normalMap, normalScale: new THREE.Vector2(n, n), roughness, color, vertexColors: true }), { moss });
-    air.uBlades.value = maps.blades; air.uDirt.value = maps.dirt;
+    air.uBlades.value = maps.blades; air.uDirt.value = maps.dirt; air.uLeaf.value = maps.leaf;
     this.mats = {
       bark: solid(maps.bark, maps.barkN, 1.1, .92, 0xf2e4d6), rings: solid(maps.rings, maps.ringsN, .7, .72, 0xf4e6d4), rock: solid(maps.rock, maps.rockN, .9, .9, 0xe6e4de), plank: solid(maps.plank, maps.plankN, .8, .8, 0xf6e8d6),
-      leaf: dress(lam({ map: maps.leaf, vertexColors: true, alphaTest: .42, alphaToCoverage: true, side: THREE.DoubleSide }), { wind: 'tree', leaf: 1.1, round: true }),
-      // 葉のすき間から見える奥。葉の重なりに見えるよう、細かい濃淡を付ける
-      core: dress(lam({ color: 0x8fa562, vertexColors: true }), { wind: 'tree', leaf: .3, round: true, extra: (f) => f.replace('#include <common>', '#include <common>\nuniform sampler2D uBlades;').replace('#include <color_fragment>', '#include <color_fragment>\n float lf = texture2D( uBlades, vWorld.xy * .9 + vWorld.z * .5 ).r * texture2D( uBlades, vWorld.zy * .7 + vWorld.x * .4 ).r; diffuseColor.rgb *= .45 + 2.1 * lf;') }),
+      leaf: dress(lam({ map: maps.leaf, vertexColors: true, alphaTest: this.hi ? .42 : .36, alphaToCoverage: this.hi, side: THREE.DoubleSide }), { wind: 'tree', leaf: 1.1, round: true }),
+      // 葉のすき間から見える奥。葉と同じ画像から色を取り、少しだけ暗くして葉になじませる
+      core: dress(lam({ vertexColors: true }), { wind: 'tree', leaf: 1.1, round: true, extra: (f) => f.replace('#include <common>', '#include <common>\nuniform sampler2D uBlades, uLeaf;').replace('#include <color_fragment>', `#include <color_fragment>
+        float lf = texture2D( uBlades, vWorld.xy * .9 + vWorld.z * .5 ).r;
+        diffuseColor.rgb = texture2D( uLeaf, vec2( .5 ) + .16 * sin( vWorld.xy * 5. + vWorld.z * 4. ), 3. ).rgb * vColor.rgb / vec3( .30, .40, .16 ) * ( .50 + .50 * lf );`) }),
       petal: dress(lam({ vertexColors: true, side: THREE.DoubleSide }), { wind: 'low', leaf: .6, round: true }),
       paint: dress(this.hi ? std({ vertexColors: true, roughness: .55 }) : lam({ vertexColors: true })),
       iron: dress(std({ color: 0x2a211b, roughness: .5, metalness: .65 })),
@@ -122,7 +128,7 @@ export class Meadow {
       for (const src of meshes) {
         const mat = this.mats[src.material.name];
         if (!mat) throw new Error('未定義の材質: ' + src.material.name);
-        if (!this.hi && src.material.name === 'leaf') this.prune(src.geometry, .72);
+        if (!this.hi && src.material.name === 'leaf') this.prune(src.geometry, .56);
         const far = kind.startsWith('far'), leafy = /^(leaf|core)$/.test(src.material.name);
         for (const part of parts) {
           if (!part.length) continue;
@@ -132,7 +138,9 @@ export class Meadow {
             if (leafy) { const k = random(Math.round(t.x * 977 + t.z * 131)), a = .82 + .32 * k(); o.setColorAt(i, col.setRGB(a * (.86 + .34 * k()), a, a * (.75 + .4 * k()))); }
           });
           o.computeBoundingSphere();
-          o.castShadow = !far && !plants.test(kind) && kind !== 'ivy'; o.receiveShadow = !far;
+          o.castShadow = !far && !plants.test(kind) && kind !== 'ivy'; o.receiveShadow = !far && (this.hi || !leafy);
+          // 葉は、幹や地面のあとに描く。隠れる所を先に決めておくと、塗り直しが減る
+          o.renderOrder = src.material.name === 'leaf' ? 2 : src.material.name === 'core' ? 1 : 0;
           home.add(o);
         }
       }

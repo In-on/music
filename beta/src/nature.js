@@ -8,7 +8,7 @@ THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = length( mvPosition.
 /** 全部の材質で共有する値。ここを変えると、草原全体に効く */
 export const air = {
   uTime: { value: 0 }, uLamp: { value: new THREE.Color(0, 0, 0) }, uLamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) },
-  uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color() }, uHeight: { value: null }, uMask: { value: null }, uBlades: { value: null }, uDirt: { value: null }, uSpan: { value: 104 },
+  uSun: { value: new THREE.Vector3(0, 1, 0) }, uGlow: { value: new THREE.Color() }, uHeight: { value: null }, uMask: { value: null }, uBlades: { value: null }, uDirt: { value: null }, uLeaf: { value: null }, uSpan: { value: 104 },
   uCenter: { value: new THREE.Vector2(C.x, C.z) }, uEye: { value: new THREE.Vector4(0, 0, 40, 0) }, uWalker: { value: new THREE.Vector3(0, -9, 0) },
 };
 const WORLD = `
