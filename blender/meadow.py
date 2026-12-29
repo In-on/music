@@ -1,4 +1,4 @@
-"""音楽の草原の模型。blender -b -P blender/meadow.py -- [--view 名前,名前 --out 画像]
+"""音楽の草原の模型。blender -b -P blender/meadow.py -- [--only lake | --view 名前,名前 --out 画像]
 長さはメートル、z が上。頂点の色は r: 明るさ(くぼみの影)、g: 苔の量、b: 明るさのむら。葉と花は、そのまま色として使う。
 テクスチャは入れず、Three.js が材質名で結び付ける(src/meadow.js)"""
 import math
@@ -738,13 +738,67 @@ def den():
     return m.make()
 
 
+# ---------- 妄想の湖(lake.glb) ----------
+@model
+def dock():
+    """桟橋。y の方向に長さ 2.1、幅 1.06、板の上が z=0。奥(+y)が水の上"""
+    m = Mesh('dock')
+    for s in (-1, 1): m.tube([V((s * .36, y, -.115)) for y in np.linspace(-1.0, 1.0, 7)], [.06] * 7, 'bark', seg=9, tile=.4, bump=.10, moss=.5)
+    N = 11
+    for i in range(N):
+        a = random.Random(i + 40); y = -.95 + 1.9 * i / (N - 1)
+        box(m, V((a.uniform(-.025, .025), y, -.028 + a.uniform(-.004, .004))), (1.06 + a.uniform(-.05, .05), .166, .052), 'plank', .011, Matrix.Rotation(a.uniform(-.018, .018), 3, 'Z') @ Matrix.Rotation(a.uniform(-.012, .012), 3, 'Y'), moss=.3, seed=i + 40, tile=.6)
+    for s in (-1, 1):
+        for y, h in ((-.78, .05), (.12, .05), (.93, .30 if s > 0 else .24)): log(m, (s * .50, y, -1.25), (s * .515, y + .01, h), .062, y * 3 + s, seg=13, moss=.7, tile=.4)
+    # 杭に巻いた縄
+    for k in range(4): hoop(m, V((.513, .94, .10 + k * .026)), .070, (0, .05, 1), .013, 'cloth', 14)
+    return m.make()
+
+
+@model
+def sign():
+    """湖の名前の看板。前は -y。字は Three.js で書く。板は幅 1.02、高さ .46、中心の高さ .80、前の面は y=-.055"""
+    m = Mesh('sign')
+    for x in (-.36, .36): log(m, (x, .03, -.3), (x * 1.02, .035, 1.12 + x * .06), .048, x * 5, seg=12, moss=.7, tile=.4)
+    for z, w, r in ((.915, 1.02, .008), (.685, .98, -.010)): box(m, V((0, -.03, z)), (w, .05, .222), 'plank', .014, Matrix.Rotation(r, 3, 'Y'), moss=.12, seed=z * 7, wear=.014, tile=.7)
+    return m.make()
+
+
+@model
+def reed():
+    """水ぎわのガマ。高さ約 1.1"""
+    m = Mesh('reed'); r = random.Random(12)
+    for k in range(20):
+        a = k * 2.39996; q = .05 + .16 * math.sqrt(k / 20); p = V((q * math.cos(a), q * math.sin(a), -.1)); blade(m, p, V((math.cos(a + r.uniform(-.5, .5)), math.sin(a), 0)), r.uniform(.62, 1.08), .017, (.045, .12, .03), (.20, .33, .08), r.uniform(.10, .38), seg=5, mat='reed')
+    for k in range(5):
+        a = k * 1.4 + .3; h = r.uniform(.82, 1.12); p = V((.09 * math.cos(a), .09 * math.sin(a), -.1)); t = p + V((.07 * math.cos(a), .07 * math.sin(a), h)); at = lambda u: p.lerp(t, u)
+        m.tube([p, at(.5), at(1.0)], [.007, .006, .004], 'reed', seg=5, col=(.17, .27, .07))
+        n = [at(u) for u in (.80, .815, .86, .91, .925)]; m.tube(n, [.006, .021, .024, .021, .005], 'reed', seg=8, col=(.24, .115, .045))
+    return m.make()
+
+
+@model
+def lily():
+    """水にうく丸い葉と花。z=0 が水面"""
+    m = Mesh('lily'); r = random.Random(6)
+    for x, y, R in ((0, 0, .21), (.34, .12, .16), (-.12, .36, .18), (-.33, -.10, .13), (.16, -.31, .17), (.48, -.18, .11)):
+        a0 = r.uniform(0, TAU); n = 22; rows = []; c0 = r.uniform(.85, 1.15)
+        for q, z in ((.02, .004), (.5, .005), (.88, .006), (1, .016)):
+            rows.append([m.vert((x + R * q * math.cos(a0 + .20 + (TAU - .40) * j / n), y + R * q * math.sin(a0 + .20 + (TAU - .40) * j / n), z), c=tuple(v * c0 * (.80 + .25 * q + .10 * (j % 2)) for v in (.085, .215, .055)), n=(0, 0, 1)) for j in range(n + 1)])
+        m.grid(rows, 'petal')
+    for x, y, R in ((.13, .16, .085), (-.24, .16, .065)): bloom(m, V((x, y, .035)), V((.05, .1, 1)), R, 9, (.86, .52, .60), (.96, .84, .87), (.90, .62, .12), .75, .34); bloom(m, V((x, y, .05)), V((.05, .1, 1)), R * .7, 7, (.90, .64, .70), (.97, .90, .92), (.90, .62, .12), 1.0, .36)
+    return m.make()
+
+
+LAKE = ('dock', 'sign', 'reed', 'lily')
 bpy.ops.wm.read_factory_settings(use_empty=True)
 view = argv[argv.index('--view') + 1].split(',') if '--view' in argv else None
-objs = [OBJ[k]() for k in (view or OBJ)]
+only = argv[argv.index('--only') + 1] if '--only' in argv else None      # lake だけを書き出すとき
+objs = [OBJ[k]() for k in (view or (LAKE if only == 'lake' else OBJ))]
 for o in objs: o.data.calc_loop_triangles(); print('INFO', o.name, len(o.data.loop_triangles), [m.name for m in o.data.materials])
 if view is None:
-  for name in ('meadow', 'den'):                             # 部屋は、入るときに読み込むので別のファイルにする
-    for o in objs: o.select_set((o.name == 'den') == (name == 'den'))
+  for name in ((only,) if only else ('meadow', 'den', 'lake')):                             # 部屋は、入るときに読み込むので別のファイルにする
+    for o in objs: o.select_set(('den' if o.name == 'den' else 'lake' if o.name in LAKE else 'meadow') == name)
     p = os.path.join(ROOT, f'public/assets/models/{name}.glb')
     bpy.ops.export_scene.gltf(filepath=p, export_format='GLB', use_selection=True, export_yup=True, export_image_format='NONE', export_animations=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
     print('INFO glb', os.path.getsize(p) // 1024, 'KB')

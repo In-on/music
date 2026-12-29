@@ -2,6 +2,7 @@ import { C, REACH, STUMP, TOP, WATER, height as land, turn, unturn } from './lan
 
 // 草原を三人称で歩く。地形の高さと、丸や四角の当たり判定だけを相手にする。player.js と同じ使い方ができる
 const RADIUS = .27, STEP = .30, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.6, FALL = 11.8;      // 高さ約0.9m、着地まで約0.78秒
+const WADE = .34;                                // 水につかる深さ
 const NEAR = 1.5, FAR = 9;
 
 export class Walker {
@@ -29,7 +30,7 @@ export class Walker {
 
   /** 足もとの高さ */
   floor(p = this.pos) {
-    let g = this.room ? 0 : land(p.x, p.z);
+    let g = this.room ? 0 : Math.max(land(p.x, p.z), WATER - WADE);      // 深い水では、体が半分うく
     for (const b of this.solids) {
       if (b.y1 > p.y + STEP || b.y1 < g) continue;
       const [x, z] = b.box ? unturn(p.x, p.z) : [p.x, p.z];

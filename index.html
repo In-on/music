@@ -20,20 +20,23 @@
 <meta property="og:image" content="https://in-on.github.io/music/public/assets/cover-5.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="一人称視点で歩き回れる小さな3D音楽ホール。木の壁、赤い客席、グランドピアノのあるステージ、ロビーを見てまわり、扉を開けたりピアノを弾いたりできる。暖色の照明の写真風の見た目。3D concert hall walkthrough, first-person, three.js.">
-<link rel="stylesheet" href="./src/style.css?v=e2e44b4e">
+<link rel="stylesheet" href="./src/style.css?v=3e6f508d">
 <!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
+  "./src/angling.js": "./src/angling.js?v=a7d427a0",
   "./src/audience.js": "./src/audience.js?v=6c78b35f",
-  "./src/avatar.js": "./src/avatar.js?v=38fff366",
+  "./src/avatar.js": "./src/avatar.js?v=95050096",
   "./src/breeze.js": "./src/breeze.js?v=c553db61",
   "./src/compose.js": "./src/compose.js?v=28f168c1",
   "./src/den.js": "./src/den.js?v=fbe59e04",
   "./src/door.js": "./src/door.js?v=07ad002c",
   "./src/dream.js": "./src/dream.js?v=3d786b1c",
   "./src/express.js": "./src/express.js?v=d6f3495f",
+  "./src/fish.js": "./src/fish.js?v=a9547cb2",
+  "./src/fishing.js": "./src/fishing.js?v=c1a5854b",
   "./src/guide.js": "./src/guide.js?v=24f68482",
   "./src/harmony.js": "./src/harmony.js?v=75aef82b",
   "./src/hat.js": "./src/hat.js?v=cb20002e",
@@ -42,13 +45,14 @@
   "./src/hear.js": "./src/hear.js?v=6ee3296b",
   "./src/input.js": "./src/input.js?v=1a65030c",
   "./src/keys.js": "./src/keys.js?v=b1b2b3db",
-  "./src/land.js": "./src/land.js?v=bcaa4174",
+  "./src/land.js": "./src/land.js?v=2031ddd8",
   "./src/materials.js": "./src/materials.js?v=8d579ab9",
-  "./src/meadow.js": "./src/meadow.js?v=924315c6",
+  "./src/meadow.js": "./src/meadow.js?v=c91b2a91",
   "./src/mic.js": "./src/mic.js?v=9a134fcf",
   "./src/mysongs.js": "./src/mysongs.js?v=019e123f",
-  "./src/nature.js": "./src/nature.js?v=88656f1f",
+  "./src/nature.js": "./src/nature.js?v=9e22567c",
   "./src/notes.js": "./src/notes.js?v=edebde54",
+  "./src/phone.js": "./src/phone.js?v=27d518cf",
   "./src/piano.js": "./src/piano.js?v=47854ed2",
   "./src/player.js": "./src/player.js?v=9fad3941",
   "./src/score.js": "./src/score.js?v=531f4cad",
@@ -69,10 +73,11 @@
   "./src/songs.js": "./src/songs.js?v=bdd7b3e5",
   "./src/sound.js": "./src/sound.js?v=e0098700",
   "./src/sparkle.js": "./src/sparkle.js?v=3b9a71c5",
+  "./src/splash.js": "./src/splash.js?v=51264be0",
   "./src/staff.js": "./src/staff.js?v=c6394d8c",
   "./src/steps.js": "./src/steps.js?v=0ad0797a",
   "./src/tour.js": "./src/tour.js?v=ab68d6ac",
-  "./src/walker.js": "./src/walker.js?v=54e9d71f",
+  "./src/walker.js": "./src/walker.js?v=16f42864",
   "./src/web.js": "./src/web.js?v=10614012",
   "./src/world.js": "./src/world.js?v=7935064e"
 } }
@@ -86,11 +91,25 @@
   <button id="act" hidden></button>
   <div id="corner">
     <button id="contest" aria-pressed="false" hidden>採点モード</button>
-    <button id="travel">♪ 音楽ホールへ</button>
-    <button id="hour" aria-label="時間帯を変える">昼</button>
+    <button id="travel" hidden></button>
   </div>
   <button id="jump" aria-label="ジャンプ" hidden>ジャンプ</button>
   <button id="compose">♪ 譜面を作る</button>
+  <button id="phone" aria-label="スマホを開く" aria-expanded="false" aria-controls="mobile"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="12" y="4" width="24" height="40" rx="6" fill="#241a16" stroke="#f6e9da" stroke-width="2.6"/><rect x="15.5" y="9" width="17" height="28" rx="2" fill="#7fc4e8"/><path d="M15.5 28c4-4 6-4 9-1s5 2 8-1v9a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2Z" fill="#6fae4a"/><circle cx="27.5" cy="15.5" r="3" fill="#ffd84d"/><path d="M21 40.7h6" stroke="#f6e9da" stroke-width="2" stroke-linecap="round"/></svg></button>
+  <p id="area" role="status"><b></b><small></small></p>
+  <div id="fish" hidden>
+    <button id="reelout">◀ 釣りをやめる</button>
+    <p id="fishsay" role="status"></p>
+    <div id="pull" hidden><span>引きよせ</span><div><i id="pulled"></i></div><span>糸の張り</span><div><i id="strain"></i></div></div>
+    <button id="cast">投げる</button>
+    <div id="got" role="dialog" aria-label="釣れた魚" hidden>
+      <p id="gottag"></p>
+      <p id="gotname"></p>
+      <p><b id="gotcm"></b> cm</p>
+      <p id="gotbest"></p>
+      <div><button id="gotagain">もう一度</button><button id="gotend">やめる</button></div>
+    </div>
+  </div>
   <div id="play" hidden>
     <button id="leave">◀ 席を立つ</button>
     <p id="now" role="status" hidden></p>
@@ -145,6 +164,7 @@
     </div>
   </div>
   <p id="note" role="status"></p>
+  <div id="mobile" role="dialog" aria-label="スマホ" hidden></div>
   <div id="sheet" role="dialog" aria-label="譜面を作る" hidden></div>
 </div>
 
@@ -158,15 +178,16 @@
     <div><dt>マウス</dt><dd>見まわす(ホイールで近づく・離れる)</dd></div>
     <div><dt>Shift</dt><dd>走る</dd></div>
     <div><dt>スペース</dt><dd>ジャンプ</dd></div>
-    <div><dt>E</dt><dd>ピアノ・扉</dd></div>
+    <div><dt>E</dt><dd>ピアノ・扉・釣り</dd></div>
+    <div><dt>Q</dt><dd>スマホ</dd></div>
     <div><dt>Esc</dt><dd>マウスを戻す</dd></div>
   </dl>
   <dl class="touch">
     <div><dt>左側をドラッグ</dt><dd>歩く(大きく倒すと走る)</dd></div>
     <div><dt>右側をスワイプ</dt><dd>見まわす(2本指で近づく・離れる)</dd></div>
-    <div><dt>右下のボタン</dt><dd>ピアノ・扉・ジャンプ</dd></div>
+    <div><dt>右下のボタン</dt><dd>ピアノ・扉・釣り・ジャンプ</dd></div>
   </dl>
 </div>
-<script type="module" src="./src/main.js?v=ab7f6242"></script>
+<script type="module" src="./src/main.js?v=aba60f35"></script>
 </body>
 </html>

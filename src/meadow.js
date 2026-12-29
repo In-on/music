@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BIG, C, CLIFF, FACE, GRAND, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, ground, height, plan, random } from './land.js';
+import { BIG, C, CLIFF, FACE, GRAND, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, LAKE, SIGN, ground, height, lakeAway, plan, random } from './land.js';
 import { Distance, HOURS, Soft, Sky, air, petals, dress, halo, mirror } from './nature.js';
 import { ASSETS as BASE, store } from './site.js';
 import { BENCH_EDGE, BENCH_SHIFT, pullBench } from './world.js';
@@ -39,7 +39,7 @@ export class Meadow {
     const m = (n, color, wrap) => tex(`meadow/${n}.webp`, color, wrap);
     this.maps = { bark: m('bark_c', 1), barkN: m('bark_n'), rings: m('rings_c', 1), ringsN: m('rings_n'), rock: m('rock_c', 1), rockN: m('rock_n'), blades: m('grass_c'), dirt: m('dirt_c', 1), water: m('water_n'), leaf: m('leaf_c', 1, false), plank: m('plank_c', 1), plankN: m('plank_n') };
     this.maps.leaf.flipY = false;
-    const [parts, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=4'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
+    const [parts, shore, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=4'), gl.loadAsync(BASE + 'models/lake.glb?v=1'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
     await Promise.all(waits);
     if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));
     this.layout = layout;
@@ -50,7 +50,7 @@ export class Meadow {
     this.survey(); onProgress(.88); await rest();
     this.land(); onProgress(.92); await rest();
     this.models = {};
-    for (const o of parts.scene.children) this.models[o.name] = o;
+    for (const o of [...parts.scene.children, ...shore.scene.children]) this.models[o.name] = o;
     this.arrange(); this.grass(); onProgress(.95); await rest();
     this.water();
     this.grand(piano.scene);
@@ -73,6 +73,7 @@ export class Meadow {
         float lf = texture2D( uBlades, vWorld.xy * .9 + vWorld.z * .5 ).r;
         diffuseColor.rgb = texture2D( uLeaf, vec2( .5 ) + .16 * sin( vWorld.xy * 5. + vWorld.z * 4. ), 3. ).rgb * vColor.rgb / vec3( .30, .40, .16 ) * ( .50 + .50 * lf );`) }),
       petal: dress(lam({ vertexColors: true, side: THREE.DoubleSide }), { wind: 'low', leaf: .6, round: true }),
+      reed: dress(lam({ vertexColors: true, side: THREE.DoubleSide }), { wind: 'reed', leaf: .6, round: true }),
       paint: dress(this.hi ? std({ vertexColors: true, roughness: .55 }) : lam({ vertexColors: true })),
       iron: dress(std({ color: 0x2a211b, roughness: .5, metalness: .65 })),
       cloth: dress(std({ color: 0xd9c9a4, roughness: .95, side: THREE.DoubleSide })),
@@ -117,7 +118,7 @@ export class Meadow {
   arrange() {
     const { things } = this.plan, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), p = new V(), s = new V(), col = new THREE.Color();
     const place = (t) => m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.turn, t.tilt)), s.setScalar(t.size));
-    const thin = { far_a: .75, far_b: .75, daisy: .5, anemone: .5, butter: .5, bluebell: .5, fern: .6, mushrooms: .5 }, plants = /^(daisy|anemone|butter|bluebell|fern)$/;
+    const thin = { far_a: .75, far_b: .75, daisy: .5, anemone: .5, butter: .5, bluebell: .5, fern: .6, mushrooms: .5 }, plants = /^(daisy|anemone|butter|bluebell|fern|reed|lily)$/;
     for (const [kind, every] of Object.entries(things)) for (const live of [true, false]) {
       const all = every.filter((t) => (Math.hypot(t.x - C.x, t.z - C.z) < LIVE) === live), home = live ? this.near : this.far;
       if (!all.length) continue;
@@ -145,6 +146,7 @@ export class Meadow {
         }
       }
     }
+    this.board(things.sign[0]);
     const { u, w } = CLIFF, one = (name, x, y, z, turn, size = 1) => { const o = this.models[name]; o.traverse((c) => { if (c.isMesh) { c.material = this.mats[c.material.name]; c.castShadow = c.receiveShadow = true; } }); o.position.set(x, y, z); o.rotation.y = turn; o.scale.setScalar(size); this.far.add(o); o.updateMatrixWorld(true); return o; };
     this.cliff = one('cliff', C.x + u, GROUND - .1, C.z + w, CLIFF.turn);
     const mx = C.x + MILL.u, mz = C.z + MILL.w, my = height(mx, mz) - .2, turn = -.22, big = 1.35;
@@ -153,6 +155,16 @@ export class Meadow {
     // 羽根だけは回し続けたいので、ぼかした絵に写し、囲む面のすぐ手前に、同じ大きさに見えるように縮めて置く
     sail.traverse((c) => { c.castShadow = c.receiveShadow = false; }); this.vane = new Soft(sail, this.distance.at);
     const from = this.distance.at, k = (Distance.R - 1.5) / sail.position.distanceTo(from); this.sail = this.vane.mesh; this.sail.position.copy(sail.position).sub(from).multiplyScalar(k).add(from); this.sail.rotation.y = turn; this.sail.scale.setScalar(k); this.near.add(this.sail);
+  }
+
+  /** 湖の看板の字。上の板に名前、下の板に小さく説明を書く */
+  board(t) {
+    const cv = document.createElement('canvas'), g = cv.getContext('2d'); cv.width = 1024; cv.height = 460; g.textAlign = 'center'; g.textBaseline = 'middle';
+    const write = (text, y, font, wide) => { g.font = font; for (const [c, d] of [['rgba(255,236,196,.55)', 3], ['#2a1409', 0]]) { g.fillStyle = c; g.fillText(text, 512, y + d, wide); } };
+    write(LAKE.name, 116, '700 150px "Yu Mincho", "Hiragino Mincho ProN", serif', 860); write(LAKE.about, 345, '700 68px "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif', 860);
+    const map = new THREE.CanvasTexture(cv); map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
+    const o = new THREE.Mesh(new THREE.PlaneGeometry(1.0, .45), dress(new THREE.MeshLambertMaterial({ map, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })));
+    o.position.set(t.x, t.y, t.z); o.rotation.y = t.turn; o.translateY(.80); o.translateZ(.068); o.receiveShadow = true; this.near.add(o);
   }
 
   /** 葉の板を間引く。芯があるので、すき間は目立たない */
@@ -183,6 +195,8 @@ export class Meadow {
       if (!id.has(k)) {
         const x = C.x - half + i * S, z = C.z - half + j * S, u = x - C.x, w = z - C.z; let best = 1e9, f = [0, 1];
         for (let q = 1; q < STREAM.length; q++) { const [a, b] = STREAM[q], [c, d] = STREAM[q - 1], r = Math.hypot(a - u, b - w); if (r < best) { best = r; const l = Math.hypot(a - c, b - d); f = [(a - c) / l, (b - d) / l]; } }
+        const lx = u - LAKE.u, lw = w - LAKE.w;
+        if (lakeAway(u, w) < 3) f = [-lw * .035, lx * .035];      // 湖は、ごくゆっくり回るだけ
         const slow = Math.hypot(u - POND.at[0], w - POND.at[1]) < POND.r + 1 ? .35 : 1;
         id.set(k, pos.length / 3); pos.push(x, WATER, z); flow.push(f[0] * slow, f[1] * slow);
       }
@@ -191,7 +205,7 @@ export class Meadow {
     const wet = (i, j) => height(C.x - half + i * S, C.z - half + j * S) < WATER + .12, m = Math.floor(half * 2 / S);
     for (let i = 0; i < m; i++) for (let j = 0; j < m; j++) {
       const w = j * S - half, u = i * S - half;
-      if (u < 8 || !(wet(i, j) || wet(i + 1, j) || wet(i, j + 1) || wet(i + 1, j + 1)) || w < -44) continue;
+      if ((u < 8 && lakeAway(u, w) > 1.6) || !(wet(i, j) || wet(i + 1, j) || wet(i, j + 1) || wet(i + 1, j + 1)) || w < -44) continue;
       const [a, b, c, d] = [vert(i, j), vert(i + 1, j), vert(i + 1, j + 1), vert(i, j + 1)]; index.push(a, d, c, a, c, b);
     }
     const g = new THREE.BufferGeometry();
@@ -208,7 +222,7 @@ export class Meadow {
           vec2 fa = vWorld.xz - vFlow * t0 * 2.6, fb = vWorld.xz - vFlow * t1 * 2.6 + .37;
           vec3 wn = mix( texture2D( uWave, fa * .33 ).xyz + texture2D( uWave, fa * .9 ).xyz, texture2D( uWave, fb * .33 ).xyz + texture2D( uWave, fb * .9 ).xyz, tk ) - 1.;
           float fo = mix( texture2D( uBlades, fa * .7 ).r, texture2D( uBlades, fb * .7 ).r, tk );
-          float foam = smoothstep( .50, .78, fo + .34 * ( 1. - smoothstep( .0, .16, deep ) ) ) * ( .25 + .75 * ( 1. - smoothstep( .02, .22, deep ) ) );
+          float foam = smoothstep( .05, .30, length( vFlow ) ) * smoothstep( .50, .78, fo + .34 * ( 1. - smoothstep( .0, .16, deep ) ) ) * ( .25 + .75 * ( 1. - smoothstep( .02, .22, deep ) ) );
           vec2 fall = vWorld.xz - vec2( ${(C.x + POND.at[0] - Math.sin(CLIFF.turn) * 4.1).toFixed(2)}, ${(C.z + POND.at[1] - Math.cos(CLIFF.turn) * 4.1).toFixed(2)} ); float splash = 1. - smoothstep( .9, 3.4, length( fall ) );
           foam = max( foam, smoothstep( .35, .75, fo + splash * .55 - .1 ) * splash );
           diffuseColor.rgb = mix( diffuseColor.rgb, vec3( .86, .93, .95 ), foam * .8 );

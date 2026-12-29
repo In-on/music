@@ -1,7 +1,7 @@
 // 音楽の草原の歩行テスト: node tests/meadow.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, height, plan, streamAway, unturn } from '../src/land.js';
+import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, WATER, DOCK, LAKE, height, lakeAway, plan, streamAway, unturn } from '../src/land.js';
 import { Walker } from '../src/walker.js';
 
 const L = JSON.parse(readFileSync(new URL('../public/assets/layout.json', import.meta.url)));
@@ -49,6 +49,13 @@ ok('96通りに走っても、外に出ず、引き返せる', far === 0 && stuc
 const blocked = [...P.things.oak, ...P.things.tree_a].filter((t) => streamAway(t.x - C.x, t.z - C.z) < 1.5).length;
 ok('木は小川の中に生えていない', blocked === 0);
 
+{ // 妄想の湖
+  const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), q = go(start(DOCK.u + s * 2.6, DOCK.w + c * 2.6, DOCK.turn), 1.05);
+  ok('歩いて桟橋に上がれる', Math.abs(q.pos.y - DOCK.top) < .02 && lakeAway(q.pos.x - C.x, q.pos.z - C.z) < 0, at(q));
+  let deep = 9, held = 0;
+  for (let k = 0; k < 24; k++) { const a = k / 12 * Math.PI, w = start(LAKE.u, LAKE.w, a); w.teleport(w.pos.x, WATER - .3, w.pos.z); go(w, 5, true, () => { deep = Math.min(deep, w.pos.y); }); if (lakeAway(w.pos.x - C.x, w.pos.z - C.z) < .2) held++; }
+  ok('湖に入っても沈まず、ほとんどの向きから岸へ上がれる', deep > WATER - .45 && held <= 8, `深さ ${(WATER - deep).toFixed(2)}、上がれない ${held}/24`);
+}
 { // 大木の入り口と、中の部屋
   const s = Math.sin(HOME.turn), c = Math.cos(HOME.turn), q = go(start(HOME.u + s * 7, HOME.w + c * 7, HOME.turn), 5);
   ok('大木の扉の前まで行ける', Math.hypot(q.pos.x - C.x - HOME.u - 2.3 * s, q.pos.z - C.z - HOME.w - 2.3 * c) < 1.4, at(q));

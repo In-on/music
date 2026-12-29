@@ -52,14 +52,21 @@ export const STREAM = curve([POND.at, [18.5, -27], [23, -18], [22, -9], [20, 0],
 export const PATHS = [
   curve([[.7, 4.3], [.5, 8], [-.6, 11.5], [-1.6, 15], [-2.8, 21], [-7, 28.5], [-11.5, 36], [-12, 50]]),
   curve([[23, 2.3], [26, 1.8], [31, 5], [39, 5]]),
+  curve([[-.3, 10.2], [-2.4, 10.9], [-4.8, 10.6], [-6.4, 10.0], [-7.2, 9.5]]),
 ];
 export const GATE = { u: -1.6, w: 15, turn: -.25 };
 export const HOME = { u: 13.8, w: -4.6, turn: -1.12, door: 1.66 };      // 中に入れる大木。橋の手前
 export const BRIDGE = { u: 20.55, w: 3.05, turn: .3 };
 export const MILL = { u: 17, w: -72 };
 
+/** 妄想の湖。釣りができる小さな池。dock は桟橋で、turn の向きに岸から水の上へ出る(岸の側が +) */
+export const LAKE = { u: -8, w: 6.5, r: 2.6, name: '妄想の湖', about: '海にも繋がる不思議な池' };
+export const DOCK = { u: -7.55, w: 8.55, turn: .30, long: 2.1, wide: 1.06, top: -.17 };
+export const SIGN = { u: -5.75, w: 9.0, turn: 1.25 };
+/** 池の岸からの距離。水の中はマイナス */
+export const lakeAway = (u, w) => { const x = u - LAKE.u, y = w - LAKE.w, a = Math.atan2(y, x); return Math.hypot(x, y) - LAKE.r * (1 + .10 * Math.sin(2 * a + .6) + .055 * Math.sin(3 * a + 2)); };
 export const pathAway = (u, w) => Math.min(...PATHS.map((p) => away(p, u, w)));
-export const streamAway = (u, w) => Math.min(away(STREAM, u, w), Math.hypot(u - POND.at[0], w - POND.at[1]) - POND.r + .9);
+export const streamAway = (u, w) => Math.min(away(STREAM, u, w), Math.hypot(u - POND.at[0], w - POND.at[1]) - POND.r + .9, lakeAway(u, w) + 1.45);
 
 /** 地面の高さ。x z は世界の座標 */
 export function height(x, z) {
@@ -70,6 +77,8 @@ export function height(x, z) {
   // 岩山の裏は、岩山の上の高さまで上げる
   const du = u - CLIFF.u, dw = w - CLIFF.w, s = Math.sin(CLIFF.turn), c = Math.cos(CLIFF.turn), lx = du * c - dw * s, lz = du * s + dw * c, e = Math.abs(lx) / 23;
   if (lz < 0) h = mix(h, Math.max(h, 14.2 * (1 - .55 * Math.min(1.2, e) ** 2.2)), smooth(-7.5, -14, lz) * (1 - smooth(.95, 1.5, e)));
+  // 妄想の湖
+  const lake = lakeAway(u, w); if (lake < 1) h = mix(WATER - .66, h, smooth(-1.15, .30, lake + .22 * (noise(u * 1.3, w * 1.3) - .5)));
   // 小川と滝つぼ
   const d = away(STREAM, u, w), p = Math.hypot(u - POND.at[0], w - POND.at[1]), wob = .5 * (noise(u * .9, w * .9) - .5);
   h = mix(WATER - .42, h, smooth(.55 + wob, 2.5 + wob, d));
@@ -118,6 +127,17 @@ export function plan() {
     const y = put('lamp_post', u, w, { turn, r: .1, tall: 2, room: .8, sink: .02 }); lamp(u + .42 * Math.cos(turn), w - .42 * Math.sin(turn), y + 1.26);
   }
   lamp(HOME.lamp[0], HOME.lamp[1], HOME.lamp[2]);
+  // 妄想の湖。桟橋と看板、水草、岸の岩
+  { const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), on = (l, x) => [DOCK.u + s * l + c * x, DOCK.w + c * l - s * x];
+    put('dock', DOCK.u, DOCK.w, { y: DOCK.top, turn: DOCK.turn }); for (const l of [-.8, 0, .8, 1.3]) used.push([...on(l, 0), .5]);
+    for (let l = -DOCK.long / 2 + .28; l < DOCK.long / 2 - .2; l += .2) for (const x of [-.25, .25]) { const [a, b] = at(...on(l, x)); solids.push({ x: a, z: b, r: .28, y0: -2, y1: DOCK.top }); }
+    const l = on(-.86, .38); put('lantern', ...l, { y: DOCK.top, r: .12, tall: .46, size: .95 }); lamp(...l, DOCK.top + .18);
+    put('sign', SIGN.u, SIGN.w, { turn: SIGN.turn, r: .09, tall: 1, room: .6, sink: .03 });
+    const rim = (a, d) => { let q = 1; while (lakeAway(LAKE.u + Math.cos(a) * q, LAKE.w + Math.sin(a) * q) < d) q += .04; return [LAKE.u + Math.cos(a) * q, LAKE.w + Math.sin(a) * q]; };
+    for (const [a, d, size] of [[3.05, -.22, 1.05], [3.35, -.05, .85], [3.62, -.28, 1.1], [-1.75, -.12, .8], [-.55, -.2, 1], [-.28, -.05, .82], [2.45, -.1, .75]]) put('reed', ...rim(a, d), { size, sink: .02 });
+    for (const [a, d, size] of [[3.3, -.95, 1], [-2.35, -.75, .85], [-.35, -.85, .9], [.35, -.55, .7]]) put('lily', ...rim(a, d), { y: WATER + .012, size });
+    for (const [k, a, d, size] of [['rock_a', 2.75, .1, .8], ['rock_c', 2.95, .3, 1.1], ['rock_c', .35, .12, 1], ['rock_a', .02, .22, .6], ['rock_c', -.85, .1, 1.2], ['rock_b', -2.2, .2, .55], ['rock_c', -2.45, .12, 1], ['rock_c', 4.0, .15, .9]]) { const [u, w] = rim(a, d); put(k, u, w, { size, sink: .14 * size, r: { rock_a: .48, rock_b: .62, rock_c: .30 }[k], tall: { rock_a: .40, rock_b: .56, rock_c: .16 }[k], room: .5 }); }
+  }
   // 門と橋
   const gy = height(...at(GATE.u, GATE.w)), gs = Math.sin(GATE.turn), gc = Math.cos(GATE.turn);
   put('gate', GATE.u, GATE.w, { y: gy, turn: GATE.turn });
@@ -181,7 +201,7 @@ export function plan() {
   const flowers = ['daisy', 'anemone', 'butter', 'bluebell'];
   for (let k = 0, n = 0; k < 20000 && n < 230; k++) {
     const a = rnd() * Math.PI * 2, r = STUMP + .75 + rnd() ** .8 * 14, u = Math.cos(a) * r, w = Math.sin(a) * r, p = pathAway(u, w), s = streamAway(u, w);
-    const like = smooth(.52, .78, patch(u, w)) + .9 * (1 - smooth(.5, 1.8, r - STUMP - .5)) + .55 * (1 - smooth(1.6, 3, s)) + .35 * (1 - smooth(1, 2, p)) + .03;
+    const like = smooth(.52, .78, patch(u, w)) + .5 * (1 - smooth(.6, 1.6, lakeAway(u, w))) + .9 * (1 - smooth(.5, 1.8, r - STUMP - .5)) + .55 * (1 - smooth(1.6, 3, s)) + .35 * (1 - smooth(1, 2, p)) + .03;
     if (rnd() > like || p < .85 || s < 1.75 || (u > -.6 && u < 2.2 && w > 0 && w < 6)) continue;
     n++;
     const kind = Math.floor(noise(u * .16 + 40, w * .16) * 5.2 + rnd() * 1.2 - .7);
