@@ -1,11 +1,11 @@
 // 音楽の草原の歩行テスト: node tests/meadow.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { BIG, C, GATE, REACH, STUMP, TOP, height, plan, streamAway, unturn } from '../src/land.js';
+import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, height, plan, streamAway, unturn } from '../src/land.js';
 import { Walker } from '../src/walker.js';
 
 const L = JSON.parse(readFileSync(new URL('../public/assets/layout.json', import.meta.url)));
-const P = plan(), boxes = L.colliders.filter((b) => b.x1 > -1.92 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * BIG; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
+const P = plan(), boxes = L.colliders.filter((b) => b.x1 > -1.92 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * GRAND; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
 const start = (u, w, yaw, y) => { const p = new Walker({ ...P, boxes }, [C.x + u, C.z + w], yaw); if (y !== undefined) p.teleport(C.x + u, y, C.z + w); return p; };
 const go = (p, sec, run = false, each) => { for (let i = 0; i < sec * 60; i++) { p.update(1 / 60, 0, 1, run); each?.(p); } return p; };
 const ok = (name, cond, x = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, x); assert(cond, name); };
@@ -48,3 +48,15 @@ for (let a = 0; a < 48; a++) for (const [u, w] of [[-1.2, 9.4], [-9, 7]]) {
 ok('96通りに走っても、外に出ず、引き返せる', far === 0 && stuck < 6, `動けない ${stuck}、引き返せない ${far}`);
 const blocked = [...P.things.oak, ...P.things.tree_a].filter((t) => streamAway(t.x - C.x, t.z - C.z) < 1.5).length;
 ok('木は小川の中に生えていない', blocked === 0);
+
+{ // 大木の入り口と、中の部屋
+  const s = Math.sin(HOME.turn), c = Math.cos(HOME.turn), q = go(start(HOME.u + s * 7, HOME.w + c * 7, HOME.turn), 5);
+  ok('大木の扉の前まで行ける', Math.hypot(q.pos.x - C.x - HOME.u - 2.3 * s, q.pos.z - C.z - HOME.w - 2.3 * c) < 1.4, at(q));
+  let out = 0, inside = 0, stuck = 0;
+  for (let k = 0; k < 48; k++) {
+    const w = new Walker({ solids: FURNITURE, room: ROOM }, [0, 1.7], k / 48 * Math.PI * 2), at0 = { ...w.pos };
+    go(w, 3, true, () => { if (Math.hypot(w.pos.x, w.pos.z) > ROOM.reach + .01) out++; if (FURNITURE.some((b) => w.pos.y < b.y1 - .35 && Math.hypot(b.x - w.pos.x, b.z - w.pos.z) < b.r - .02)) inside++; });
+    if (Math.hypot(w.pos.x - at0.x, w.pos.z - at0.z) < .5) stuck++;
+  }
+  ok('部屋の中で、壁や家具をすり抜けない', !out && !inside && !stuck, `${out} ${inside} ${stuck}`);
+}

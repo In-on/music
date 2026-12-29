@@ -179,7 +179,7 @@ def log(m, p, q, r, seed, seg=28, cut=None, moss=.8, tile=.7):
 def steps():
     """舞台の階段。切り株の根が張り出して段になった形。原点は切り株の上の面の中心。寸法は src/land.js の STAIRS と揃える"""
     m = Mesh('steps'); R = 3.35; A = .23; S = 44; T = 11; K = 8
-    for k, (top, d, half) in enumerate(((-.60, 1.34, .322), (-.40, .90, .355), (-.20, .46, .31))):
+    for k, (top, d, half) in enumerate(((-.60, 1.34, .252), (-.40, .90, .278), (-.20, .46, .31))):
         def edge(t): return R + d * max(0, 1 - abs(t) ** 3.2) ** .5 + (n3(t * 2.6 + k * 5, k, 1) * .075 + n3(t * 7 + k * 3, k, 4) * .03) * (1 - t ** 4)
         def spot(t, r): a = A + t * half; return math.sin(a) * r, -math.cos(a) * r
         def lift(x, y): return n3(x + k * 3, y, k, 1.1) * .030 + n3(x, y, k + 5, 3.4) * .010      # 踏み面のゆるいでこぼこ
@@ -472,6 +472,24 @@ def bush():
     m = Mesh('bush'); r = random.Random(12); leafy(m, [(V((0, 0, .32)), V((.62, .58, .46))), (V((.52, .15, .22)), V((.42, .42, .34))), (V((-.45, .22, .20)), V((.44, .4, .32))), (V((.05, -.42, .16)), V((.42, .36, .28)))], 300, .40, r); return m.make()
 
 
+@model
+def heap():
+    """大木を囲む、こんもりした葉の茂み"""
+    m = Mesh('heap'); r = random.Random(23); leafy(m, [(V((0, 0, .75)), V((1.05, .95, 1.10))), (V((.95, .10, .45)), V((.80, .75, .75))), (V((-.90, .15, .50)), V((.85, .75, .85))), (V((.30, -.65, .35)), V((.80, .60, .60))), (V((-.45, -.60, .25)), V((.70, .60, .50))), (V((.15, .30, 1.45)), V((.70, .65, .60)))], 620, .56, r); return m.make()
+
+
+@model
+def pile():
+    """落ち葉の山。葉の色を黄や茶に寄せる"""
+    m = Mesh('pile'); r = random.Random(29); H = lambda q: .42 * (1 - sm(0, 1, q)) + .02; tones = ((1.9, .95, .55), (2.1, 1.25, .5), (1.5, .72, .45), (1.0, 1.0, .8), (1.7, 1.1, .6)); rows = []
+    for i in range(7): q = i / 6; rows.append([m.vert((q * .92 * math.cos(TAU * j / 20), q * .92 * math.sin(TAU * j / 20), H(q) - .07), (.5, .5), (.42, .30, .10), (0, 0, 1)) for j in range(21)])
+    m.grid(rows, 'core')
+    for k in range(300):
+        q = math.sqrt(r.random()) * 1.12; a = r.uniform(0, TAU); p = V((q * math.cos(a) * .95, q * math.sin(a) * .95, H(min(1, q)) + r.uniform(-.01, .03))); f = (V((math.cos(a) * .5, math.sin(a) * .5, 1)) + V((r.gauss(0, .35), r.gauss(0, .35), 0))).normalized(); u = f.cross(V((r.gauss(0, 1), r.gauss(0, 1), .1))).normalized(); w = f.cross(u); e = r.uniform(.10, .17); c = r.choice(tones); k2 = r.uniform(.6, .95)
+        m.face([m.vert(p + u * x * e + w * y * e, ((x + 1) / 2, (y + 1) / 2), tuple(v * k2 for v in c), (f + V((0, 0, 1))).normalized()) for x, y in ((-1, -1), (1, -1), (1, 1), (-1, 1))], 'leaf')
+    return m.make()
+
+
 # ---------- 草花。色は頂点の色 ----------
 def blade(m, p, d, L, w, col, tip, bend=.4, seg=3, twist=0, mat='petal'):
     d = V((d.x, d.y, 0)).normalized() if d.length else V((1, 0, 0)); s = V((-d.y, d.x, 0)); prev = None
@@ -550,12 +568,183 @@ def grass():
     return m.make()
 
 
+# ---------- 入り口のある大木と、その中の部屋 ----------
+def tint(m, at, col, wear=.10):
+    """at より後に足した頂点に、色を付ける(材質 paint 用)"""
+    for i in range(at, len(m.v)):
+        p = m.v[i]; k = 1 + wear * n3(p[0] * 4, p[1] * 4, p[2] * 4); m.c[i] = tuple(x * k for x in col)
+
+
+def disc(m, c, r, n, mat, seg=20, col=(1, 0, .5), dome=0.):
+    """n を向いた丸い板。dome でふくらませる"""
+    n = V(n).normalized(); u = n.cross(V((0, 0, 1)) if abs(n.z) < .9 else V((0, 1, 0))).normalized(); w = n.cross(u); rows = []
+    for k in (0, .5, .85, 1): rows.append([m.vert(V(c) + (u * math.cos(TAU * j / seg) + w * math.sin(TAU * j / seg)) * r * k + n * dome * (1 - k * k), (.5 + .47 * k * math.cos(TAU * j / seg), .5 + .47 * k * math.sin(TAU * j / seg)), col) for j in range(seg + 1)])
+    m.grid(rows, mat, flip=True)
+
+
+def hoop(m, c, r, n, thick, mat='bark', seg=22, tile=.4):
+    """丸い枠"""
+    n = V(n).normalized(); u = n.cross(V((0, 0, 1))).normalized(); w = n.cross(u); c = V(c)
+    m.tube([c + (u * math.cos(TAU * j / seg) + w * math.sin(TAU * j / seg)) * r for j in range(seg + 1)], [thick] * (seg + 1), mat, seg=8, tile=tile, bump=.18, cap=False)
+
+
+def round_door(m, y, out, w=.56, h=1.02):
+    """上の丸い扉と枠。y は壁の面、out は外を向く方(-1 か 1)。敷居は z=0"""
+    seg = 14; edge = [(w * math.cos(math.pi * j / seg), h + w * math.sin(math.pi * j / seg)) for j in range(seg + 1)]
+    lines = [-w + 2 * w * k / 6 for k in range(7)]
+    for k, (a, b) in enumerate(zip(lines, lines[1:])):         # 縦板を並べ、上は丸く切る
+        rows = []; g = .008
+        for i in range(9):
+            row = []
+            for x, d in ((a + g, -.012), (a + g + .012, .016), (b - g - .012, .016), (b - g, -.012)):
+                top = h + math.sqrt(max(0, w * w - x * x)); z = .01 + (top - .01) * i / 8; row.append(m.vert((x, y + out * (.02 + d), z), (x / .8 + k * .31, z / .8), (.92 if d > 0 else .35, 0, .3 + .1 * (k * 3 % 5))))
+            rows.append(row)
+        m.grid(rows, 'plank', flip=out > 0)
+    m.tube([V((w + .06, y + out * .03, -.12))] + [V((x * 1.10, y + out * (.04 + .015 * n3(x * 3, z, 2)), z + (.05 if 0 < j < seg else 0))) for j, (x, z) in enumerate(edge)] + [V((-w - .06, y + out * .03, -.12))], [.12] + [.095 + .012 * math.sin(j * 1.7) for j in range(seg + 1)] + [.12], 'bark', seg=10, tile=.45, bump=.22, moss=.45 if out < 0 else .1)
+    for z in (.32, 1.0): box(m, V((-.10, y + out * .045, z)), (.72, .018, .055), 'iron', .004, wear=.002)
+    m.tube([V((.36, y + out * .04, .66)), V((.36, y + out * .11, .66)), V((.36, y + out * .115, .74)), V((.36, y + out * .04, .76))], [.014] * 4, 'iron', seg=6)
+    hoop(m, (0, y + out * .045, 1.22), .15, (0, out, 0), .024, seg=16); disc(m, (0, y + out * .040, 1.22), .145, (0, out, 0), 'glow', 14, dome=.02)
+
+
+@model
+def home():
+    """入り口のある大木。扉は -y を向く。寸法は src/land.js の HOME と揃える"""
+    m = Mesh('home'); r = random.Random(41); SEG = 72; ROW = 26; F = 1.62; TOPZ = 6.2
+    feet = [(-math.pi / 2 + .62 + (TAU - 1.24) * (i + r.uniform(-.2, .2)) / 6.0, r.uniform(.55, 1.0)) for i in range(7)]
+    mid = lambda z: V((.42 * sm(1.8, 7, z) * math.sin(z * .55), .30 * sm(1.8, 7, z) * math.cos(z * .5), 0))
+    def R(z): return 1.72 - .30 * sm(.2, 2.4, z) - .62 * sm(2.0, 6.6, z) + .16 * sm(5.2, 6.4, z)
+    def spot(t, z):
+        front = abs((t + math.pi / 2 + math.pi) % TAU - math.pi); f = sum(a * math.exp(-(((t - b + math.pi) % TAU - math.pi) / .19) ** 2) for b, a in feet) * math.exp(-max(0, z) * 1.55)
+        rib = .10 * math.sin(t * 5 + z * .5 + 2 * n3(z * .4, 1, 3)) + .07 * math.sin(t * 9 - z * .8) + .16 * n3(math.cos(t) * 1.5, math.sin(t) * 1.5, z * .5)
+        q = R(z) * (1 + rib * .8) + f * 1.05; flat = (1 - sm(.36, .62, front)) * (1 - sm(1.75, 2.5, z)); q = q + (F / max(.5, math.cos(front)) - q) * flat if flat > 0 else q
+        g = abs(noise.noise(V((math.cos(t) * 4.2, math.sin(t) * 4.2, z * .75)))) + .5 * abs(noise.noise(V((math.cos(t) * 9, math.sin(t) * 9, z * 1.5)))); h = 1 - math.exp(-g * 3.2)
+        return mid(z) + V((math.cos(t), math.sin(t), 0)) * (q + (h - .7) * .10) + V((0, 0, z)), h
+    rows = []
+    for i in range(ROW + 1):
+        z = -.5 + (TOPZ + .5) * (i / ROW) ** 1.25; row = []
+        for j in range(SEG + 1):
+            t = TAU * j / SEG; p, h = spot(t, z); g = .75 * sm(.15, .85, n3(p.x * 1.1, p.y * 1.1, z * .8) * (1 - .55 * sm(1, 2.6, z)) + .55 * math.exp(-max(0, z) * .9) + .12)
+            row.append(m.vert(p, (j / SEG * 11, z / 1.05), (.45 + .55 * h - .12 * math.exp(-max(0, z) * 3), g, .5 + .5 * n3(p.x, p.y, z))))
+        rows.append(row)
+    m.grid(rows, 'bark'); cap = m.vert(mid(TOPZ) + V((0, 0, TOPZ + .35)), (0, 0), (.6, .4, .5))
+    for a, b in zip(rows[-1], rows[-1][1:]): m.face([a, b, cap], 'bark')
+    round_door(m, -F - .02, -1)
+    for k, (z, y, w) in enumerate(((.0, .34, .74), (-.12, .72, .92))):                      # 敷居の踏み石
+        c = m.vert((0, -F - y, z + .02), (0, 0), (.95, .1, .5)); ring = []; low = []
+        for j in range(19):
+            t = TAU * j / 18; q = 1 + .10 * n3(math.cos(t) * 2 + k * 4, math.sin(t) * 2, 5); x = math.cos(t) * w * q; yy = -F - y + math.sin(t) * .36 * q; ring.append(m.vert((x, yy, z), (x, yy), (.9, .25, .5))); low.append(m.vert((x * 1.05, yy - .02, z - .4), (x + .3, yy + z), (.5, .6, .5)))
+        for a, b in zip(ring, ring[1:]): m.face([c, a, b], 'rock')
+        m.grid([low, ring], 'rock')
+    # 丸窓。幹の面をさぐって付ける
+    for t, z, q in ((-math.pi / 2 + .22, 2.92, .25), (-math.pi / 2 - .80, 1.75, .21), (-math.pi / 2 + .98, 2.05, .21), (-math.pi / 2 - .42, 4.05, .20)):
+        p, _ = spot(t, z); n = V((math.cos(t), math.sin(t), .10)).normalized(); hoop(m, p + n * .02, q, n, .055, seg=18); disc(m, p + n * .045, q * .98, n, 'glow', 16, dome=.02)
+        u = V((-n.y, n.x, 0)).normalized()
+        m.tube([p + n * .07 - u * q, p + n * .07 + u * q], [.014] * 2, 'iron', seg=5, cap=False); m.tube([p + n * .07 - V((0, 0, q)), p + n * .07 + V((0, 0, q))], [.014] * 2, 'iron', seg=5, cap=False)
+    # 扉の横のランタンと、上のひさしの枝
+    m.tube([V((.82, -1.45, 1.52)), V((.90, -1.75, 1.66)), V((.92, -1.98, 1.64))], [.05, .04, .025], 'bark', seg=8, tile=.4, bump=.15); m.tube([V((.92, -1.95, 1.64)), V((.92, -1.95, 1.42))], [.006] * 2, 'iron', seg=5); lantern_mesh(m, V((.92, -1.95, .98)), 1.)
+    # 枝と葉
+    blobs = [(mid(7) + V((0, 0, 9.0)), V((2.7, 2.7, 1.9)))]
+    for k in range(9):
+        a = k * 2.39996 + .5; z = 4.6 + 1.9 * (k / 8) + r.uniform(-.2, .2); L = 4.9 - 1.5 * k / 8 + r.uniform(-.4, .4); up = .38 + .35 * k / 8; d = V((math.cos(a), math.sin(a), up)).normalized(); s = V((-math.sin(a), math.cos(a), 0)); w = r.uniform(-.5, .5); o = mid(z) + V((0, 0, z)) + V((math.cos(a), math.sin(a), 0)) * R(z) * .55; q = .46 - .014 * k
+        P = [o + d * L * e + s * w * math.sin(e * 3) + V((0, 0, .5 * e * e)) for e in (0, .2, .42, .68, .95)]; m.tube(P, [q * 1.25, q * .82, q * .58, q * .38, q * .18], 'bark', seg=11, tile=.7, bump=.22, moss=.45, cap=False)
+        e = r.uniform(1.65, 2.05); blobs.append((P[-1] + V((0, 0, .45)), V((e, e, e * .74))))
+        for i in (2, 3):
+            aa = a + (1 if (k + i) % 2 else -1) * r.uniform(.6, .95); dd = V((math.cos(aa), math.sin(aa), .5)).normalized(); l = L * r.uniform(.32, .44); E = P[i] + dd * l; m.tube([P[i], P[i] + dd * l * .5 + V((0, 0, .06)), E], [q * .34, q * .24, q * .1], 'bark', seg=7, tile=.5, bump=.12, cap=False); e = r.uniform(1.2, 1.6); blobs.append((E + V((0, 0, .3)), V((e, e, e * .74))))
+    leafy(m, blobs, 4700, .92, r); return m.make()
+
+
+@model
+def den():
+    """大木の中の部屋。床は z=0、扉は -y。見えるのは内側だけ。寸法は src/den.js と揃える"""
+    m = Mesh('den'); r = random.Random(7); RW = 4.2; SEG = 72
+    shade_at = [(-2.75, 1.35, 1.35), (2.85, 1.75, 1.0), (0, 3.5, 1.2), (2.9, -1.35, .85), (-3.1, -1.5, .8), (1.75, .5, .4)]
+    rows = []                                                  # 床。年輪の板
+    for i in range(15):
+        q = RW * 1.06 * i / 14; rows.append([])
+        for j in range(SEG + 1):
+            t = TAU * j / SEG; x, y = q * math.cos(t), q * math.sin(t); ao = 1 - .55 * sm(RW - .8, RW, q)
+            for a, b, s in shade_at: ao *= 1 - .42 * math.exp(-((x - a) ** 2 + (y - b) ** 2) / (s * s) * 1.3)
+            rows[-1].append(m.vert((x, y, .008 * n3(x, y, 1, 1.5)), (.5 + x / 9.2, .5 + y / 9.2), (ao * .92, 0, .5)))
+    m.grid(rows, 'rings', flip=True)
+    def wall(t, k):                                            # k: 0 床 〜 1 天井のてっぺん
+        z = 4.3 * (1 - (1 - min(1, k * 1.02)) ** 1.55); q = RW * (1 - sm(.42, 1.06, k) ** 1.7) + .12 * n3(math.cos(t) * 2, math.sin(t) * 2, z * .5) * (1 - k) + .05 * math.sin(t * 24) * (1 - k); return V((q * math.cos(t), q * math.sin(t), z))
+    rows = []
+    for i in range(23):
+        k = i / 22; rows.append([])
+        for j in range(SEG + 1):
+            t = TAU * j / SEG; p = wall(t, k); g = .5 + .5 * math.sin(t * 24); ao = (.50 + .5 * sm(0, .16, k)) * (1 - .45 * sm(.5, 1, k)) * (.72 + .28 * g); rows[-1].append(m.vert(p, (j / SEG * 24, p.z / 1.1 + k), (ao, 0, .5 + .5 * n3(p.x, p.y, p.z))))
+    m.grid(rows, 'plank', flip=True)
+    for i in range(9):                                         # 壁から天井へ伸びる、幹の筋
+        t = -math.pi / 2 + .36 + (TAU - .72) * i / 8; P = [wall(t + .05 * math.sin(k * 7 + i), k) * (1 if k else 1) for k in (0, .12, .28, .45, .62, .78, .93)]; P = [p - V((math.cos(t), math.sin(t), 0)) * .03 for p in P]; P[0].z = -.1
+        m.tube(P, [.30, .19, .16, .15, .14, .11, .08], 'bark', seg=10, tile=.6, bump=.25, moss=.12, cap=False)
+    # 入って来た扉
+    round_door(m, -RW + .16, 1)
+    # 丸窓
+    for t, z, q in ((.42, 1.95, .40), (math.pi - .28, 2.0, .36), (math.pi / 2 + .62, 2.35, .28)):
+        n = V((-math.cos(t), -math.sin(t), 0)); p = V((math.cos(t), math.sin(t), 0)) * (RW - .10) + V((0, 0, z)); hoop(m, p + n * .04, q, n, .07, seg=22); disc(m, p + n * .02, q, n, 'glow', 20)
+        u = V((-n.y, n.x, 0)); m.tube([p + n * .05 - u * q, p + n * .05 + u * q], [.018] * 2, 'bark', seg=6, tile=.3, cap=False); m.tube([p + n * .05 - V((0, 0, q)), p + n * .05 + V((0, 0, q))], [.018] * 2, 'bark', seg=6, tile=.3, cap=False)
+    def paint(col, f, wear=.10): at = len(m.v); f(); tint(m, at, col, wear)
+    # ベッド。左の奥
+    rot = Matrix.Rotation(.45, 3, 'Z'); B = lambda x, y, z: V((-2.65, 1.25, 0)) + rot @ V((x, y, z))
+    box(m, B(0, 0, .22), (1.15, 1.95, .16), 'plank', .03, rot, seed=1); box(m, B(0, 1.0, .50), (1.22, .10, .95), 'plank', .04, rot, seed=2); box(m, B(0, -1.0, .32), (1.22, .10, .55), 'plank', .04, rot, seed=3)
+    for x in (-.52, .52):
+        for y in (-.98, .98): p = B(x, y, 0); m.tube([p, p + V((0, 0, .62 if y < 0 else 1.05))], [.065, .055], 'bark', seg=8, tile=.4, bump=.12)
+    def puff(c, s, n=2.6, rr=None):                            # 角の丸いふとん
+        b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=3, radius=1)
+        for v in b.verts: d = v.co; k = (abs(d.x) ** n + abs(d.y) ** n + abs(d.z) ** n) ** (-1 / n); v.co = V((d.x * k * s[0], d.y * k * s[1], d.z * k * s[2] * (1 + .10 * n3(d.x * 2, d.y * 2, c[0]))))
+        m.bm(b, 'paint', Matrix.Translation(c) @ (rr or rot).to_4x4())
+    paint((.80, .74, .62), lambda: puff(B(0, 0, .38), (.54, .92, .13), 5)); paint((.30, .42, .52), lambda: puff(B(0, -.28, .44), (.57, .66, .13), 4.5)); paint((.84, .80, .70), lambda: puff(B(0, -.28 + .62, .50), (.565, .12, .075), 3.5)); paint((.90, .86, .76), lambda: puff(B(0, .68, .55), (.36, .20, .10)))
+    # 暖炉。奥の正面
+    at = len(m.v)
+    for k in range(9):                                         # 石の輪
+        t = math.pi * k / 8; b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=2, radius=1)
+        for v in b.verts: v.co *= 1 + .16 * n3(v.co.x + k, v.co.y, v.co.z, 1.4)
+        m.bm(b, 'rock', Matrix.Translation((.60 * math.cos(t), 3.55, .42 + .52 * math.sin(t))) @ Matrix.Diagonal((.17, .24, .16, 1)), tile=.7)
+    for x in (-.62, .62):
+        for z in (.10, .30): b = bmesh.new(); bmesh.ops.create_icosphere(b, subdivisions=2, radius=1); m.bm(b, 'rock', Matrix.Translation((x, 3.55, z)) @ Matrix.Diagonal((.19, .25, .14, 1)), tile=.7)
+    box(m, V((0, 3.80, .55)), (1.75, .42, 1.30), 'rock', .06, wear=.05, tile=.9); box(m, V((0, 3.50, 1.27)), (1.85, .50, .10), 'plank', .02, seed=6); box(m, V((0, 3.86, 1.95)), (.85, .40, 1.40), 'rock', .06, wear=.05, tile=.9); box(m, V((0, 3.38, .03)), (1.55, .62, .07), 'rock', .03, wear=.02)
+    for i in range(at, len(m.v)): m.c[i] = (m.c[i][0] * .85, 0, m.c[i][2])
+    paint((.035, .022, .018), lambda: disc(m, (0, 3.575, .44), .46, (0, -1, 0), 'paint', 20))
+    for a in (.35, -.35): m.tube([V((-.26, 3.42 + a * .1, .12)), V((.26, 3.42 - a * .1, .14 + a * .06))], [.055, .05], 'bark', seg=8, tile=.3, bump=.15)
+    for x, h, w in ((-.13, .30, .085), (.02, .46, .11), (.16, .27, .075), (-.03, .22, .12)):       # 炎
+        prof = [(0, .3), (.18, .85), (.38, 1), (.62, .66), (.84, .28), (1, .0)]; m.grid([[m.vert((x + .03 * math.sin(z * 5 + x * 9) * z + w * q * math.cos(TAU * j / 9), 3.42 + w * .7 * q * math.sin(TAU * j / 9), .15 + h * z), c=(1, 0, .5)) for j in range(10)] for z, q in prof], 'glow')
+    # 炉の上の小物
+    paint((.72, .30, .22), lambda: m.tube([V((-.62, 3.48, 1.32)), V((-.62, 3.48, 1.44)), V((-.62, 3.48, 1.52)), V((-.62, 3.48, 1.56))], [.075, .095, .06, .07], 'paint', seg=12)); lantern_mesh(m, V((.60, 3.46, 1.32)), .72)
+    for k in range(7): a = k * .9; blade(m, V((-.62, 3.48, 1.54)), V((math.cos(a), math.sin(a), 0)), .26, .022, (.10, .20, .04), (.24, .36, .09), .55)
+    # 本棚。右の壁
+    rot2 = Matrix.Rotation(-math.pi / 2 - .32 + math.pi, 3, 'Z'); K = lambda x, y, z: V((3.32, 1.75, 0)) + rot2 @ V((x, y, z))
+    for x in (-.62, .62): box(m, K(x, 0, .82), (.06, .34, 1.64), 'plank', .012, rot2, seed=x)
+    for z in (.06, .58, 1.08, 1.62): box(m, K(0, 0, z), (1.28, .36, .05), 'plank', .012, rot2, seed=z)
+    box(m, K(0, -.16, .84), (1.24, .02, 1.58), 'plank', 0, rot2, seed=9)
+    hues = ((.50, .14, .10), (.16, .26, .36), (.62, .44, .14), (.17, .30, .16), (.42, .22, .32), (.70, .62, .46), (.20, .18, .30))
+    for z in (.085, .605, 1.105):
+        x = -.56
+        while x < .50:
+            w = r.uniform(.045, .085); h = r.uniform(.28, .40)
+            if r.random() < .12: x += .10; continue
+            tilt = rot2 @ Matrix.Rotation(r.choice((0, 0, 0, .10)), 3, 'Y'); paint(r.choice(hues), lambda: box(m, K(x + w / 2, .02, z + h / 2), (w * .92, .22, h), 'paint', .006, tilt, wear=.0)); x += w
+    # 丸い机と腰かけ。右の手前
+    o = V((2.55, -1.25, 0)); m.tube([o, o + V((0, 0, .30)), o + V((0, 0, .60))], [.24, .15, .20], 'bark', seg=12, tile=.5, bump=.2); log(m, o + V((0, 0, .60)), o + V((.004, 0, .67)), .62, 5, seg=30, moss=0)
+    for x, y in ((1.65, -.75), (2.2, -2.3)): log(m, V((x, y, -.02)), V((x + .01, y, .34)), .25, x * 3, seg=22, moss=0)
+    paint((.80, .72, .58), lambda: m.tube([o + V((-.16, .10, .675)), o + V((-.16, .10, .72)), o + V((-.16, .10, .80))], [.045, .062, .066], 'paint', seg=12)); lantern_mesh(m, o + V((.20, .14, .675)), .70)
+    paint((.66, .16, .10), lambda: puff(o + V((.05, -.25, .72)), (.05, .05, .045), 2, Matrix.Identity(3))); paint((.70, .42, .10), lambda: puff(o + V((-.06, -.30, .72)), (.05, .05, .045), 2, Matrix.Identity(3)))
+    # 敷物
+    seg = 48; cols = ((.62, .54, .40), (.55, .22, .16), (.66, .58, .44), (.20, .30, .34), (.62, .54, .40), (.55, .22, .16)); rad = (0, .30, .62, .92, 1.16, 1.34, 1.46)
+    for c, a, b in zip(cols, rad, rad[1:]): m.grid([[m.vert((q * 1.12 * math.cos(TAU * j / seg), .35 + q * math.sin(TAU * j / seg), .022 if q < 1.46 else .012), c=tuple(x * (.92 + .10 * (j % 2)) for x in c)) for j in range(seg + 1)] for q in (a, b)], 'paint', flip=True)
+    # 鉢植えと、つり下げた灯り
+    o = V((-3.05, -1.55, 0)); paint((.52, .25, .15), lambda: m.tube([o, o + V((0, 0, .05)), o + V((0, 0, .36)), o + V((0, 0, .40))], [.17, .19, .25, .27], 'paint', seg=16))
+    for k in range(26): a = k * 2.39996; e = r.uniform(.36, .66); blade(m, o + V((.10 * math.cos(a), .10 * math.sin(a), .38)), V((math.cos(a), math.sin(a), 0)), e, .055, (.05, .13, .03), (.16, .30, .07), r.uniform(.45, .9), seg=5)
+    for x, y, z in ((0, .2, 2.35), (-1.25, -.75, 2.60), (1.35, -.35, 2.70)): m.tube([V((x, y, 4.1)), V((x, y, z + .46))], [.010] * 2, 'iron', seg=5); lantern_mesh(m, V((x, y, z)), 1.05)
+    return m.make()
+
+
 bpy.ops.wm.read_factory_settings(use_empty=True)
 view = argv[argv.index('--view') + 1].split(',') if '--view' in argv else None
 objs = [OBJ[k]() for k in (view or OBJ)]
 for o in objs: o.data.calc_loop_triangles(); print('INFO', o.name, len(o.data.loop_triangles), [m.name for m in o.data.materials])
 if view is None:
-    bpy.ops.object.select_all(action='SELECT')
-    p = os.path.join(ROOT, 'public/assets/models/meadow.glb')
+  for name in ('meadow', 'den'):                             # 部屋は、入るときに読み込むので別のファイルにする
+    for o in objs: o.select_set((o.name == 'den') == (name == 'den'))
+    p = os.path.join(ROOT, f'public/assets/models/{name}.glb')
     bpy.ops.export_scene.gltf(filepath=p, export_format='GLB', use_selection=True, export_yup=True, export_image_format='NONE', export_animations=False, export_vertex_color='ACTIVE', export_all_vertex_colors=False, export_active_vertex_color_when_no_material=True)
     print('INFO glb', os.path.getsize(p) // 1024, 'KB')
