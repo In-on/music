@@ -39,7 +39,7 @@ export class Meadow {
     const m = (n, color, wrap) => tex(`meadow/${n}.webp`, color, wrap);
     this.maps = { bark: m('bark_c', 1), barkN: m('bark_n'), rings: m('rings_c', 1), ringsN: m('rings_n'), rock: m('rock_c', 1), rockN: m('rock_n'), blades: m('grass_c'), dirt: m('dirt_c', 1), water: m('water_n'), leaf: m('leaf_c', 1, false), plank: m('plank_c', 1), plankN: m('plank_n') };
     this.maps.leaf.flipY = false;
-    const [parts, shore, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=4'), gl.loadAsync(BASE + 'models/lake.glb?v=1'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
+    const [parts, shore, piano, layout] = await Promise.all([gl.loadAsync(BASE + 'models/meadow.glb?v=4'), gl.loadAsync(BASE + 'models/lake.glb?v=2'), gl.loadAsync(BASE + 'models/piano.glb'), fetch(BASE + 'layout.json').then((r) => { if (!r.ok) throw new Error('layout.json'); return r.json(); })]);
     await Promise.all(waits);
     if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));
     this.layout = layout;

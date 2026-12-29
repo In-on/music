@@ -1,7 +1,7 @@
 import { FISH } from './angling.js';
 import { ASSETS } from './site.js';
 
-// 画面の右から開くスマホ。アプリのアイコンを並べ、持ち物・図鑑・移動などを開く
+// 下の真ん中から開くスマホ。アプリを選ぶと、横向きになって画面いっぱいに広がる
 const svg = (body, box = 48) => `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true">${body}</svg>`;
 const ICONS = {
   bag: svg('<path d="M20 11V9.5a4 4 0 0 1 8 0V11" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12 22a12 12 0 0 1 24 0v15a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4Z" fill="#fff"/><path d="M8.5 27.5v8M39.5 27.5v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M17 21h14" stroke="#d98032" stroke-width="2.4" stroke-linecap="round"/><rect x="16.5" y="27" width="15" height="9.5" rx="3" fill="none" stroke="#d98032" stroke-width="2.4"/><path d="M24 27v4" stroke="#d98032" stroke-width="2.4" stroke-linecap="round"/>'),
@@ -23,23 +23,26 @@ const SPOTS = {                                                  // 行き先の
 
 export class Phone {
   /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), compose(), opened(), closed()} */
-  constructor({ button, root, bag, phone, on }) {
-    Object.assign(this, { button, root, box: bag, touch: phone, on, open: false, app: null, seen: true });
+  constructor({ button, pack, root, bag, phone, on }) {
+    Object.assign(this, { button, pack, root, box: bag, touch: phone, on, open: false, app: null, seen: true });
     root.innerHTML = `<div class="case"><div class="screen"><div class="bar"><time></time><i></i><span>${svg('<path d="M3 17h3v4H3zM8.5 13h3v8h-3zM14 9h3v12h-3zM19.5 5h3v16h-3z" fill="currentColor"/>', 26)}${svg('<rect x="2" y="7" width="20" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4.5" y="9.5" width="13" height="7" rx="1.6" fill="currentColor"/><path d="M24 11v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>', 26)}</span></div><div class="body"></div><button class="home" aria-label="ホームへもどる"></button></div></div>`;
     this.body = root.querySelector('.body');
     button.addEventListener('click', () => { button.blur(); this.toggle(); });
+    pack.addEventListener('click', () => { pack.blur(); this.show('bag'); });
     root.addEventListener('click', (e) => {
       if (e.target === root) { this.close(); return; }
       const b = e.target.closest('button'); if (!b) return;
-      if (b.classList.contains('home')) { if (this.app) this.draw(null); else this.close(); } else if (b.dataset.app) this.launch(b.dataset.app); else if (b.dataset.back !== undefined) this.draw(b.dataset.back || null);
+      if (b.dataset.close !== undefined) this.close(); else if (b.classList.contains('home')) { if (this.app && !this.direct) this.draw(null); else this.close(); } else if (b.dataset.app) this.launch(b.dataset.app); else if (b.dataset.back !== undefined) this.draw(b.dataset.back || null);
       else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); }
     });
     this.clock = () => { const d = new Date(); root.querySelector('time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   }
 
   toggle() { if (this.open) this.close(); else this.show(); }
-  show() {
-    this.open = true; this.clock(); this.timer = setInterval(this.clock, 5000); this.draw(null);
+  /** app を渡すと、そのアプリをじかに開く(持ち物ボタン) */
+  show(app = null) {
+    if (this.open) return;
+    this.open = true; this.direct = !!app; this.clock(); this.timer = setInterval(this.clock, 5000); this.draw(app);
     this.root.hidden = false; this.button.setAttribute('aria-expanded', 'true'); this.on.opened();
   }
   close() {
@@ -51,35 +54,33 @@ export class Phone {
   news() { this.seen = false; this.button.classList.add('new'); }
 
   draw(app, more) {
-    this.app = app;
+    this.app = app; this.root.classList.toggle('wide', !!app);
     if (app === 'book') { this.seen = true; this.button.classList.remove('new'); }
     const title = APPS.find(([k]) => k === app)?.[1], page = app && this[app](more);
     this.root.querySelector('.screen').dataset.app = app ?? '';
-    this.body.innerHTML = app ? `<header><button data-back="${more ? app : ''}" aria-label="もどる">‹</button><h2>${title}</h2></header><div class="page">${page}</div>`
+    this.body.innerHTML = app ? `<header>${this.direct ? '' : '<button data-back="" aria-label="もどる">‹</button>'}<h2>${title}</h2><button data-close aria-label="閉じる">×</button></header><div class="page ${app}">${page}</div>`
       : `<div class="apps">${APPS.map(([k, name]) => `<button data-app="${k}"><span class="icon ${k}">${ICONS[k]}${k === 'book' && !this.seen ? '<b></b>' : ''}</span>${name}</button>`).join('')}</div>`;
   }
 
   // ---------- アプリの中身 ----------
   caught() { return FISH.map((f) => [f, this.box.get(f.id)]).filter(([, r]) => r); }
   bag() {
-    const row = (pic, name, about, n = '') => `<div class="item"><span class="pic">${pic}</span><span><b>${name}</b><small>${about}</small></span><em>${n}</em></div>`, fish = this.caught();
-    return `<h3>道具</h3>${row(ROD, '竹の釣り竿', '妄想の湖で使えます')}<h3>釣った魚</h3>${fish.map(([f, r]) => row(`<img src="${ASSETS + f.image}" alt="">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)).join('') || '<p class="hint">まだありません。湖で釣ってみましょう</p>'}`;
+    const tile = (pic, name, about, n = '') => `<div class="item"><span class="pic">${pic}</span><b>${name}</b><small>${about}</small>${n && `<em>${n}</em>`}</div>`, fish = this.caught();
+    return `<section><h3>道具</h3><div class="tiles">${tile(ROD, '竹の釣り竿', '妄想の湖で使えます')}</div></section><section><h3>釣った魚</h3>${fish.length ? `<div class="tiles">${fish.map(([f, r]) => tile(`<img src="${ASSETS + f.image}" alt="">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)).join('')}</div>` : '<p class="none">まだありません。<br>妄想の湖で釣ってみましょう</p>'}</section>`;
   }
   help() {
-    const rows = this.touch ? [['左側をドラッグ', '歩く・走る'], ['右側をスワイプ', '見まわす'], ['2本の指', '近づく・離れる'], ['ジャンプ', '右下のボタン']] : [['W A S D', '歩く'], ['Shift', '走る'], ['スペース', 'ジャンプ'], ['E', 'ピアノ・扉・釣り'], ['Q', 'スマホを開く・閉じる'], ['ホイール', '近づく・離れる']];
-    return `<h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」でウキを湖へ</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>押し続けて引きよせ、あばれたら指をはなす</li></ol>`;
+    const rows = this.touch ? [['左側をドラッグ', '歩く・走る'], ['右側をスワイプ', '見まわす'], ['2本の指', '近づく・離れる'], ['ジャンプ', '右下のボタン']] : [['W A S D', '歩く'], ['Shift', '走る'], ['スペース', 'ジャンプ'], ['E', 'ピアノ・扉・釣り'], ['Q', 'スマホ'], ['B', '持ち物'], ['ホイール', '近づく・離れる']];
+    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」を長く押し、輪を魚の影に合わせてはなす</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>押すと印が右へ、はなすと左へ。緑に合わせている間、魚が寄ってくる</li><li>魚がはねたら、すぐ押す</li></ol></section>`;
   }
   map() {
     const here = this.on.here();
     return `<div class="list">${this.on.spots().map(([id, name, about]) => `<button data-go="${id}"${id === here ? ' disabled' : ''}><span class="spot" style="background:${SPOTS[id][0]}">${SPOTS[id][1]}</span><span><b>${name}</b><small>${id === here ? 'いまいる場所' : about}</small></span></button>`).join('')}</div>`;
   }
   sky() { const now = this.on.hour(); return `<div class="hours">${this.on.hours().map(([id, name]) => `<button data-hour="${id}" class="${id}" aria-pressed="${id === now}">${name}</button>`).join('')}</div><p class="hint">草原の空と明かりが変わります</p>`; }
-  book(id) {
-    const f = id && FISH.find((k) => k.id === id), got = this.caught().length;
-    if (f) {
-      const r = this.box.get(id); if (!r) return `<div class="big unknown"><img src="${ASSETS + f.image}" alt=""></div><h3>？？？</h3><p>まだ釣ったことがない魚です。<br>${f.place}で釣れるようです。</p>`;
-      return `<div class="big"><img src="${ASSETS + f.image}" alt="${f.name}"></div><h3>${f.name}</h3><dl><div><dt>最高記録</dt><dd>${r.best.toFixed(1)} cm</dd></div><div><dt>釣った数</dt><dd>${r.n}匹</dd></div><div><dt>すみか</dt><dd>${f.place}</dd></div><div><dt>初めて釣った日</dt><dd>${r.first}</dd></div></dl><p>${f.text}</p>`;
-    }
-    return `<p class="count">魚　${got} / ${FISH.length} 種類</p><div class="cards">${FISH.map((k) => { const r = this.box.get(k.id); return `<button data-fish="${k.id}" class="${r ? '' : 'unknown'}"><img src="${ASSETS + k.image}" alt=""><b>${r ? k.name : '？？？'}</b></button>`; }).join('')}</div>`;
+  /** 左に一覧、右に選んだ魚 */
+  book(id = FISH[0].id) {
+    const f = FISH.find((k) => k.id === id), r = this.box.get(id), got = this.caught().length, img = `<div class="big${r ? '' : ' unknown'}"><img src="${ASSETS + f.image}" alt="${r ? f.name : ''}"></div>`;
+    const about = r ? `${img}<div class="about"><h3>${f.name}</h3><p>${f.text}</p><dl><div><dt>最高記録</dt><dd>${r.best.toFixed(1)} cm</dd></div><div><dt>釣った数</dt><dd>${r.n}匹</dd></div><div><dt>すみか</dt><dd>${f.place}</dd></div><div><dt>初めて釣った日</dt><dd>${r.first}</dd></div></dl></div>` : `${img}<div class="about"><h3>？？？</h3><p>まだ釣ったことがない魚です。${f.place}で釣れるようです。</p></div>`;
+    return `<section class="index"><p class="count">魚　${got} / ${FISH.length} 種類</p><div class="cards">${FISH.map((k) => { const q = this.box.get(k.id); return `<button data-fish="${k.id}" aria-pressed="${k.id === id}" class="${q ? '' : 'unknown'}"><img src="${ASSETS + k.image}" alt=""><b>${q ? k.name : '？？？'}</b></button>`; }).join('')}</div></section><section class="entry">${about}</section>`;
   }
 }

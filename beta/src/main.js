@@ -530,7 +530,7 @@ async function boot() {
     if (contest) setLayout('full', false); else setLayout(layoutName);
     panel(contest ? 'dreams' : null);
     $('play').hidden = false;
-    $('corner').hidden = $('compose').hidden = $('jump').hidden = $('phone').hidden = true;
+    $('corner').hidden = $('compose').hidden = $('jump').hidden = $('tray').hidden = true;
     if (!contest) note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
@@ -563,7 +563,7 @@ async function boot() {
     $('play').hidden = $('result').hidden = true;
     $('corner').hidden = false;
     $('compose').hidden = !!contest;
-    $('phone').hidden = false;
+    $('tray').hidden = false;
     showPlace();
     resize();
   }
@@ -580,14 +580,14 @@ async function boot() {
   // ---------- 妄想の湖での釣り ----------
   const bag = new Bag(store);
   const fishing = new Fishing({ meadow, avatar, walker, sound, bag, phone, closed: () => {
-    for (const id of ['corner', 'compose', 'phone']) $(id).hidden = false;
+    for (const id of ['corner', 'compose', 'tray']) $(id).hidden = false;
     showPlace();
     if (!phone) input.lock();
   } });
   function angle() {
     if (fishing.on || busy || contest) return;
     input.unlock(); input.reset(); $('note').classList.remove('on');
-    for (const id of ['corner', 'compose', 'phone', 'jump', 'act']) $(id).hidden = true;
+    for (const id of ['corner', 'compose', 'tray', 'jump', 'act']) $(id).hidden = true;
     $('area').classList.remove('on');
     fishing.enter();
   }
@@ -596,7 +596,7 @@ async function boot() {
   function areas() {
     const d = place === 'meadow' && !piano.active ? lakeAway(player.pos.x - C.x, player.pos.z - C.z) : 99;
     if (!nearLake && d < 2) {
-      nearLake = true;
+      nearLake = true; fishing.noise.prepare();
       const [name, about] = $('area').children; name.textContent = LAKE.name; about.textContent = LAKE.about;
       $('area').classList.add('on'); clearTimeout(areaTimer); areaTimer = setTimeout(() => $('area').classList.remove('on'), 3600);
     } else if (nearLake && d > 5) nearLake = false;
@@ -605,10 +605,10 @@ async function boot() {
   // ---------- スマホ ----------
   // 行き先。[名前の id, 名前, 説明]。草原の中は、立つ場所と向き(舞台の中心から 右・手前)で決める
   const SPOTS = {
-    piano: () => [1.6, 8.4, .20], lake: () => [DOCK.u + Math.sin(DOCK.turn) * 2.3 + .5, DOCK.w + Math.cos(DOCK.turn) * 2.0, DOCK.turn + .12],
+    piano: () => [1.6, 8.4, .20], lake: () => [-5.4, 13.2, 1.18],
     tree: () => [TREE.u + Math.sin(TREE.turn) * 5, TREE.w + Math.cos(TREE.turn) * 5, TREE.turn],
   };
-  const mobile = new Phone({ button: $('phone'), root: $('mobile'), bag, phone, on: {
+  const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
     spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ['hall', '音楽ホール', '客席と舞台のある建物']],
     here: () => (place === 'meadow' ? null : place),
     go: async (to) => {
@@ -737,7 +737,8 @@ async function boot() {
         if (!/^(Space|KeyE|Enter)$/.test(code)) return false;
         fishing.key(down); return true;
       }
-      if (code === 'KeyQ' && !piano.active) { if (down && !busy && !$('phone').hidden) mobile.show(); return true; }
+      if (code === 'KeyQ' && !piano.active) { if (down && !busy && !$('tray').hidden) mobile.show(); return true; }
+      if (code === 'KeyB' && !piano.active) { if (down && !busy && !$('tray').hidden) mobile.show('bag'); return true; }
       if (!piano.active) {
         if (code !== 'KeyC' || place !== 'hall') return false;
         if (down) toggleContest();
@@ -779,7 +780,7 @@ async function boot() {
   $('higher').addEventListener('click', () => shift(1));
 
   // スマホを開いている間は input を止めているので、閉じるキーは別に受け取る
-  addEventListener('keydown', (e) => { if (mobile.open && (e.code === 'Escape' || e.code === 'KeyQ')) { e.preventDefault(); e.stopImmediatePropagation(); mobile.close(); } }, true);
+  addEventListener('keydown', (e) => { if (mobile.open && (e.code === 'Escape' || e.code === 'KeyQ' || e.code === 'KeyB')) { e.preventDefault(); e.stopImmediatePropagation(); mobile.close(); } }, true);
 
   function updateTarget() {
     if (fishing.on) { target = null; $('act').hidden = true; return; }
