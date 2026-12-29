@@ -1,8 +1,10 @@
 import * as THREE from 'three';
-import { C } from './land.js';
+import { C, GROUND, LIVE } from './land.js';
 
 // 音楽の草原の材質と空。風、苔、葉の透け、ランタンの灯りを、three.js の材質に足して作る
-export const LAMPS = 12;
+export const LAMPS = 8;
+// 霧を、奥行きではなく距離で付ける。景色を6面に写したとき、面の境目が出ないようにするため
+THREE.ShaderChunk.fog_vertex = '#ifdef USE_FOG\n vFogDepth = length( mvPosition.xyz );\n#endif';
 /** 全部の材質で共有する値。ここを変えると、草原全体に効く */
 export const air = {
   uTime: { value: 0 }, uLamp: { value: new THREE.Color(0, 0, 0) }, uLamps: { value: Array.from({ length: LAMPS }, () => new THREE.Vector4(0, -99, 0, 0)) },
@@ -39,7 +41,7 @@ const MEADOW = `
 const PLAIN_NORMAL = 'float faceDirection = 1.0; vec3 normal = normalize( vNormal ); vec3 nonPerturbedNormal = normal;';   // 裏から見ても、かたまりの丸みどおりの明るさにする
 
 /** 材質に、灯り・風・苔などを足す */
-export function dress(m, { wind = 0, moss, leaf = 0, round = false, ground = false, grass = false, extra } = {}) {
+export function dress(m, { wind = 0, moss, leaf = 0, round = false, ground = false, edge = false, grass = false, extra } = {}) {
   m.defines = { ...m.defines, ENV_OPEN: '' };
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, air, moss ? { uMoss: { value: moss } } : {});
@@ -81,14 +83,15 @@ export function dress(m, { wind = 0, moss, leaf = 0, round = false, ground = fal
         vec2 mp = ( vWorld.xz - uCenter ) / uSpan + .5; vec4 mask = texture2D( uMask, mp );
         float edge = smoothstep( .47, .5, max( abs( mp.x - .5 ), abs( mp.y - .5 ) ) ); mask = mix( mask, vec4( 0., 0., 1., .4 ), edge );
         float bl = texture2D( uBlades, vWorld.xz * .55 ).r, b2 = texture2D( uBlades, vWorld.zx * .13 ).r;
-        vec3 lawn = meadow( vWorld.xz ) * ( .42 + 1.05 * bl * ( .55 + .9 * b2 ) );
-        vec3 dirt = texture2D( uDirt, vWorld.xz * .42 ).rgb;
+        vec3 lawn = meadow( vWorld.xz ) * ( .62 + .40 * bl + .28 * b2 );
+        vec3 dirt = mix( texture2D( uDirt, vWorld.xz * .16, 5. ).rgb, texture2D( uDirt, vWorld.xz * .16 ).rgb, .45 ) * 1.12;
         vec3 woods = mix( vec3( .060, .100, .022 ), vec3( .13, .17, .045 ), bl * b2 * 2.2 );
         lawn = mix( lawn, woods, mask.b * .75 );
         vec3 mud = mix( vec3( .19, .165, .125 ), vec3( .36, .33, .27 ), texture2D( uDirt, vWorld.xz * .9 ).g * 1.2 - .2 );
-        diffuseColor.rgb = mix( lawn, dirt * ( .82 + .3 * bl ), smoothstep( .22, .72, mask.r + ( bl - .45 ) * .5 ) );
+        diffuseColor.rgb = mix( lawn, dirt * ( .82 + .3 * bl ), smoothstep( .22, .72, mask.r + ( b2 - .45 ) * .35 ) );
         diffuseColor.rgb = mix( diffuseColor.rgb, mud, smoothstep( .30, .75, mask.g + ( bl - .45 ) * .35 ) );
-        float rim = length( vWorld.xz - uCenter ); diffuseColor.rgb *= 1. - .55 * smoothstep( 4.35, 3.3, rim );        // 切り株の根もとの影`);
+        float rim = length( vWorld.xz - uCenter ); diffuseColor.rgb *= 1. - .55 * smoothstep( 4.35, 3.3, rim );        // 切り株の根もとの影
+        ${edge ? `if ( rim > ${LIVE.toFixed(1)} + 3. * bl ) discard;` : ''}`);
     if (round) f = f.replace('#include <normal_fragment_begin>', PLAIN_NORMAL);
     f = f.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
         totalEmissiveRadiance += diffuseColor.rgb * lampLight( normal );
@@ -97,7 +100,7 @@ export function dress(m, { wind = 0, moss, leaf = 0, round = false, ground = fal
     if (extra) f = extra(f);
     sh.fragmentShader = f;
   };
-  const key = JSON.stringify([wind, !!moss, leaf, round, ground, grass, extra?.toString() ?? '']);
+  const key = JSON.stringify([wind, !!moss, leaf, round, ground, edge, grass, extra?.toString() ?? '']);
   m.customProgramCacheKey = () => 'meadow' + key;
   return m;
 }
@@ -155,6 +158,47 @@ export class Sky {
     this.env = pm.fromCubemap(this.target.texture).texture;
     pm.dispose(); old?.dispose();
     return this.env;
+  }
+}
+
+/** 遠くの景色。一度だけ6面に写してぼかし、まわりを囲む面に貼る。木も岩山も、毎回は描かなくてよくなる */
+export class Distance {
+  static R = 43;
+  constructor(renderer, size) {
+    this.renderer = renderer; this.size = size;
+    this.at = new THREE.Vector3(C.x, GROUND + 1.7, C.z);
+    this.soft = new THREE.WebGLCubeRenderTarget(size, { type: THREE.HalfFloatType });
+    this.tap = { raw: { value: null } };
+    this.wash = new THREE.Scene();
+    this.wash.add(new THREE.Mesh(new THREE.BoxGeometry(4, 4, 4), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, blending: THREE.NoBlending, uniforms: this.tap,
+      vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
+      fragmentShader: `varying vec3 vDir; uniform samplerCube raw;
+        void main() {
+          vec3 d = normalize( vDir ), a = normalize( cross( d, abs( d.y ) < .9 ? vec3( 0., 1., 0. ) : vec3( 1., 0., 0. ) ) ), b = cross( d, a ); vec4 sum = vec4( 0. ); float all = 0.;
+          for ( int i = 0; i < 25; i ++ ) { float r = sqrt( float( i ) / 25. ), t = float( i ) * 2.39996, w = 1. - .6 * r; vec4 c = textureCube( raw, d + ( a * cos( t ) + b * sin( t ) ) * r * .0085 );
+            float k = step( .02, c.a ) * w; sum += vec4( min( c.rgb, 6. ), 1. ) * k; all += w; }
+          gl_FragColor = vec4( sum.rgb / max( sum.a, .001 ), sum.a / all ); }` })));
+    // 囲む面。下は地面の少し下で平らにし、歩いたときの見え方のずれを小さくする
+    const g = new THREE.SphereGeometry(Distance.R, 72, 48), p = g.attributes.position, low = GROUND - 1.7 - this.at.y;
+    for (let i = 0; i < p.count; i++) if (p.getY(i) < low) { const k = low / p.getY(i); p.setXYZ(i, p.getX(i) * k, low, p.getZ(i) * k); }
+    this.mesh = new THREE.Mesh(g, new THREE.ShaderMaterial({ side: THREE.BackSide, transparent: true, depthWrite: false, uniforms: { view: { value: this.soft.texture } },
+      vertexShader: 'varying vec3 vDir; void main() { vDir = position; gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1. ); }',
+      fragmentShader: `varying vec3 vDir; uniform samplerCube view;
+        void main() { if ( vDir.y < 0. && length( vDir.xz ) < ${(LIVE - 1.5).toFixed(1)} ) discard; gl_FragColor = textureCube( view, vDir );
+          #include <tonemapping_fragment>
+          #include <colorspace_fragment>
+        }` }));
+    this.mesh.position.copy(this.at); this.mesh.renderOrder = -1; this.mesh.frustumCulled = false; this.mesh.matrixAutoUpdate = true;
+  }
+
+  /** 遠くの物だけが見える状態で呼ぶ */
+  capture(scene) {
+    const { renderer } = this, raw = new THREE.WebGLCubeRenderTarget(this.size, { type: THREE.HalfFloatType }), cam = new THREE.CubeCamera(.5, 220, raw), sky = scene.background, color = renderer.getClearColor(new THREE.Color()), alpha = renderer.getClearAlpha();
+    cam.position.copy(this.at); scene.background = null; renderer.setClearColor(0x000000, 0);
+    cam.update(renderer, scene);
+    this.tap.raw.value = raw.texture;
+    new THREE.CubeCamera(.1, 10, this.soft).update(renderer, this.wash);
+    scene.background = sky; renderer.setClearColor(color, alpha); this.tap.raw.value = null; raw.dispose();
   }
 }
 

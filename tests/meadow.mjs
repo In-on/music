@@ -1,11 +1,11 @@
 // 音楽の草原の歩行テスト: node tests/meadow.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { BRIDGE, C, GATE, POND, REACH, STUMP, TOP, height, plan, streamAway } from '../src/land.js';
+import { BIG, C, GATE, REACH, STUMP, TOP, height, plan, streamAway } from '../src/land.js';
 import { Walker } from '../src/walker.js';
 
 const L = JSON.parse(readFileSync(new URL('../public/assets/layout.json', import.meta.url)));
-const P = plan(), boxes = L.colliders.filter((b) => b.x1 > -1.92 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3);
+const P = plan(), boxes = L.colliders.filter((b) => b.x1 > -1.92 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * BIG; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
 const start = (u, w, yaw, y) => { const p = new Walker({ ...P, boxes }, [C.x + u, C.z + w], yaw); if (y !== undefined) p.teleport(C.x + u, y, C.z + w); return p; };
 const go = (p, sec, run = false, each) => { for (let i = 0; i < sec * 60; i++) { p.update(1 / 60, 0, 1, run); each?.(p); } return p; };
 const ok = (name, cond, x = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, x); assert(cond, name); };
@@ -17,23 +17,19 @@ let p = go(start(.8, 8, 0), 3.2);
 ok('階段で舞台に上がれる', Math.abs(p.pos.y - TOP) < .01 && Math.hypot(p.pos.x - C.x, p.pos.z - C.z) < STUMP, at(p));
 p = go(start(-2.6, 6, 0), 3);
 ok('階段でない所からは、歩いて舞台に上がれない', p.pos.y < 0, at(p));
-p = go(start(-1.4, 2.4, 0, TOP), 4, true);
+p = go(start(-1.4, 2.7, 0, TOP), 4, true);
 ok('ピアノとその椅子をすり抜けない', p.pos.z - C.z > .3 || Math.abs(p.pos.x + 1) > .6, at(p));
 p = go(start(2, -1.5, -Math.PI / 2, TOP), 3);
 ok('舞台の縁から草原へ下りられる', p.pos.y < 0 && !p.air, at(p));
 p = start(0, 14, 0); let high = 0; p.jump(); for (let i = 0; i < 90; i++) { p.update(1 / 60, 0, 0); high = Math.max(high, p.pos.y - height(p.pos.x, p.pos.z)); }
 ok('跳べて、着地する', high > .5 && high < 1 && !p.air, high.toFixed(2));
-// 橋を、小川に落ちずに渡る
-const dir = [Math.cos(BRIDGE.turn), -Math.sin(BRIDGE.turn)]; let low = 9;
-p = go(start(BRIDGE.u - dir[0] * 4, BRIDGE.w - dir[1] * 4, Math.atan2(-dir[0], -dir[1])), 3.4, false, (q) => { if (Math.hypot(q.pos.x - C.x - BRIDGE.u, q.pos.z - C.z - BRIDGE.w) < 2.2) low = Math.min(low, q.pos.y); });
-ok('橋を渡れる', p.pos.x - C.x > BRIDGE.u + 2.4 && low > -.35, `${at(p)} いちばん低い所 ${low.toFixed(2)}`);
-p = start(POND.at[0], POND.at[1], 0);
-p.update(1 / 60, 0, 0); ok('滝つぼでは浮く', p.swim, at(p));
-p = go(start(-5.4, 25, Math.atan2(-5.4 - GATE.u, 25 - GATE.w)), 3.2);
-ok('ホールへの門まで行ける', Math.hypot(p.pos.x - C.x - GATE.u, p.pos.z - C.z - GATE.w) < 2.6, at(p));
+p = go(start(-.6, 9, Math.atan2(-.6 - GATE.u, 9 - GATE.w)), 2.2);
+ok('ホールへの門まで行ける', Math.hypot(p.pos.x - C.x - GATE.u, p.pos.z - C.z - GATE.w) < 1.9, at(p));
+p = go(start(-3, 12, Math.PI), 5, true);
+ok('柵の切れ目から、柵の少し外まで出られる', Math.hypot(p.pos.x - C.x, p.pos.z - C.z) > 15.5, at(p));
 // どの方向へ走っても、外に出たり、はまったりしない
 let stuck = 0, far = 0;
-for (let a = 0; a < 48; a++) for (const [u, w] of [[-1.2, 9.4], [24, 8]]) {
+for (let a = 0; a < 48; a++) for (const [u, w] of [[-1.2, 9.4], [-9, 7]]) {
   const q = start(u, w, a / 48 * Math.PI * 2), was = { ...q.pos }; go(q, 14, true);
   assert(Number.isFinite(q.pos.y) && Math.hypot(q.pos.x - C.x, q.pos.z - C.z) <= REACH + .01, '外に出た ' + a);
   assert(q.pos.y > height(q.pos.x, q.pos.z) - .3, '地面にもぐった ' + at(q));

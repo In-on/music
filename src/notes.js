@@ -83,7 +83,7 @@ export class Notes {
           float slow = ( 1.0 - exp( -age * 1.5 ) ) / 1.5, turn = look.w * 6.283 + age * 1.5, wide = 0.16 * smoothstep( 0.0, 1.6, age );
           vec3 p = from.xyz + go.xyz * slow + vec3( cos( turn ) * wide, 0.11 * age + 0.02 * sin( age * 3.0 + look.w * 20.0 ), sin( turn ) * wide );
           float s = look.y * ( 0.35 + 0.65 * smoothstep( 0.0, 0.22, k ) ), a = look.z + sin( age * 2.2 + look.w * 12.0 ) * 0.28;
-          vec4 v = viewMatrix * vec4( p, 1.0 );
+          vec4 v = modelViewMatrix * vec4( p, 1.0 ); s *= length( modelMatrix[ 0 ].xyz );
           vA *= smoothstep( 0.35, 0.95, -v.z );        // カメラのすぐ前を横切るときは消す
           v.xy += mat2( cos( a ), sin( a ), -sin( a ), cos( a ) ) * position.xy * s;
           gl_Position = ( k < 0.0 || k > 1.0 ) ? vec4( 2.0, 2.0, 2.0, 1.0 ) : projectionMatrix * v;

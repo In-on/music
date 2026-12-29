@@ -173,7 +173,7 @@ def beak():
             else: zz = np.where(z < 0, z * .050, z * .010); L, w = .096, .074
             sm = .016 * (np.abs(x) * k) ** 2                                  # 口の線は両端が少し上がる
             P[i, :, 0] = cx + x * w * k; P[i, :, 1] = cy + .045 - dep * (L + .045); P[i, :, 2] = cz + (-.018 if part == 'upper' else -.026) + zz * k + sm - .020 * dep ** 2
-        V, F = grid(P, True, True); ob = mesh('beak_' + part, V, F, M_beak, np.zeros((len(V), 2))); objs.append(ob)
+        V, F = grid(P, True); ob = mesh('beak_' + part, V, F, M_beak, np.zeros((len(V), 2))); objs.append(ob)
 beak()
 
 
