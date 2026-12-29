@@ -50,8 +50,10 @@ const blocked = [...P.things.oak, ...P.things.tree_a].filter((t) => streamAway(t
 ok('木は小川の中に生えていない', blocked === 0);
 
 { // 妄想の湖
-  const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), q = go(start(DOCK.u + s * 2.6, DOCK.w + c * 2.6, DOCK.turn), 1.05);
+  const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), q = go(start(DOCK.u + s * 2.8, DOCK.w + c * 2.8, DOCK.turn), 1.4);
   ok('歩いて桟橋に上がれる', Math.abs(q.pos.y - DOCK.top) < .02 && lakeAway(q.pos.x - C.x, q.pos.z - C.z) < 0, at(q));
+  let mine = 0, all = 0; for (let x = -9; x < 9; x += .1) for (let y = -9; y < 9; y += .1) if (lakeAway(LAKE.u + x, LAKE.w + y) < 0) { all++; if (Math.hypot(LAKE.u + x, LAKE.w + y) < REACH) mine++; }
+  ok('歩ける範囲の境目が、湖をほぼ半分に分ける', mine / all > .42 && mine / all < .58, (mine / all).toFixed(2));
   let deep = 9, held = 0;
   for (let k = 0; k < 24; k++) { const a = k / 12 * Math.PI, w = start(LAKE.u, LAKE.w, a); w.teleport(w.pos.x, WATER - .3, w.pos.z); go(w, 5, true, () => { deep = Math.min(deep, w.pos.y); }); if (lakeAway(w.pos.x - C.x, w.pos.z - C.z) < .2) held++; }
   ok('湖に入っても沈まず、ほとんどの向きから岸へ上がれる', deep > WATER - .45 && held <= 8, `深さ ${(WATER - deep).toFixed(2)}、上がれない ${held}/24`);

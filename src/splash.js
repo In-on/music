@@ -1,37 +1,63 @@
-// 釣りの音。水と竿の音を、その場で計算して鳴らす
+import { dab, plop, reel, splash } from './water.js';
+
+// 釣りの音。波形は water.js で作っておき、鳴らすたびに少しずつ高さと強さを変える
+const KINDS = { plop: [plop, 1.0, 3], splash: [splash, 1.25, 3], dab: [dab, .34, 4] };
+
 export class Splash {
-  constructor(sound) { this.sound = sound; }
+  constructor(sound) { this.sound = sound; this.bank = {}; }
 
-  /** 雑音をしぼって鳴らす。hz は [始め, 途中, 終わり] の高さ */
-  hiss(long, hz, level, { type = 'bandpass', q = .8, rise = .02, wait = 0, room = .1 } = {}) {
-    const { ctx, out, send } = this.sound; if (!ctx) return;
+  /** 湖に近づいたときに、少しずつ作っておく */
+  async prepare() {
+    const { ctx } = this.sound; if (!ctx || this.rate === ctx.sampleRate) return;
+    const sr = this.rate = ctx.sampleRate, rest = () => new Promise((ok) => setTimeout(ok, 12)), make = (long, f) => { const b = ctx.createBuffer(1, Math.floor(sr * long), sr); f(b.getChannelData(0)); return b; };
+    for (const [name, [f, long, n]] of Object.entries(KINDS)) { const list = []; for (let i = 0; i < n; i++) { list.push(make(long, (d) => f(d, sr, Math.random))); await rest(); } this.bank[name] = list; }
+    this.loops = { wind: make(1, (d) => reel(d, sr, Math.random)), run: make(1, (d) => reel(d, sr, Math.random, { teeth: 46, tone: 1.12, body: .45 })) };
+  }
+
+  play(name, level, pitch = 1, wait = 0, room = .16) {
+    const { ctx, out, send } = this.sound, list = this.bank[name]; if (!ctx || !list) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain(), r = ctx.createGain(); s.buffer = list[Math.floor(Math.random() * list.length)]; s.playbackRate.value = pitch * (.94 + Math.random() * .12);
+    g.gain.value = level * (.88 + Math.random() * .24); r.gain.value = room; s.connect(g).connect(out); g.connect(r).connect(send); s.start(ctx.currentTime + wait);
+  }
+
+  /** 竿が風を切る「ひゅっ」 */
+  swing() {
+    const { ctx, out } = this.sound; if (!ctx) return;
     if (this.noise?.sampleRate !== ctx.sampleRate) { const b = this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const t = ctx.currentTime + wait, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain(), r = ctx.createGain();
-    s.buffer = this.noise; s.loop = true; f.type = type; f.Q.value = q;
-    f.frequency.setValueAtTime(hz[0], t); f.frequency.exponentialRampToValueAtTime(hz[1], t + long * .45); f.frequency.exponentialRampToValueAtTime(hz[2] ?? hz[1], t + long);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + rise); g.gain.exponentialRampToValueAtTime(.0004, t + long);
-    r.gain.value = room; s.connect(f).connect(g).connect(out); g.connect(r).connect(send); s.start(t, Math.random() * .8); s.stop(t + long + .03);
+    const t = ctx.currentTime + .22, long = .34, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(320, t); f.frequency.exponentialRampToValueAtTime(1500, t + long * .5); f.frequency.exponentialRampToValueAtTime(480, t + long);
+    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.13, t + long * .45); g.gain.linearRampToValueAtTime(0, t + long); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + long + .02);
   }
 
-  /** 高さの動く短い音。水の泡や合図に使う */
-  blip(from, to, long, level, { type = 'sine', wait = 0, room = .15 } = {}) {
+  /** やわらかい木琴のような合図 */
+  chime(notes, level = .09, gap = .09) {
     const { ctx, out, send } = this.sound; if (!ctx) return;
-    const t = ctx.currentTime + wait, o = ctx.createOscillator(), g = ctx.createGain(), r = ctx.createGain();
-    o.type = type; o.frequency.setValueAtTime(from, t); o.frequency.exponentialRampToValueAtTime(to, t + long * .7);
-    g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level, t + .006); g.gain.exponentialRampToValueAtTime(.0004, t + long);
-    r.gain.value = room; o.connect(g).connect(out); g.connect(r).connect(send); o.start(t); o.stop(t + long + .02);
+    notes.forEach((m, i) => { const t = ctx.currentTime + i * gap, hz = 440 * 2 ** ((m - 69) / 12); for (const [k, a, long] of [[1, 1, .30], [3.93, .16, .07]]) { const o = ctx.createOscillator(), g = ctx.createGain(), r = ctx.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * a, t + .008); g.gain.exponentialRampToValueAtTime(.0003, t + long); r.gain.value = .3; o.connect(g).connect(out); g.connect(r).connect(send); o.start(t); o.stop(t + long + .02); } });
   }
 
-  swing() { this.hiss(.34, [420, 2100, 700], .16, { rise: .13, wait: .34, q: 1.1 }); }
-  /** ウキが落ちる「ぽちゃん」 */
-  plop(k = 1) { this.blip(420, 1050, .10, .20 * k); this.blip(300, 760, .16, .16 * k, { wait: .07 }); this.hiss(.24, [2600, 1500, 800], .07 * k); }
-  nibble() { this.blip(720, 1250, .07, .085); }
-  bite() { this.plop(1.25); this.blip(988, 988, .16, .10, { type: 'triangle', wait: .02 }); this.blip(1319, 1319, .26, .12, { type: 'triangle', wait: .12 }); }
-  splash(k = 1) { this.hiss(.55, [1500, 2600, 900], .17 * k, { q: .5, rise: .015 }); this.blip(260, 620, .14, .10 * k, { wait: .05 }); this.blip(380, 900, .10, .07 * k, { wait: .16 }); }
-  /** 引きよせている間の「きりきり」 */
-  reel(k) { this.blip(560 + 520 * k, 520 + 480 * k, .035, .030, { type: 'triangle', room: .02 }); }
-  snap() { this.hiss(.09, [3800, 2400], .16, { rise: .002 }); this.blip(640, 170, .38, .10, { type: 'triangle' }); }
-  away() { this.blip(500, 230, .30, .08, { type: 'triangle' }); }
+  plop() { this.play('plop', .62); }
+  nibble() { this.play('dab', .26, 1.15); }
+  bite() { this.play('plop', .75, .84); this.play('dab', .4, .9, .10); this.chime([76, 83], .10, .10); }
+  splash(k = 1) { this.play('splash', .52 * k, k > 1 ? .90 : 1.02); }
+  land(k = 1) { this.play('splash', .55 * k, .86); this.play('plop', .5 * k, .74, .02); }
+  wade() { this.play('dab', .20, .85); }
+  snap() { const { ctx, out } = this.sound; if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(95, t + .16); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .003); g.gain.exponentialRampToValueAtTime(.0004, t + .22); o.connect(g).connect(out); o.start(t); o.stop(t + .25); this.play('dab', .35, 1.1, .05); this.chime([64, 59], .06, .14); }
+  away() { this.play('plop', .4, .8); this.chime([67, 62], .06, .13); }
+  nice(k = 0) { this.chime([79 + Math.min(k, 4) * 2, 84 + Math.min(k, 4) * 2], .075, .07); }
+
+  /** リール。wind は巻く速さ、run は魚が糸を引き出す速さ(0 で止まる) */
+  reel(wind, run) {
+    const { ctx, out } = this.sound; if (!ctx || !this.loops) return;
+    if (this.wired !== ctx) { this.wired = ctx; this.spin = {}; }
+    for (const [name, v, level] of [['wind', wind, .20], ['run', run, .17]]) {
+      let q = this.spin[name]; if (!q && !v) continue;
+      if (!q) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.loops[name]; s.loop = true; g.gain.value = 0; s.connect(g).connect(out); s.start(); q = this.spin[name] = { s, g }; }
+      q.g.gain.setTargetAtTime(v ? level * (.65 + .35 * v) : 0, ctx.currentTime, v ? .03 : .05); if (v) q.s.playbackRate.setTargetAtTime(.55 + .75 * v, ctx.currentTime, .08);
+    }
+  }
+  /** リールの音を止めて片付ける */
+  still() { for (const q of Object.values(this.spin ?? {})) { q.g.gain.setTargetAtTime(0, this.sound.ctx.currentTime, .03); q.s.stop(this.sound.ctx.currentTime + .3); } this.spin = {}; }
+
   /** 釣れたときの、短いピアノの合図 */
-  got(big) { const { sound } = this, { ctx } = sound; if (!ctx) return; (big ? [67, 72, 76, 79, 84, 88] : [67, 71, 74, 79]).forEach((m, i) => { const t = i * .10; setTimeout(() => { const stop = sound.play(m, .5, .62 + .05 * i); setTimeout(() => stop?.(), i > 2 ? 900 : 320); }, t * 1000); }); }
+  got(big) { const { sound } = this; if (!sound.ctx) return; (big ? [67, 72, 76, 79, 84, 88] : [67, 71, 74, 79]).forEach((m, i) => setTimeout(() => { const stop = sound.play(m, .5, .62 + .05 * i); setTimeout(() => stop?.(), i > 2 ? 900 : 320); }, i * 100)); }
 }

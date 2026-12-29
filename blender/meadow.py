@@ -741,17 +741,17 @@ def den():
 # ---------- 妄想の湖(lake.glb) ----------
 @model
 def dock():
-    """桟橋。y の方向に長さ 2.1、幅 1.06、板の上が z=0。奥(+y)が水の上"""
+    """桟橋。y の方向に長さ 3.2、幅 1.06、板の上が z=0。奥(+y)が水の上"""
     m = Mesh('dock')
-    for s in (-1, 1): m.tube([V((s * .36, y, -.115)) for y in np.linspace(-1.0, 1.0, 7)], [.06] * 7, 'bark', seg=9, tile=.4, bump=.10, moss=.5)
-    N = 11
+    for s in (-1, 1): m.tube([V((s * .36, y, -.115)) for y in np.linspace(-1.55, 1.55, 11)], [.06] * 11, 'bark', seg=9, tile=.4, bump=.10, moss=.5)
+    N = 17
     for i in range(N):
-        a = random.Random(i + 40); y = -.95 + 1.9 * i / (N - 1)
+        a = random.Random(i + 40); y = -1.50 + 3.0 * i / (N - 1)
         box(m, V((a.uniform(-.025, .025), y, -.028 + a.uniform(-.004, .004))), (1.06 + a.uniform(-.05, .05), .166, .052), 'plank', .011, Matrix.Rotation(a.uniform(-.018, .018), 3, 'Z') @ Matrix.Rotation(a.uniform(-.012, .012), 3, 'Y'), moss=.3, seed=i + 40, tile=.6)
     for s in (-1, 1):
-        for y, h in ((-.78, .05), (.12, .05), (.93, .30 if s > 0 else .24)): log(m, (s * .50, y, -1.25), (s * .515, y + .01, h), .062, y * 3 + s, seg=13, moss=.7, tile=.4)
+        for y, h in ((-1.30, .05), (-.25, .05), (.65, .05), (1.48, .30 if s > 0 else .24)): log(m, (s * .50, y, -1.25), (s * .515, y + .01, h), .062, y * 3 + s, seg=13, moss=.7, tile=.4)
     # 杭に巻いた縄
-    for k in range(4): hoop(m, V((.513, .94, .10 + k * .026)), .070, (0, .05, 1), .013, 'cloth', 14)
+    for k in range(4): hoop(m, V((.513, 1.49, .10 + k * .026)), .070, (0, .05, 1), .013, 'cloth', 14)
     return m.make()
 
 
