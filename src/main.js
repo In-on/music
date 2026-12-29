@@ -3,10 +3,13 @@ import { Audience } from './audience.js';
 import { Avatar, Stage } from './avatar.js';
 import { Composer } from './compose.js';
 import { Tour } from './tour.js';
+import { Breeze } from './breeze.js';
 import { Door } from './door.js';
 import { Guide } from './guide.js';
 import { Input } from './input.js';
 import { Key } from './keys.js';
+import { C, GATE, STUMP, pathAway } from './land.js';
+import { Meadow } from './meadow.js';
 import { MySongs, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
 import { Piano } from './piano.js';
@@ -14,12 +17,14 @@ import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Best, Score, pace } from './score.js';
 import { postUrl } from './share.js';
-import { store } from './site.js';
+import { ASSETS as BASE, store } from './site.js';
 import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
 import { Dream } from './dream.js';
 import { Sparkle } from './sparkle.js';
+import { HOURS } from './nature.js';
+import { Walker } from './walker.js';
 import { loadWorld } from './world.js';
 
 const $ = (id) => document.getElementById(id);
@@ -31,9 +36,12 @@ const EXPOSURE = 1.4;
 const renderer = new THREE.WebGLRenderer({ canvas: $('view'), antialias: true, powerPreference: 'high-performance' });
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = EXPOSURE;
+renderer.shadowMap.enabled = true;               // 影を作る光は草原にだけある
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(0x0b0605);
-const camera = new THREE.PerspectiveCamera(62, 1, 0.05, 60);
+// いる場所。meadow は三人称で歩く草原、hall は一人称で歩く音楽ホール
+let place = 'meadow';
+const camera = new THREE.PerspectiveCamera(50, 1, 0.12, 330);
 
 // 重いときは描画の細かさを自動で下げる
 let scale = Math.min(devicePixelRatio, phone ? 1.6 : 2);
@@ -62,7 +70,8 @@ function resize() {
   renderer.setPixelRatio(playing ? Math.min(scale, [1.25, 1, .75][relief]) : scale);
   renderer.setSize(view.w, view.h, false);
   camera.aspect = view.w / view.h;
-  camera.fov = camera.aspect < 1 ? 76 : 62;
+  camera.fov = place === 'meadow' ? 50 : camera.aspect < 1 ? 76 : 62;
+  [camera.near, camera.far] = place === 'meadow' ? [.12, 330] : [.05, 60];
   camera.updateProjectionMatrix();
 }
 /** 画面に触れた位置を、横画面の中での位置に直す */
@@ -97,22 +106,21 @@ function giveUp(text) {
 $('view').addEventListener('webglcontextlost', () => giveUp('表示が止まりました。押すと読み込み直します'));
 
 async function boot() {
-  const world = await loadWorld(renderer, scene, {
-    quality,
-    onProgress: (f) => { $('go').textContent = `読み込み中 ${Math.min(99, Math.round(f * 100))}%`; },
-  });
-  const { layout } = world;
-  const boxes = layout.colliders;
-  const player = new Player(boxes, layout.spawn, layout.spawnYaw);
-  const door = new Door(world, boxes);
+  const meadow = new Meadow(renderer, quality);
+  await meadow.load((f) => { $('go').textContent = `読み込み中 ${Math.min(99, Math.round(f * 100))}%`; });
+  const { layout } = meadow;
+  const walker = new Walker({ ...meadow.plan, boxes: meadow.boxes }, [C.x - 1.4, C.z + 9.4]);
+  // 音楽ホールは、入るときに読み込む。player は今いる場所を歩く人
+  let world = null, door = null, player = walker, boxes = [];
   const sound = new PianoSound();
   sound.fetchAll();
-  const steps = new Steps(sound);
-  const piano = new Piano(world, sound);
+  const steps = new Steps(sound), breeze = new Breeze(sound);
+  const piano = new Piano({ layout, keys: meadow.keys }, sound);
   // ピアノを弾くキャラクター。ホールを先に見せ、裏で読み込む。読み込めなくても演奏はできる
-  const avatar = new Avatar(world, piano, quality), stage = new Stage(), notes = new Notes(scene, phone);
-  scene.add(avatar.root);
-  const avatarReady = avatar.load(world.base).then(() => renderer.compileAsync(avatar.root, camera, scene)).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
+  const avatar = new Avatar({ env: { hall: meadow.scene.environment } }, piano, quality), stage = new Stage(), notes = new Notes(meadow.scene, phone);
+  const outdoors = () => avatar.settleIn(meadow.scene, meadow.scene.environment, true, meadow.hour === 'night' ? .85 : .62);
+  avatar.show(true);
+  const avatarReady = avatar.load(BASE).then(() => { outdoors(); avatar.follow(walker); return renderer.compileAsync(avatar.root, camera, meadow.scene); }).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
   let target = null;
   // 採点モード。home は元のボタンの配置、greeted はステージに出て拍手をもらったか
   let contest = null, audience = null;
@@ -469,6 +477,7 @@ async function boot() {
     input.unlock();
     input.reset();
     input.enabled = false;
+    breeze.update(0, player.pos, meadow.hour, false);      // 録音に入らないようにする
     sound.start();
     composer.show(id);
   }
@@ -506,6 +515,7 @@ async function boot() {
   function sit() {
     piano.active = true;
     playing = phone;
+    avatar.follow(null);
     avatar.show(true);
     stage.reset();
     notes.mesh.visible = true;
@@ -516,7 +526,7 @@ async function boot() {
     if (contest) setLayout('full', false); else setLayout(layoutName);
     panel(contest ? 'dreams' : null);
     $('play').hidden = false;
-    $('contest').hidden = $('compose').hidden = true;
+    $('corner').hidden = $('compose').hidden = $('jump').hidden = true;
     if (!contest) note(phone ? 'ボタンを押すと音が鳴ります' : 'クリックか A〜K キーで演奏、← → で音域、Escで席を立つ');
   }
   function shift(d) {
@@ -536,20 +546,95 @@ async function boot() {
     piano.active = playing = false;
     piano.releaseAll();
     sparkle.clear();
-    avatar.show(false);
+    avatar.show(place === 'meadow');
+    if (place === 'meadow') avatar.follow(walker);
     notes.clear();
     notes.mesh.visible = false;
     player.teleport(...layout.piano.leave);
     player.yaw = -Math.PI / 2;
     player.pitch = -0.1;
+    walker.face = Math.PI / 2;
     $('play').hidden = $('result').hidden = true;
-    $('contest').hidden = false;
+    $('corner').hidden = false;
     $('compose').hidden = !!contest;
+    showPlace();
     resize();
   }
   function act() {
     if (target === 'door') { if (!door.toggle(player.pos)) note('扉から少し離れると閉められます'); }
+    else if (target === 'gate') travel('hall');
     else if (target === 'piano') sit();
+  }
+
+  // ---- 草原と音楽ホールの行き来 ----
+  const veil = (on) => new Promise((ok) => { $('veil').classList.toggle('on', on); setTimeout(ok, 420); });
+  function showPlace() {
+    const out = place === 'meadow';
+    $('travel').textContent = out ? '♪ 音楽ホールへ' : '草原へもどる';
+    $('contest').hidden = out;
+    $('hour').hidden = !out;
+    $('hour').textContent = `${{ day: '☀', dusk: '◐', night: '☾' }[meadow.hour]} ${HOURS[meadow.hour].name}`;
+    $('jump').hidden = !out || !phone;
+  }
+  let busy = false;
+  async function travel(to) {
+    if (busy || piano.active || to === place) return;
+    busy = true;
+    if (contest) toggleContest();
+    input.reset();
+    input.enabled = false;
+    $('veil').textContent = to === 'hall' ? '音楽ホールへ' : '草原へ';
+    await veil(true);
+    try {
+      if (to === 'hall' && !world) {
+        const w = await loadWorld(renderer, scene, { quality, onProgress: (f) => { $('veil').textContent = `音楽ホールへ　${Math.min(99, Math.round(f * 100))}%`; } });
+        w.keys.forEach((row, i) => { row.mesh.instanceMatrix = piano.keys[i].mesh.instanceMatrix; });      // 鍵盤の動きは草原のピアノと共通
+        boxes = w.layout.colliders;
+        world = w;
+        door = new Door(world, boxes);
+        world.walker = new Player(boxes, layout.spawn, layout.spawnYaw);
+        await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 5000))]);
+      }
+      place = to;
+      const out = to === 'meadow';
+      player = out ? walker : world.walker;
+      if (out) { outdoors(); avatar.follow(walker); } else { avatar.settleIn(scene, world.env.hall, false); player.teleport(...layout.spawn); player.yaw = layout.spawnYaw; player.pitch = 0; }
+      avatar.show(out);
+      (out ? meadow.scene : scene).add(notes.mesh);
+      renderer.toneMappingExposure = out ? meadow.exposure : EXPOSURE;
+      before = slow = 0; avg = 16; adapt = true;
+      resize();
+      showPlace();
+    } catch (e) {
+      console.error(e);
+      note('音楽ホールを読み込めませんでした。通信を確かめて、もう一度押してください');
+    }
+    input.enabled = true;
+    busy = false;
+    await veil(false);
+  }
+  $('travel').addEventListener('click', () => { $('travel').blur(); travel(place === 'meadow' ? 'hall' : 'meadow'); });
+  meadow.onHour = () => { if (place === 'meadow') { outdoors(); renderer.toneMappingExposure = meadow.exposure; } };
+  $('hour').addEventListener('click', async () => {
+    if (busy) return;
+    busy = true;
+    $('hour').blur();
+    const names = Object.keys(HOURS);
+    $('veil').textContent = '';
+    await veil(true);
+    meadow.setHour(names[(names.indexOf(meadow.hour) + 1) % names.length]);
+    showPlace();
+    busy = false;
+    await veil(false);
+  });
+  $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); hop(); });
+  function hop() { if (place === 'meadow' && !piano.active && !busy && walker.jump()) steps.play(under(), .6); }
+  /** 草原の足もと。足音の種類に使う */
+  function under() {
+    const { x, y, z } = walker.pos, r = Math.hypot(x - C.x, z - C.z);
+    if (walker.swim || y < -.60) return 'water';
+    if (y > .1 && r < STUMP + 1.5 || walker.deck(x, z) !== null) return 'stump';
+    return pathAway(x - C.x, z - C.z) < .8 ? 'path' : 'grass';
   }
 
   const input = new Input($('view'), $('stick'), {
@@ -563,9 +648,11 @@ async function boot() {
       piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who);
     },
     playing: () => piano.active,
+    jump: () => hop(),
+    zoom: (k) => { if (place === 'meadow' && !piano.active) walker.dolly(k); },
     key: (code, down) => {
       if (!piano.active) {
-        if (code !== 'KeyC') return false;
+        if (code !== 'KeyC' || place !== 'hall') return false;
         if (down) toggleContest();
         return true;
       }
@@ -594,7 +681,7 @@ async function boot() {
   document.addEventListener('visibilitychange', away);
   addEventListener('pageshow', away);
   $('revive').addEventListener('click', () => { sound.renew(); note('音を出し直しました。「ぽんっ」と聞こえなければ、端末の音量を確かめてください'); });
-  sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); audience?.prepare(sound); };
+  sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); breeze.prepare(); audience?.prepare(sound); };
   // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
   addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
   $('act').addEventListener('click', act);
@@ -607,10 +694,10 @@ async function boot() {
     const facing = (x, z) => -Math.sin(player.yaw) * (x - p.x) - Math.cos(player.yaw) * (z - p.z) > 0;
     target = null;
     if (!piano.active) {
-      if (piano.near(p) && facing(layout.piano.x + 0.4, layout.piano.z)) target = 'piano';
-      else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
+      if (piano.near(p) && (place === 'meadow' || facing(layout.piano.x + 0.4, layout.piano.z))) target = 'piano';
+      else if (place === 'meadow') { if (Math.hypot(p.x - C.x - GATE.u, p.z - C.z - GATE.w) < 2.6) target = 'gate'; } else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
     }
-    const label = target === 'piano' ? 'ピアノを弾く' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
+    const label = target === 'piano' ? 'ピアノを弾く' : target === 'gate' ? '音楽ホールへ入る' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
     const text = label && (phone ? label : `E　${label}`);
     if ($('act').textContent !== text) $('act').textContent = text;
     $('act').hidden = !label;
@@ -623,7 +710,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, player, door, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, meadow, walker, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -640,7 +727,8 @@ async function boot() {
     resize();
   }
   function step(now) {
-    if (composer.open) { last = now; return; }
+    if (composer.open || busy) { last = now; return; }
+    const out = place === 'meadow';
     const ms = now - last;
     // スマホで弾いている間は、描く回数を1秒30回までにして、タップをすぐ受け取れるようにする
     if (playing && (ms < [28, 36, 48][relief] || (now < quietUntil && ms < 60))) return;
@@ -651,7 +739,10 @@ async function boot() {
       if (!piano.active) {
         const { x, z } = player.pos;
         player.update(dt, a.x, a.z, a.run);
-        steps.update(dt, player.pos, Math.hypot(player.pos.x - x, player.pos.z - z));
+        const moved = Math.hypot(player.pos.x - x, player.pos.z - z);
+        if (!out) steps.update(dt, player.pos, moved);
+        else if (walker.landed) steps.play(under(), Math.min(1.3, .5 + walker.landed * .16));
+        else if (!walker.air) steps.update(dt, player.pos, moved, under());
       }
       if (contest) {
         const { x, y, z } = player.pos;
@@ -665,30 +756,39 @@ async function boot() {
       if (ms < 200) avg += (ms - avg) * 0.05;
       if (adapt) tune(dt);
     }
-    door.update(dt);
+    door?.update(dt);
     piano.update(dt);
+    if (started) breeze.update(dt, player.pos, meadow.hour, out && !document.hidden, piano.active);
     if (piano.active) {
       avatar.update(dt);
       notes.update(dt);
       stage.update(dt, camera, avatar.quiet < 4, calm);
       sparkle.update(dt);
+    } else {
+      if (out) avatar.update(dt);
+      if (!started) walker.yaw = .16 * Math.sin(now / 9000);      // 始まる前は、ゆっくり見わたす
+      player.apply(camera, dt);
     }
-    else player.apply(camera);
+    if (out) { meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); renderer.render(meadow.scene, camera); return; }
     world.cull(camera.position, door.t === 0);
     renderer.render(scene, camera);
   }
   // 準備完了の知らせが届かない環境があるので、待つのは最長5秒。間に合わなくても最初の描画で用意される
-  await Promise.race([renderer.compileAsync(scene, camera), new Promise((r) => setTimeout(r, 5000))]);
+  await Promise.race([renderer.compileAsync(meadow.scene, camera), new Promise((r) => setTimeout(r, 5000))]);
+  renderer.toneMappingExposure = meadow.exposure;
   renderer.setAnimationLoop(step);
 
   if (broken) return;
-  $('go').textContent = 'ホールに入る';
+  $('go').textContent = '草原に入る';
   $('go').disabled = false;
   $('go').addEventListener('click', () => {
     if (broken) return;
     started = input.enabled = true;
     sound.start();
     steps.prepare();
+    breeze.prepare();
+    walker.yaw = 0;
+    showPlace();
     $('start').hidden = true;
     $('hud').hidden = false;
     tour.start();

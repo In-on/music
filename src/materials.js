@@ -16,6 +16,9 @@ patch('lights_fragment_maps', 'radiance += iblRadiance;', `
   #endif
   radiance += iblRadiance;`);
 patch('envmap_physical_pars_fragment', 'vec3 getIBLRadiance(', `
+  #ifdef ENV_OPEN                    // 草原は屋外なので、部屋の形に合わせない
+  vec3 boxProject( vec3 dir ) { return dir; }
+  #else
   vec3 boxProject( vec3 dir ) {
     #ifdef ENV_LOBBY
       const vec3 lo = vec3( -3.6, 0.0, 9.2 ), hi = vec3( 3.6, 3.1, 13.2 ), at = vec3( 0.0, 1.6, 11.2 );
@@ -29,6 +32,7 @@ patch('envmap_physical_pars_fragment', 'vec3 getIBLRadiance(', `
     vec3 t = max( ( hi - p ) / dir, ( lo - p ) / dir );
     return normalize( p + dir * min( min( t.x, t.y ), t.z ) - at );
   }
+  #endif
   vec3 getIBLRadiance(`);
 patch('envmap_physical_pars_fragment', 'vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );',
   'reflectVec = boxProject( reflectVec );\n vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );');

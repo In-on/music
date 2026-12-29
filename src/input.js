@@ -19,6 +19,7 @@ export class Input {
       if (on.key(e.code, true)) { if (e.code === 'Space') e.preventDefault(); return; }      // 選ばれているボタンまで押さない
       this.down.add(e.code);
       if (e.code === 'KeyE') on.act();
+      if (e.code === 'Space') on.jump?.();
       if (e.code.startsWith('Arrow') || e.code === 'Space') e.preventDefault();
     });
     addEventListener('keyup', (e) => { on.key(e.code, false); this.down.delete(e.code); });
@@ -28,6 +29,7 @@ export class Input {
     canvas.addEventListener('contextmenu', (e) => e.preventDefault());
     canvas.addEventListener('pointerdown', (e) => this.pdown(e));
     canvas.addEventListener('pointermove', (e) => this.pmove(e));
+    canvas.addEventListener('wheel', (e) => { if (this.enabled) { e.preventDefault(); on.zoom?.(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * .0025)); } }, { passive: false });
     for (const t of ['pointerup', 'pointercancel']) canvas.addEventListener(t, (e) => this.pup(e));
   }
 
@@ -78,6 +80,13 @@ export class Input {
       this.touch.x = dx / STICK;
       this.touch.y = -dy / STICK;
       this.knob.style.transform = `translate(${dx}px,${dy}px)`;
+      return;
+    }
+    // 2本の指を広げる・つまむと、近づく・離れる
+    const pair = [...this.ptr.values()].filter((q) => q.kind === 'look' && q.touch);
+    if (pair.length === 2) {
+      const [a, b] = pair, before = Math.hypot(a.x - b.x, a.y - b.y); p.x = x; p.y = y;
+      this.on.zoom?.(before / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y)));
       return;
     }
     const k = p.touch ? LOOK_TOUCH : LOOK_MOUSE * 1.6;

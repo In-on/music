@@ -10,6 +10,13 @@ const FLOORS = {
   // じゅうたん: 「ぽふっ」とこもる
   carpet: { slap: [620, .55, .022], body: [300, 170, .70, .038], board: [], peel: 0, level: .46, room: .04 },
 };
+// 草: やわらかく「さくっ」。水: 「ぴちゃっ」
+Object.assign(FLOORS, {
+  grass: { slap: [2600, .30, .038], body: [230, 130, .42, .036], board: [], peel: .012, level: .34, room: .02 },
+  path: { slap: [1500, .55, .022], body: [290, 160, .60, .032], board: [], peel: .02, level: .38, room: .02 },
+  stump: { slap: [1350, .8, .018], body: [360, 190, .62, .036], board: [[190, .16, .040]], peel: .045, level: .44, room: .05 },
+  water: { slap: [1050, 1.1, .055], body: [420, 620, .35, .050], board: [], peel: .09, level: .36, room: .05 },
+});
 const KINDS = 6;                 // 床ごとに作っておく数
 
 /** 足もとの床。layout.json には当たり判定しかないので、敷物の範囲は blender/build.py と揃える */
@@ -105,10 +112,10 @@ export class Steps {
   }
 
   /** moved はこの間に実際に進んだ距離。壁に当たって進めない間は鳴らない */
-  update(dt, pos, moved) {
+  update(dt, pos, moved, floor = floorAt(pos)) {
     const v = moved / Math.max(dt, .001);
     if (v < .25) {
-      if (this.gone > .45) this.play(floorAt(pos), .5);   // 立ち止まって足をそろえる
+      if (this.gone > .45) this.play(floor, .5);   // 立ち止まって足をそろえる
       this.gone = 0;
       return;
     }
@@ -117,6 +124,6 @@ export class Steps {
     const pace = .42 + v * .16;                           // よちよち歩き。歩幅は小さく、速いほど少し広い
     if (this.gone < pace) return;
     this.gone = .001;
-    this.play(floorAt(pos), Math.min(1.35, .55 + v * .21));
+    this.play(floor, Math.min(1.35, .55 + v * .21));
   }
 }

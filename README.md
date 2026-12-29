@@ -1,6 +1,6 @@
 # 妄想ピアノ
 
-ブラウザの中を一人称で歩ける小さな音楽ホール。舞台裏から始まり、出入口を抜けるとステージに出る。モデルと光はBlender、表示と操作はThree.js。
+森に囲まれた「音楽の草原」から始まる、ピアノのゲーム。切り株の舞台のグランドピアノを弾いたり、草原を歩いたり、門や左上のボタンから音楽ホールへ行ったりできる。モデルと光はBlender、表示と操作はThree.js。
 
 ## 起動(Windows)
 
@@ -26,6 +26,9 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 | 移動 | WASD / 矢印 | 左側をドラッグ |
 | 走る | Shift | 大きく倒す |
 | 視点 | マウス | 右側をスワイプ(なぞった方向を向く) |
+| ジャンプ(草原) | スペース | 右下の「ジャンプ」 |
+| カメラを近づける・離す(草原) | ホイール | 右側を2本指で広げる・つまむ |
+| 昼・夕方・夜(草原)、音楽ホールとの行き来 | 左上のボタン | 左上のボタン |
 | 扉・ピアノ | E | 右下のボタン |
 | 演奏 | 音のボタンをクリック、A〜K(黒鍵は W E T Y U) | 音のボタンを押す(横持ち) |
 | ボタンの配置(15個 / 3オクターブの21個 / 黒鍵つき37個) | 右上の歯車 | 右上の歯車 |
@@ -44,10 +47,12 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `blender/kit.py` `blender/build.py` モデルを作り、用途別のGLBに書き出す
 - `blender/materials.py` `scene.py` `bake.py` 材質、照明、光の焼き込み
 - `blender/penguin.py` ピアノを弾くペンギンのモデル。`blender -b -P blender/penguin.py -- 出力フォルダー --game public/assets/models/penguin.glb --views hero` で作り直す(`build.ps1` には含まれない)
+- `blender/meadow.py` `blender/meadow_tex.py` 草原の切り株、木、岩、橋、風車などのモデルとテクスチャ。`blender -b -P blender/meadow.py` で作り直す(`build.ps1` には含まれない)
 - `blender/preview.py` Blender側での試し描き
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
+- `src/` の草原の部分: `land.js` 地形と、物の置き場所・当たり判定、`nature.js` 空・光・風・水、`meadow.js` 組み立て、`walker.js` 三人称の歩行とカメラ、`breeze.js` 風や小川や鳥の音。音楽ホールは初めて入るときに読み込む
 - `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` Xへの投稿、`audience.js` 採点モードの観客と拍手)
 
 公開は2段階。作業は `beta` ブランチでし、`npm run beta` で自分用のお試し版(https://in-on.github.io/music/beta/ 、`main` の `beta/`)だけを更新する。みんな用(https://in-on.github.io/music/)は、`npm run release` をするまで変わらない。お試し版は端末への保存も別にしてある(`src/site.js`)。画像や音は共通なので、変えるときは新しい名前のファイルにする。

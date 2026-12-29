@@ -20,14 +20,15 @@
 <meta property="og:image" content="https://in-on.github.io/music/public/assets/cover-5.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="一人称視点で歩き回れる小さな3D音楽ホール。木の壁、赤い客席、グランドピアノのあるステージ、ロビーを見てまわり、扉を開けたりピアノを弾いたりできる。暖色の照明の写真風の見た目。3D concert hall walkthrough, first-person, three.js.">
-<link rel="stylesheet" href="./src/style.css?v=58f24efb">
+<link rel="stylesheet" href="./src/style.css?v=e2e44b4e">
 <!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.188.0/build/three.module.min.js",
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.188.0/examples/jsm/",
   "./src/audience.js": "./src/audience.js?v=6c78b35f",
-  "./src/avatar.js": "./src/avatar.js?v=37c91df9",
+  "./src/avatar.js": "./src/avatar.js?v=c53c33ec",
+  "./src/breeze.js": "./src/breeze.js?v=c553db61",
   "./src/compose.js": "./src/compose.js?v=28f168c1",
   "./src/door.js": "./src/door.js?v=07ad002c",
   "./src/dream.js": "./src/dream.js?v=3d786b1c",
@@ -38,11 +39,14 @@
   "./src/hear-judge.js": "./src/hear-judge.js?v=4ee3cce8",
   "./src/hear-table.js": "./src/hear-table.js?v=95ef9f4a",
   "./src/hear.js": "./src/hear.js?v=6ee3296b",
-  "./src/input.js": "./src/input.js?v=52865d79",
+  "./src/input.js": "./src/input.js?v=1a65030c",
   "./src/keys.js": "./src/keys.js?v=b1b2b3db",
-  "./src/materials.js": "./src/materials.js?v=a667d5bc",
+  "./src/land.js": "./src/land.js?v=200ae4fe",
+  "./src/materials.js": "./src/materials.js?v=8d579ab9",
+  "./src/meadow.js": "./src/meadow.js?v=78d381de",
   "./src/mic.js": "./src/mic.js?v=9a134fcf",
   "./src/mysongs.js": "./src/mysongs.js?v=019e123f",
+  "./src/nature.js": "./src/nature.js?v=13928aff",
   "./src/notes.js": "./src/notes.js?v=a0878b82",
   "./src/piano.js": "./src/piano.js?v=47854ed2",
   "./src/player.js": "./src/player.js?v=9fad3941",
@@ -65,10 +69,11 @@
   "./src/sound.js": "./src/sound.js?v=9f5330f1",
   "./src/sparkle.js": "./src/sparkle.js?v=3b9a71c5",
   "./src/staff.js": "./src/staff.js?v=c6394d8c",
-  "./src/steps.js": "./src/steps.js?v=3e39a097",
+  "./src/steps.js": "./src/steps.js?v=02dc1f48",
   "./src/tour.js": "./src/tour.js?v=ab68d6ac",
+  "./src/walker.js": "./src/walker.js?v=d3277bd1",
   "./src/web.js": "./src/web.js?v=10614012",
-  "./src/world.js": "./src/world.js?v=480be4bb"
+  "./src/world.js": "./src/world.js?v=7935064e"
 } }
 </script>
 </head>
@@ -78,7 +83,12 @@
 <div id="hud" hidden>
   <div id="stick"><i></i></div>
   <button id="act" hidden></button>
-  <button id="contest" aria-pressed="false">採点モード</button>
+  <div id="corner">
+    <button id="contest" aria-pressed="false" hidden>採点モード</button>
+    <button id="travel">♪ 音楽ホールへ</button>
+    <button id="hour" aria-label="時間帯を変える">昼</button>
+  </div>
+  <button id="jump" aria-label="ジャンプ" hidden>ジャンプ</button>
   <button id="compose">♪ 譜面を作る</button>
   <div id="play" hidden>
     <button id="leave">◀ 席を立つ</button>
@@ -137,23 +147,25 @@
   <div id="sheet" role="dialog" aria-label="譜面を作る" hidden></div>
 </div>
 
+<div id="veil" aria-hidden="true"></div>
+
 <div id="start">
   <h1>妄想ピアノ</h1>
   <button id="go" disabled>読み込み中 0%</button>
   <dl class="pc">
     <div><dt>W A S D</dt><dd>歩く</dd></div>
-    <div><dt>マウス</dt><dd>見まわす</dd></div>
+    <div><dt>マウス</dt><dd>見まわす(ホイールで近づく・離れる)</dd></div>
     <div><dt>Shift</dt><dd>走る</dd></div>
-    <div><dt>E</dt><dd>扉・ピアノ</dd></div>
-    <div><dt>C</dt><dd>採点モード</dd></div>
+    <div><dt>スペース</dt><dd>ジャンプ</dd></div>
+    <div><dt>E</dt><dd>ピアノ・扉</dd></div>
     <div><dt>Esc</dt><dd>マウスを戻す</dd></div>
   </dl>
   <dl class="touch">
     <div><dt>左側をドラッグ</dt><dd>歩く(大きく倒すと走る)</dd></div>
-    <div><dt>右側をスワイプ</dt><dd>見まわす</dd></div>
-    <div><dt>右下のボタン</dt><dd>扉・ピアノ</dd></div>
+    <div><dt>右側をスワイプ</dt><dd>見まわす(2本指で近づく・離れる)</dd></div>
+    <div><dt>右下のボタン</dt><dd>ピアノ・扉・ジャンプ</dd></div>
   </dl>
 </div>
-<script type="module" src="./src/main.js?v=c94fcf26"></script>
+<script type="module" src="./src/main.js?v=5255bf05"></script>
 </body>
 </html>
