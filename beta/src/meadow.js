@@ -1,12 +1,15 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { BIG, C, CLIFF, FACE, GRAND, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, LAKE, SIGN, ground, height, lakeAway, plan, random } from './land.js';
+import { BIG, C, CLIFF, FACE, GRAND, GROUND, LIVE, MILL, POND, STREAM, TOP, WATER, LAKE, SIGN, ground, height, lakeAway, plan, random, smooth } from './land.js';
 import { Distance, HOURS, Soft, Sky, air, petals, dress, halo, mirror } from './nature.js';
 import { ASSETS as BASE, store } from './site.js';
+import { Lanterns } from './lanterns.js';
 import { BENCH_EDGE, BENCH_SHIFT, pullBench } from './world.js';
 
 const SPAN = air.uSpan.value, SHADE = 26, WIDE = 46;   // 地面の地図の広さ、影を付ける広さ(m)、遠くの景色を写すときの影の広さ
 const V = THREE.Vector3;
+
+const BARE = /^(fern|reed)$/;                          // 草むらは置かない。ほかの物の場所が変わらないよう、置き場所の計算(land.js)はそのまま
 
 /** 音楽の草原。ゲームが始まる場所 */
 export class Meadow {
@@ -51,7 +54,7 @@ export class Meadow {
     this.land(); onProgress(.92); await rest();
     this.models = {};
     for (const o of [...parts.scene.children, ...shore.scene.children]) this.models[o.name] = o;
-    this.arrange(); this.grass(); onProgress(.95); await rest();
+    this.shave(this.models.stump); this.arrange(); this.float(); onProgress(.95); await rest();
     this.water();
     this.grand(piano.scene);
     this.lights();
@@ -79,11 +82,10 @@ export class Meadow {
       cloth: dress(std({ color: 0xd9c9a4, roughness: .95, side: THREE.DoubleSide })),
       glow: dress(std({ color: 0xffd9a0, roughness: .4, emissive: 0xff8a2c })),
       soil: dress(lam({}), { ground: true }), turf: dress(lam({}), { ground: true, edge: true }),
-      grass: dress(lam({ vertexColors: true, side: THREE.DoubleSide }), { grass: true, leaf: .7, round: true }),
     };
   }
 
-  /** 地面の高さと性質を、画像2枚に写しておく(草と水が使う) */
+  /** 地面の高さと性質を、画像2枚に写しておく(地面と水が使う) */
   survey() {
     const n = this.hi ? 384 : 256, h = new Uint16Array(n * n), k = new Uint8Array(n * n * 4), half = THREE.DataUtils.toHalfFloat;
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
@@ -116,7 +118,7 @@ export class Meadow {
 
   /** 模型を、決めた場所へ並べる。同じ形はまとめて描き、向きごとに分けて画面の外を省く */
   arrange() {
-    const { things } = this.plan, m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), p = new V(), s = new V(), col = new THREE.Color();
+    const things = Object.fromEntries(Object.entries(this.plan.things).filter(([k]) => !BARE.test(k))), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(0, 0, 0, 'YZX'), p = new V(), s = new V(), col = new THREE.Color();
     const place = (t) => m.compose(p.set(t.x, t.y, t.z), q.setFromEuler(e.set(0, t.turn, t.tilt)), s.setScalar(t.size));
     const thin = { far_a: .75, far_b: .75, daisy: .5, anemone: .5, butter: .5, bluebell: .5, fern: .6, mushrooms: .5 }, plants = /^(daisy|anemone|butter|bluebell|fern|reed|lily)$/;
     for (const [kind, every] of Object.entries(things)) for (const live of [true, false]) {
@@ -176,15 +178,21 @@ export class Meadow {
     g.setIndex(out);
   }
 
-  /** 足もとの草。カメラのまわりだけに生やし、動くと前へ回す */
-  grass() {
-    let src; this.models.grass.traverse((o) => { if (o.isMesh) src = o; });
-    const n = this.hi ? 1700 : 520, g = new THREE.InstancedBufferGeometry(), d = new Float32Array(n * 4), rnd = random(77);
-    g.index = src.geometry.index; for (const k of ['position', 'normal', 'color']) g.setAttribute(k, src.geometry.attributes[k]);
-    for (let i = 0; i < n; i++) d.set([rnd(), rnd(), .02 + rnd() * .96, rnd() * Math.PI * 2], i * 4);
-    g.setAttribute('seat', new THREE.InstancedBufferAttribute(d, 4)); g.instanceCount = n;
-    air.uEye.value.set(0, 0, this.hi ? 30 : 21, this.hi ? 1.05 : 1.2);
-    this.lawn = new THREE.Mesh(g, this.mats.grass); this.lawn.frustumCulled = false; this.lawn.receiveShadow = true; this.scene.add(this.lawn);
+  /** 切り株の根もとの苔は、伸びた草に見えるので消す。上の縁の苔は残す */
+  shave(o) {
+    o.traverse((c) => { if (!c.isMesh) return; const { position: p, color: k } = c.geometry.attributes; for (let i = 0; i < p.count; i++) k.setY(i, k.getY(i) * smooth(-.24, -.06, p.getY(i))); });
+  }
+
+  /** 空に浮かぶ提灯。木の葉や舞台をよける */
+  float() {
+    const box = new THREE.Box3(), blocks = [{ x: C.x, z: C.z, r: 4.2, top: 5.6 }];
+    for (const kind of ['oak', 'home', 'tree_a', 'tree_b', 'tree_c', 'gate', 'lamp_post', 'sign']) {
+      if (!this.models[kind]) continue;
+      box.setFromObject(this.models[kind]); const wide = Math.max(-box.min.x, box.max.x, -box.min.z, box.max.z), tall = box.max.y;
+      for (const t of this.plan.things[kind] ?? []) blocks.push({ x: t.x, z: t.z, r: wide * t.size, top: t.y + tall * t.size });
+    }
+    for (const d of [5, 8, 12, 17, 23]) blocks.push({ x: -1.59 - .53 * d, z: -5.13 - .85 * d, r: d * .75, top: 2.2 + d * .2 });     // 弾くときの視界。音のボタンの後ろで光ると、字が見にくい
+    this.lanterns = new Lanterns(this.hi, blocks); this.scene.add(this.lanterns.group);
   }
 
   water() {
@@ -349,12 +357,12 @@ export class Meadow {
     this.motes.material.color.set(name === 'night' ? 0xc8ff7a : 0xfff0c8); this.motes.material.opacity = h.mote; this.motes.material.size = name === 'night' ? .11 : .055;
     this.shafts(h.sun, name === 'day' ? .020 : name === 'dusk' ? .018 : .004);
     this.mats.water.color.copy(h.water);
-    this.exposure = h.expose;
+    this.exposure = h.expose; this.lanterns.setHour(name);
     this.shine.envMap = scene.environment; this.shine.envMapIntensity = name === 'night' ? 2.2 : .95;
     // 水面に映る景色を、橋のそばで写しておく
     const shade = (r) => { const s = sun.shadow; Object.assign(s.camera, { left: -r, right: r, top: r, bottom: -r }); s.camera.updateProjectionMatrix(); s.needsUpdate = true; };
     this.far.visible = true; shade(WIDE);
-    const ex = renderer.toneMappingExposure, hide = [this.pool, this.brook, this.lawn, this.flares, this.motes, this.mist, this.beams, this.distance.mesh, this.sail, this.blob, this.leaves];
+    const ex = renderer.toneMappingExposure, hide = [this.pool, this.brook, this.lanterns.group, this.flares, this.motes, this.mist, this.beams, this.distance.mesh, this.sail, this.blob, this.leaves];
     this.mats.water.envMap = mirror(renderer, scene, new V(C.x + 20.6, WATER + .9, C.z - 2), hide); this.mats.water.envMapIntensity = 1; this.mats.water.needsUpdate = true;
     // 遠くの景色を写したら、もう描かない
     const over = scene.children.filter((o) => o.visible && o !== this.far && !o.isLight);
@@ -370,11 +378,8 @@ export class Meadow {
 
   /** walker は歩いている人の場所。弾いている間は null */
   update(dt, camera, walker, up) {
-    const t = this.time += dt, e = air.uEye.value;
+    const t = this.time += dt;
     air.uTime.value = t;
-    // 草は、見ている方へ寄せて生やす
-    const f = new V(); camera.getWorldDirection(f); f.y = 0; f.normalize();
-    e.x = camera.position.x + f.x * e.z * .34; e.y = camera.position.z + f.z * e.z * .34;
     if (walker) air.uWalker.value.set(walker.x, walker.y, walker.z);
     this.blob.visible = !!walker;
     if (walker) {                                  // 足もとの影
