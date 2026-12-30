@@ -5,7 +5,7 @@ import { dab, plop, reel, splash } from './water.js';
 // 録音を読み込めなかったときだけ、water.js で作った波形で鳴らす
 export const FILE = 'sound/lake.mp3?v=1', START = .2;      // START は1つ目が鳴り始める時刻
 /** リール(tools/reel-sounds.py)。糸と歯車の音で巻く音、糸だけの音で糸が出ていく音。どちらも2秒でつながる。at は切り出す所 */
-export const REEL = { file: 'sound/reel.mp3?v=1', loop: 2, at: { wind: .15, run: 2.65 }, long: 5 };
+export const REEL = { file: 'sound/reel-9.mp3?v=1', loop: 2, at: { wind: .15, run: 2.65 }, long: 5 };
 export const CLIPS = { splash: [[.2, 1.35], [1.7, 1.552], [3.41, 1.239]], plop: [[4.8, .95], [5.9, .95], [7.01, .95], [8.11, .95]], dab: [[9.21, .2], [9.56, .2], [9.91, .221]] };
 /** MP3は、開く環境によって頭に短い無音が付く。1つ目の鳴り始めから、そのずれ(秒)を出す */
 export const shift = (d, sr) => { let i = 0; while (i < d.length && Math.abs(d[i]) < .04) i++; return i < d.length ? Math.min(.12, Math.max(-.05, i / sr - START - .003)) : 0; };
@@ -64,7 +64,7 @@ export class Splash {
   reel(wind, run) {
     const { ctx, out } = this.sound; if (!ctx || !this.loops) return;
     if (this.wired !== ctx) { this.wired = ctx; this.spin = {}; }
-    for (const [name, v, level] of [['wind', wind, this.real ? .36 : .20], ['run', run, this.real ? .26 : .17]]) {
+    for (const [name, v, level] of [['wind', wind, this.real ? .15 : .10], ['run', run, this.real ? .13 : .09]]) {
       let q = this.spin[name]; if (!q && !v) continue;
       if (!q) { const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.loops[name]; s.loop = true; g.gain.value = 0; s.connect(g).connect(out); s.start(); q = this.spin[name] = { s, g }; }
       q.g.gain.setTargetAtTime(v ? level * (.65 + .35 * v) : 0, ctx.currentTime, v ? .03 : .05); if (v) q.s.playbackRate.setTargetAtTime(this.real ? (name === 'wind' ? .62 + .40 * v : .95 + .35 * v) : .55 + .75 * v, ctx.currentTime, .08);
