@@ -100,7 +100,7 @@ export class Fishing {
     else if (state === 'charge') this.say('輪の所へ飛びます。好きな所で、はなしてください');
     else if (state === 'wait') this.say(this.told ?? (this.prey ? '魚が来ました！ ウキが深くしずんだら、すぐに引いてください' : '魚が来るのを、待ちましょう'));
     else if (state === 'bite') this.say('今です！', 'hot');
-    else if (state === 'fight') this.say(g.hits < 3 ? '針が丸に来たら押す。青い所は、押し続ける' : '');
+    else if (state === 'fight') this.say(g.hits < 3 ? '針が丸に来たら押す。右下の青い所は、押し続ける' : '');
   }
 
   // ---------- 始める・やめる ----------
