@@ -6,7 +6,7 @@ import { dress, halo } from './nature.js';
 import { Splash } from './splash.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), $ = (id) => document.getElementById(id);
-const ROD = 1.62, RINGS = 15, SIDES = 7, THREAD = 18, FLIGHT = [.50, 1.15], COME = 3.0;      // 竿の長さ、投げたウキが飛んでいる時間、つつき始める何秒前に魚影が現れるか
+const ROD = 1.62, RINGS = 15, SIDES = 7, THREAD = 18, FLIGHT = [.50, 1.15], COME = 3.0, HANG = .21;      // 竿の長さ、投げたウキが飛んでいる時間、つつき始める何秒前に魚影が現れるか、構えているときのウキと竿先の間
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const away = (x, z) => lakeAway(x - C.x, z - C.z);
 
@@ -82,7 +82,7 @@ export class Fishing {
     // 魚影。ふだんはいない。投げてしばらくすると、ウキの近くに1匹現れる
     this.shadow = { m: shade('しずく'), x: 0, z: 0, face: 0, show: 0, phase: 0, gone: 0 }; this.shadow.m.visible = false; scene.add(this.shadow.m); this.prey = null;
     scene.add(this.rings.mesh, this.drops.mesh, this.stars.mesh, this.fish.root, ...this.gear);
-    this.tip = new V(); this.bob = new V(); this.bobV = new V(); this.land = new V(); this.grip = new V(); this.look = new V(); this.eye = new V(); this.hook = new V(); this.start = new V(); this.wag = 0;
+    this.tip = new V(); this.bob = new V(); this.from = new V(); this.hung = 1; this.land = new V(); this.grip = new V(); this.look = new V(); this.eye = new V(); this.hook = new V(); this.start = new V(); this.wag = 0;
     this.basis = new THREE.Matrix4(); this.raise = 1; this.raiseV = 0; this.bend = 0; this.bendV = 0;
     this.buttons();
   }
@@ -109,7 +109,7 @@ export class Fishing {
     if (b.textContent !== words) b.textContent = words;
     b.hidden = state === 'show'; b.classList.toggle('off', !words); b.dataset.now = state === 'fight' && up && !g.hit ? 'leap' : state;
     $('pull').hidden = state !== 'fight'; $('power').hidden = state !== 'charge'; $('got').hidden = state !== 'show'; $('fishsay').hidden = state === 'show' || state === 'land';
-    if (state === 'idle' && !this.told) this.say(this.phone ? '「投げる」を長く押すと、遠くへ飛びます' : 'スペースキーか「投げる」を長く押すと、遠くへ飛びます');
+    if (state === 'idle') this.say(this.told ?? (this.phone ? '「投げる」を長く押すと、遠くへ飛びます' : 'スペースキーか「投げる」を長く押すと、遠くへ飛びます'));
     else if (state === 'charge') this.say('輪の所へ飛びます。好きな所で、はなしてください');
     else if (state === 'wait') this.say(this.told ?? (this.prey ? '魚が来ました！ ウキが深くしずんだら、すぐに引いてください' : '魚が来るのを、待ちましょう'));
     else if (state === 'bite') this.say('今です！', 'hot');
@@ -151,7 +151,7 @@ export class Fishing {
     }
   }
 
-  stow() { this.fish.root.visible = false; this.float.visible = this.line.visible = this.rod.visible = true; this.bob.copy(this.tip); this.bobV.set(0, 0, 0); this.free(); }
+  stow() { this.fish.root.visible = false; this.float.visible = this.line.visible = this.rod.visible = true; this.hung = 1; this.free(); }
   free() { this.prey = null; }
 
   // ---------- 決まりごとからの知らせ ----------
@@ -279,16 +279,14 @@ export class Fishing {
     for (let i = 0; i < RINGS; i++) { const u = i / (RINGS - 1), r = u < .13 ? .025 : .0195 * (1 - u) ** .8 + .0048 + (i % 3 === 1 ? .0018 : 0); at(u, c); for (let j = 0; j < SIDES; j++) { const a = j / SIDES * Math.PI * 2; d.copy(right).multiplyScalar(Math.cos(a)).addScaledVector(side, Math.sin(a)); p.setXYZ(i * SIDES + j, c.x + d.x * r, c.y + d.y * r, c.z + d.z * r); n.setXYZ(i * SIDES + j, d.x, d.y, d.z); } }
     p.needsUpdate = n.needsUpdate = true; at(1, tip);
     if (side.y > 0) side.negate(); this.reel.position.copy(at(.21, c)).addScaledVector(side, .075); this.reel.quaternion.setFromRotationMatrix(this.basis.makeBasis(right, side.clone().negate(), d.crossVectors(right, c.copy(side).negate()))); this.crank.rotation.x = this.wound;
-    if (this.fresh) { this.fresh = false; bob.copy(tip).y -= .5; this.bobV.set(0, 0, 0); }      // 始めた瞬間は、竿先の真下から
-    // ウキ。構えている間は竿先からぶら下がり、投げると弧をえがいて飛ぶ
+    if (this.fresh) { this.fresh = false; this.hung = 1; }
+    // ウキ。構えている間は竿先のすぐ下に止めて、ゆらさない。投げると弧をえがいて飛ぶ
     let sag = 0; const deep = WATER + .012 + .008 * Math.sin(this.time * 2.3);
     if (state === 'idle' || state === 'charge' || (state === 'cast' && t < FLIGHT[0])) {
-      const L = .55, from = bob.distanceTo(tip); this.bobV.y -= 9 * dt; this.bobV.multiplyScalar(Math.exp(-dt * 1.6)); bob.addScaledVector(this.bobV, dt);
-      const now = bob.distanceTo(tip); if (now > L) { const want = Math.max(L, from - dt * 4.5), q = bob.clone().sub(tip).multiplyScalar(want / now).add(tip); this.bobV.add(q.clone().sub(bob).divideScalar(Math.max(dt, .004))).clampLength(0, 5); bob.copy(q); }
-      const low = away(bob.x, bob.z) < 0 ? WATER + .03 : height(bob.x, bob.z) + .05; if (bob.y < low) { bob.y = low; this.bobV.y = Math.max(0, this.bobV.y); }
+      if (!this.hung) this.from.copy(bob); this.hung = Math.min(1, this.hung + dt * 3.2); c.set(tip.x, tip.y - HANG, tip.z); bob.lerpVectors(this.from, c, ease(this.hung));
     } else if (state === 'cast') {
       if (!this.thrown) { this.thrown = true; this.start.copy(bob); }
-      const q = clamp((t - FLIGHT[0]) / (FLIGHT[1] - FLIGHT[0])); bob.lerpVectors(this.start, this.land, 1 - (1 - q) ** 1.25); bob.y = this.start.y + (WATER - this.start.y) * q * q + (.55 + .16 * this.long) * Math.sin(Math.PI * q) * (1 - .3 * q); sag = -.10 * Math.sin(Math.PI * q); this.bobV.set(0, 0, 0);
+      const q = clamp((t - FLIGHT[0]) / (FLIGHT[1] - FLIGHT[0])); bob.lerpVectors(this.start, this.land, 1 - (1 - q) ** 1.25); bob.y = this.start.y + (WATER - this.start.y) * q * q + (.55 + .16 * this.long) * Math.sin(Math.PI * q) * (1 - .3 * q); sag = -.10 * Math.sin(Math.PI * q); this.hung = 0;
     } else if (state === 'wait') { const dip = this.dip > 0 ? Math.sin(this.dip / .32 * Math.PI) : 0; bob.set(this.land.x + .02 * Math.sin(this.time * .6), deep - .055 * dip, this.land.z + .02 * Math.cos(this.time * .5)); sag = .16; } else if (state === 'bite') { bob.y += (WATER - .16 - bob.y) * (1 - Math.exp(-dt * 16)); bob.x = this.land.x + .05 * Math.sin(this.time * 15); sag = .03; } else if (state === 'fight') {
       // 魚は左右に走りながら、だんだん岸へ寄ってくる
       const g = this.game, near = new V(w.pos.x, WATER, w.pos.z).addScaledVector(f, .95), run = g.wild ? .70 : .30, a = this.time * (g.wild ? 3.6 : 1.5), x = new V().lerpVectors(this.land, near, clamp((g.pull - .1) * .95)).addScaledVector(right, Math.sin(a) * run).addScaledVector(f, Math.cos(a * 1.3) * run * .4);
