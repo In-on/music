@@ -274,12 +274,12 @@ export class Avatar {
     this.lean.to = s * (.19 + .05 * fast) * go; this.lean.update(dt);
     this.ball.to = this.ball2.to = -this.lean.x; if (go > .5) { this.ball.kick(s * dt * 9, 4); this.ball2.kick(-s * dt * 9, 4); } this.ball.update(dt); this.ball2.update(dt);
     const hop = Math.abs(Math.cos(this.legs)) * (.045 + .02 * fast) * go, squash = 1 - this.land * .10 + this.lift * .03;
-    this.root.position.set(w.pos.x, w.pos.y + hop * BIG, w.pos.z);
+    this.root.position.set(w.pos.x, w.pos.y + hop * BIG + (this.carry?.hop ?? 0), w.pos.z);
     this.root.rotation.set(0, w.face, 0);
     const size = SIZE * BIG; this.root.scale.set(size / Math.sqrt(squash), size * squash, size / Math.sqrt(squash));
     const hip = b('hip'), chest = b('chest'), head = b('head');
     hip.position.set(this.rest.hip[0] - s * .035 * go, this.rest.hip[1], this.rest.hip[2]);      // 体重をのせた足の方へ、腰ごとゆれる
-    hip.rotation.set(.04 * go + .15 * fast + (this.carry?.lean ?? 0), s * .17 * go, this.lean.x);
+    hip.rotation.set(.04 * go + .15 * fast + (this.carry?.lean ?? 0), s * .17 * go, this.lean.x + (this.carry?.side ?? 0));
     chest.rotation.set(.04 * go + .02 * Math.sin(t * 1.5), -s * .11 * go, -this.lean.x * .30);
     chest.scale.setScalar(1 + Math.sin(t * 1.5) * .006);
     head.rotation.set(-.07 * go - .12 * fast - .12 * this.lift + (1 - go) * .03 * Math.sin(t * .7) + (this.carry?.nod ?? 0), (1 - go) * (this.carry ? .06 : .32) * Math.sin(t * .45) * Math.sin(t * .17), -this.lean.x * .6 + (1 - go) * .05 * Math.sin(t * .6), 'YXZ');

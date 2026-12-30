@@ -23,7 +23,7 @@ const SPOTS = {                                                  // 行き先の
 };
 
 export class Phone {
-  /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), compose(), opened(), closed()} */
+  /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), take(id), compose(), opened(), closed()} */
   constructor({ button, pack, root, bag, phone, on }) {
     Object.assign(this, { button, pack, root, box: bag, touch: phone, on, open: false, app: null, seen: true });
     root.innerHTML = `<div class="case"><div class="screen"><div class="bar"><time></time><i></i><span>${svg('<path d="M3 17h3v4H3zM8.5 13h3v8h-3zM14 9h3v12h-3zM19.5 5h3v16h-3z" fill="currentColor"/>', 26)}${svg('<rect x="2" y="7" width="20" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4.5" y="9.5" width="13" height="7" rx="1.6" fill="currentColor"/><path d="M24 11v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>', 26)}</span></div><div class="body"></div><button class="home" aria-label="ホームへもどる"></button></div></div>`;
@@ -34,7 +34,7 @@ export class Phone {
       if (e.target === root) { this.close(); return; }
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.close !== undefined) this.close(); else if (b.classList.contains('home')) { if (this.app && !this.direct) this.draw(null); else this.close(); } else if (b.dataset.app) this.launch(b.dataset.app); else if (b.dataset.back !== undefined) this.draw(b.dataset.back || null);
-      else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.tab) { this.tab = b.dataset.tab; this.draw('bag'); } else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); }
+      else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.tab) { this.tab = b.dataset.tab; this.pick = null; this.draw('bag'); } else if (b.dataset.pick) { this.pick = b.dataset.pick; this.draw('bag'); } else if (b.dataset.take) { this.close(); on.take(b.dataset.take); } else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); }
     });
     this.clock = () => { const d = new Date(); root.querySelector('time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   }
@@ -43,7 +43,7 @@ export class Phone {
   /** app を渡すと、そのアプリをじかに開く(持ち物ボタン) */
   show(app = null) {
     if (this.open) return;
-    this.open = true; this.direct = !!app; this.clock(); this.timer = setInterval(this.clock, 5000); this.draw(app);
+    this.open = true; this.pick = null; this.direct = !!app; this.clock(); this.timer = setInterval(this.clock, 5000); this.draw(app);
     this.root.hidden = false; this.button.setAttribute('aria-expanded', 'true'); this.on.opened();
   }
   close() {
@@ -55,7 +55,7 @@ export class Phone {
   news() { this.seen = false; this.button.classList.add('new'); }
 
   draw(app, more) {
-    this.app = app; this.root.classList.toggle('wide', !!app);
+    this.app = app; if (app !== 'bag') this.pick = null; this.root.classList.toggle('wide', !!app);
     if (app === 'book') { this.seen = true; this.button.classList.remove('new'); }
     const title = APPS.find(([k]) => k === app)?.[1], page = app && this[app](more);
     this.root.querySelector('.screen').dataset.app = app ?? '';
@@ -67,13 +67,13 @@ export class Phone {
   caught() { return FISH.map((f) => [f, this.box.get(f.id)]).filter(([, r]) => r); }
   /** 上で道具と魚を選び、下にその中身を並べる */
   bag() {
-    const tile = (pic, name, about, n = '') => `<div class="item"><span class="pic">${pic}</span><b>${name}</b><small>${about}</small>${n && `<em>${n}</em>`}</div>`, fish = this.caught();
+    const inside = (pic, name, about, n = '') => `<span class="pic">${pic}</span><b>${name}</b><small>${about}</small>${n && `<em>${n}</em>`}`, fish = this.caught(), held = fish.find(([f]) => f.id === this.pick);
     const tab = this.tab ?? 'tool', tabs = [['tool', '道具', ROD], ['fish', '魚', FISHY]].map(([id, name, pic]) => `<button data-tab="${id}" aria-pressed="${id === tab}">${pic}${name}</button>`).join('');
-    return `<div class="tabs">${tabs}</div>${tab === 'tool' ? `<div class="tiles">${tile(ROD, '竹の釣り竿', '妄想の湖で使えます')}</div>` : fish.length ? `<div class="tiles">${fish.map(([f, r]) => tile(`<img src="${ASSETS + f.image}" alt="">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)).join('')}</div>` : '<p class="none">まだありません。<br>妄想の湖で釣ってみましょう</p>'}`;
+    return `<div class="tabs">${tabs}</div>${tab === 'tool' ? `<div class="tiles"><div class="item">${inside(ROD, '竹の釣り竿', '妄想の湖で使えます')}</div></div>` : fish.length ? `<div class="tiles">${fish.map(([f, r]) => `<button class="item" data-pick="${f.id}" aria-pressed="${f === held?.[0]}">${inside(`<img src="${ASSETS + f.image}" alt="">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)}</button>`).join('')}</div><div class="take">${held ? `<p><b>${held[0].name}</b>頭の上にかかげて、自慢します</p><button data-take="${held[0].id}">取り出す</button>` : '<p>魚を選ぶと、取り出せます</p>'}</div>` : '<p class="none">まだありません。<br>妄想の湖で釣ってみましょう</p>'}`;
   }
   help() {
     const rows = this.touch ? [['左側をドラッグ', '歩く・走る'], ['右側をスワイプ', '見まわす'], ['2本の指', '近づく・離れる'], ['ジャンプ', '右下のボタン']] : [['W A S D', '歩く'], ['Shift', '走る'], ['スペース', 'ジャンプ'], ['E', 'ピアノ・扉・釣り'], ['Q', 'スマホ'], ['B', '持ち物'], ['ホイール', '近づく・離れる']];
-    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」を長く押し、好きな所ではなす</li><li>しばらく待つと、魚の影が来てウキをつんつんする</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>押すと印が右へ、はなすと左へ。緑に合わせている間、魚が寄ってくる</li><li>魚がはねたら、すぐ押す</li></ol></section>`;
+    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」を長く押し、好きな所ではなす</li><li>しばらく待つと、魚の影が来てウキをつんつんする</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>リールの針が丸に来たら押す。青い所は押し続ける</li><li>うまく押すと魚が寄り、のがすと逃げていく</li></ol></section>`;
   }
   map() {
     const here = this.on.here();
