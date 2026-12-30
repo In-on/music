@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Angler, FISH } from './angling.js';
-import { SHADES, Trout, shade } from './fish.js';
+import { Trout, shade } from './fish.js';
 import { C, DOCK, LAKE, WATER, height, lakeAway } from './land.js';
 import { dress, halo } from './nature.js';
 import { Splash } from './splash.js';
@@ -80,7 +80,7 @@ export class Fishing {
     const rm = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .9, depthWrite: false, fog: false, toneMapped: false }); this.spot = new THREE.Mesh(new THREE.RingGeometry(.25, .30, 40).rotateX(-Math.PI / 2), rm); this.spot.add(new THREE.Mesh(new THREE.CircleGeometry(.045, 16).rotateX(-Math.PI / 2), rm)); this.spot.renderOrder = 5;
     this.gear = [this.rod, this.line, this.float, this.mark, this.reel, this.spot]; for (const o of this.gear) { o.visible = false; o.frustumCulled = false; }
     // 魚影。ふだんはいない。投げてしばらくすると、ウキの近くに1匹現れる
-    this.shadow = { m: shade(), x: 0, z: 0, face: 0, show: 0, phase: 0, gone: 0 }; this.shadow.m.visible = false; scene.add(this.shadow.m); this.prey = null;
+    this.shadow = { m: shade('しずく'), x: 0, z: 0, face: 0, show: 0, phase: 0, gone: 0 }; this.shadow.m.visible = false; scene.add(this.shadow.m); this.prey = null;
     scene.add(this.rings.mesh, this.drops.mesh, this.stars.mesh, this.fish.root, ...this.gear);
     this.tip = new V(); this.bob = new V(); this.bobV = new V(); this.land = new V(); this.grip = new V(); this.look = new V(); this.eye = new V(); this.hook = new V(); this.start = new V(); this.wag = 0;
     this.basis = new THREE.Matrix4(); this.raise = 1; this.raiseV = 0; this.bend = 0; this.bendV = 0;
@@ -212,7 +212,7 @@ export class Fishing {
   come() {
     const f = this.shadow, { bob } = this; let best = -9;
     for (let k = 0; k < 14; k++) { const a = Math.random() * Math.PI * 2, r = 1.25 + Math.random() * .5, x = bob.x + Math.cos(a) * r, z = bob.z + Math.sin(a) * r, deep = Math.min(.9, -away(x, z)) + Math.random() * .3; if (deep > best) { best = deep; f.x = x; f.z = z; } }
-    f.face = Math.atan2(-(bob.z - f.z), bob.x - f.x) + (Math.random() - .5) * 1.6; f.show = 0; f.gone = 0; f.kind = Math.floor(Math.random() * SHADES.length); f.m.material.uniforms.shape.value = f.kind; this.prey = f; this.label();
+    f.face = Math.atan2(-(bob.z - f.z), bob.x - f.x) + (Math.random() - .5) * 1.6; f.show = 0; f.gone = 0; this.prey = f; this.label();
   }
 
   // ---------- 毎回の動き ----------
