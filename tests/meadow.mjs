@@ -1,7 +1,7 @@
 // 音楽の草原の歩行テスト: node tests/meadow.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, WATER, DOCK, LAKE, height, lakeAway, plan, streamAway, unturn } from '../src/land.js';
+import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, WATER, DOCK, LAKE, height, lakeAway, plan, streamAway, unturn, onDock } from '../src/land.js';
 import { Walker } from '../src/walker.js';
 
 const L = JSON.parse(readFileSync(new URL('../public/assets/layout.json', import.meta.url)));
@@ -43,7 +43,7 @@ for (let a = 0; a < 48; a++) for (const [u, w] of [[-1.2, 9.4], [-9, 7]]) {
   assert(Number.isFinite(q.pos.y) && Math.hypot(q.pos.x - C.x, q.pos.z - C.z) <= REACH + .01, '外に出た ' + a);
   assert(q.pos.y > height(q.pos.x, q.pos.z) - .3, '地面にもぐった ' + at(q));
   if (Math.hypot(q.pos.x - was.x, q.pos.z - was.z) < .5) stuck++;
-  const back = { ...q.pos }; q.yaw += Math.PI; go(q, 2, true); if (Math.hypot(q.pos.x - back.x, q.pos.z - back.z) < .5) far++;
+  const back = { ...q.pos }; q.yaw += Math.PI; go(q, 2, true); if (Math.hypot(q.pos.x - back.x, q.pos.z - back.z) < .5 && !onDock(back.x - C.x, back.z - C.z)) far++;      // 桟橋の先では、横は湖なので進めない
 }
 ok('96通りに走っても、外に出ず、引き返せる', far === 0 && stuck < 6, `動けない ${stuck}、引き返せない ${far}`);
 const blocked = [...P.things.oak, ...P.things.tree_a].filter((t) => streamAway(t.x - C.x, t.z - C.z) < 1.5).length;
@@ -54,9 +54,16 @@ ok('木は小川の中に生えていない', blocked === 0);
   ok('歩いて桟橋に上がれる', Math.abs(q.pos.y - DOCK.top) < .02 && lakeAway(q.pos.x - C.x, q.pos.z - C.z) < 0, at(q));
   let mine = 0, all = 0; for (let x = -9; x < 9; x += .1) for (let y = -9; y < 9; y += .1) if (lakeAway(LAKE.u + x, LAKE.w + y) < 0) { all++; if (Math.hypot(LAKE.u + x, LAKE.w + y) < REACH) mine++; }
   ok('歩ける範囲の境目が、湖をほぼ半分に分ける', mine / all > .42 && mine / all < .58, (mine / all).toFixed(2));
-  let deep = 9, held = 0;
-  for (let k = 0; k < 24; k++) { const a = k / 12 * Math.PI, w = start(LAKE.u, LAKE.w, a); w.teleport(w.pos.x, WATER - .3, w.pos.z); go(w, 5, true, () => { deep = Math.min(deep, w.pos.y); }); if (lakeAway(w.pos.x - C.x, w.pos.z - C.z) < .2) held++; }
-  ok('湖に入っても沈まず、ほとんどの向きから岸へ上がれる', deep > WATER - .45 && held <= 8, `深さ ${(WATER - deep).toFixed(2)}、上がれない ${held}/24`);
+  // どこから、どう動いても、湖の中へ入れない
+  let wet = 0, tries = 0, off = 0, slid = 0; const inLake = (w) => { const u = w.pos.x - C.x, v = w.pos.z - C.z; return lakeAway(u, v) < .10 && !(onDock(u, v, .04) && (w.pos.y > DOCK.top - .13 || height(w.pos.x, w.pos.z) > WATER + .1)); };
+  for (let k = 0; k < 40; k++) {
+    const a = -1.7 + k / 40 * 3.6, d = LAKE.r + 1.9, u = LAKE.u + Math.cos(a) * d, v = LAKE.w + Math.sin(a) * d; if (Math.hypot(u, v) > REACH - .3) continue;
+    for (const run of [false, true]) for (const lean of [0, .7, -.7]) { const w = start(u, v, Math.atan2(u - LAKE.u, v - LAKE.w) + lean), was = { ...w.pos }; tries++; let n = 0, bad = false; go(w, 4, run, () => { if (++n % 25 === 0) w.jump(); bad ||= inLake(w); }); if (bad) wet++; if (Math.hypot(w.pos.x - was.x, w.pos.z - was.z) > .5) slid++; }
+  }
+  ok('岸から歩いても、走って跳んでも、湖に入れない', tries > 100 && wet === 0 && slid > tries * .9, `${wet} / ${tries}`);
+  for (let k = 0; k < 36; k++) for (const run of [false, true]) { const w = start(DOCK.u - s * .4, DOCK.w - c * .4, k / 18 * Math.PI, DOCK.top); let n = 0, bad = false; go(w, 3, run, () => { if (++n % 20 === 0) w.jump(); bad ||= inLake(w); }); if (bad) off++; }
+  ok('桟橋から、湖に落ちない', off === 0, `${off} / 72`);
+  const back = go(start(DOCK.u - s * 1.2, DOCK.w - c * 1.2, DOCK.turn + Math.PI), 2.2); ok('桟橋の先から、岸へもどれる', lakeAway(back.pos.x - C.x, back.pos.z - C.z) > .5, at(back));
 }
 { // 大木の入り口と、中の部屋
   const s = Math.sin(HOME.turn), c = Math.cos(HOME.turn), q = go(start(HOME.u + s * 7, HOME.w + c * 7, HOME.turn), 5);

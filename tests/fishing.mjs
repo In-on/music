@@ -4,7 +4,7 @@ import { existsSync } from 'node:fs';
 import { Angler, Bag, FISH } from '../src/angling.js';
 import { SHADES } from '../src/fish.js';
 import { random } from '../src/land.js';
-import { CLIPS, FILE, LOOP, shift, START } from '../src/splash.js';
+import { CLIPS, FILE, REEL, shift, START } from '../src/splash.js';
 import { dab, plop, reel, splash } from '../src/water.js';
 
 const ok = (name, cond, x = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, x); assert(cond, name); };
@@ -56,7 +56,8 @@ ok('図鑑の絵がある', FISH.every((f) => existsSync(new URL('../public/asse
 
 { // 録音の切り出し
   const all = Object.values(CLIPS).flat().sort((a, b) => a[0] - b[0]);
-  ok('録音のファイルがあり、切り出す所が重ならない', existsSync(new URL('../public/assets/' + FILE.split('?')[0], import.meta.url)) && all[0][0] === START && all.every(([at, long], i) => !i || at >= all[i - 1][0] + all[i - 1][1] + .14) && CLIPS.reel[0][1] >= LOOP + .2);
+  ok('録音のファイルがあり、切り出す所が重ならない', existsSync(new URL('../public/assets/' + FILE.split('?')[0], import.meta.url)) && all[0][0] === START && all.every(([at, long], i) => !i || at >= all[i - 1][0] + all[i - 1][1] + .14));
+  ok('リールの録音が、くり返す長さより長い', existsSync(new URL('../public/assets/' + REEL.file.split('?')[0], import.meta.url)) && REEL.at.wind + REEL.loop < REEL.at.run && REEL.at.run + REEL.loop < REEL.long);
   const sr = 1000, d = new Float32Array(2000); d.fill(.3, 253); ok('頭の無音のずれが分かる', Math.abs(shift(d, sr) - .05) < .002 && shift(new Float32Array(10), sr) === 0);
 }
 
