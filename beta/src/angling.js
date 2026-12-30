@@ -49,7 +49,7 @@ export class Angler {
     this.t += dt;
     const { rnd } = this;
     if (this.state === 'charge') this.power = .5 - .5 * Math.cos(this.t * 2.5); else if (this.state === 'cast' && this.t >= Angler.CAST) {
-      this.go('wait'); this.fish = Angler.choose(rnd); this.nibbles = Math.floor(rnd() * 3.4); this.nibbled = 0; this.next = between(rnd, 2.4, 5.5); this.tell('plop');
+      this.go('wait'); this.fish = Angler.choose(rnd); this.nibbles = 1 + Math.floor(rnd() * 3.4); this.nibbled = 0; this.next = between(rnd, 4.0, 7.5); this.tell('plop');
     } else if (this.state === 'wait' && this.t >= this.next) {
       if (this.nibbled < this.nibbles) { this.nibbled++; this.next = this.t + between(rnd, .55, 1.5); this.tell('nibble'); } else { this.go('bite'); this.tell('bite'); }
     } else if (this.state === 'bite' && this.t >= Angler.BITE) { this.go('idle'); this.tell('miss'); } else if (this.state === 'fight') this.fight(dt);
