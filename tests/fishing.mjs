@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
 import { Angler, Bag, FISH } from '../src/angling.js';
+import { SHADES } from '../src/fish.js';
 import { random } from '../src/land.js';
 import { CLIPS, FILE, LOOP, shift, START } from '../src/splash.js';
 import { dab, plop, reel, splash } from '../src/water.js';
@@ -57,4 +58,10 @@ ok('図鑑の絵がある', FISH.every((f) => existsSync(new URL('../public/asse
   const all = Object.values(CLIPS).flat().sort((a, b) => a[0] - b[0]);
   ok('録音のファイルがあり、切り出す所が重ならない', existsSync(new URL('../public/assets/' + FILE.split('?')[0], import.meta.url)) && all[0][0] === START && all.every(([at, long], i) => !i || at >= all[i - 1][0] + all[i - 1][1] + .14) && CLIPS.reel[0][1] >= LOOP + .2);
   const sr = 1000, d = new Float32Array(2000); d.fill(.3, 253); ok('頭の無音のずれが分かる', Math.abs(shift(d, sr) - .05) < .002 && shift(new Float32Array(10), sr) === 0);
+}
+
+{ // 魚影と、つつき方
+  ok('食いつく前に、かならずつついてくる', good.every((r) => r.heard.indexOf('nibble') >= 0 && r.heard.indexOf('nibble') < r.heard.indexOf('bite')));
+  const first = Array.from({ length: 200 }, (_, k) => { const g = new Angler(() => {}, random(k + 1)); g.press(); g.release(); while (g.state !== 'wait') g.update(1 / 60); return g.next; }); ok('投げてから、しばらくしてつつき始める', Math.min(...first) >= 4 && Math.max(...first) <= 7.5, `${Math.min(...first).toFixed(1)}〜${Math.max(...first).toFixed(1)}秒`);
+  ok('魚影の形がいくつもある', SHADES.length >= 5 && SHADES.every(([name, body, tail]) => name && Math.max(...body.map((p) => p[1])) > .35 && tail.length > 3));
 }

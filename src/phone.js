@@ -13,6 +13,7 @@ const ICONS = {
 };
 const APPS = [['bag', '持ち物'], ['book', '図鑑'], ['map', '移動'], ['sky', '時間'], ['sheet', '譜面'], ['help', '遊び方']];
 const ROD = svg('<path d="M8 40 38 8" stroke="#b98a3c" stroke-width="3" stroke-linecap="round"/><path d="m8 40 7-7.5" stroke="#5a2414" stroke-width="5" stroke-linecap="round"/><path d="M38 8c3 8 2 15 1 22" fill="none" stroke="#8a93a0" stroke-width="1.2"/><circle cx="39" cy="32" r="3.6" fill="#fff" stroke="#c9b39d" stroke-width=".6"/><path d="M35.4 32a3.6 3.6 0 0 1 7.2 0Z" fill="#d8301c"/>');
+const FISHY = svg('<path d="M6 24c6-10 20-12 29-2l7-6c-1.500 5-1.500 11 0 16l-7-6C26 36 12 34 6 24Z" fill="#4fb3c4" stroke="#1f7588" stroke-width="1.800" stroke-linejoin="round"/><circle cx="14" cy="22" r="2" fill="#17343b"/><path d="M20 18c2 4 2 8 0 12" fill="none" stroke="#1f7588" stroke-width="1.600" stroke-linecap="round"/>');
 const SPOTS = {                                                  // 行き先の絵
   piano: ['#3f7d3a', svg('<path d="M10 30h28v-9c0-6-6-4-8-9s-6-6-10-6-10 2-10 9Z" fill="#fff"/><path d="M13 30v10M35 30v10M24 30v8" stroke="#fff" stroke-width="3"/>')],
   lake: ['#2f8f9d', svg('<path d="M10 20c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3M10 28c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3M10 36c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')],
@@ -33,7 +34,7 @@ export class Phone {
       if (e.target === root) { this.close(); return; }
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.close !== undefined) this.close(); else if (b.classList.contains('home')) { if (this.app && !this.direct) this.draw(null); else this.close(); } else if (b.dataset.app) this.launch(b.dataset.app); else if (b.dataset.back !== undefined) this.draw(b.dataset.back || null);
-      else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); }
+      else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.tab) { this.tab = b.dataset.tab; this.draw('bag'); } else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); }
     });
     this.clock = () => { const d = new Date(); root.querySelector('time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   }
@@ -64,13 +65,15 @@ export class Phone {
 
   // ---------- アプリの中身 ----------
   caught() { return FISH.map((f) => [f, this.box.get(f.id)]).filter(([, r]) => r); }
+  /** 上で道具と魚を選び、下にその中身を並べる */
   bag() {
     const tile = (pic, name, about, n = '') => `<div class="item"><span class="pic">${pic}</span><b>${name}</b><small>${about}</small>${n && `<em>${n}</em>`}</div>`, fish = this.caught();
-    return `<section><h3>道具</h3><div class="tiles">${tile(ROD, '竹の釣り竿', '妄想の湖で使えます')}</div></section><section><h3>釣った魚</h3>${fish.length ? `<div class="tiles">${fish.map(([f, r]) => tile(`<img src="${ASSETS + f.image}" alt="">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)).join('')}</div>` : '<p class="none">まだありません。<br>妄想の湖で釣ってみましょう</p>'}</section>`;
+    const tab = this.tab ?? 'tool', tabs = [['tool', '道具', ROD], ['fish', '魚', FISHY]].map(([id, name, pic]) => `<button data-tab="${id}" aria-pressed="${id === tab}">${pic}${name}</button>`).join('');
+    return `<div class="tabs">${tabs}</div>${tab === 'tool' ? `<div class="tiles">${tile(ROD, '竹の釣り竿', '妄想の湖で使えます')}</div>` : fish.length ? `<div class="tiles">${fish.map(([f, r]) => tile(`<img src="${ASSETS + f.image}" alt="">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)).join('')}</div>` : '<p class="none">まだありません。<br>妄想の湖で釣ってみましょう</p>'}`;
   }
   help() {
     const rows = this.touch ? [['左側をドラッグ', '歩く・走る'], ['右側をスワイプ', '見まわす'], ['2本の指', '近づく・離れる'], ['ジャンプ', '右下のボタン']] : [['W A S D', '歩く'], ['Shift', '走る'], ['スペース', 'ジャンプ'], ['E', 'ピアノ・扉・釣り'], ['Q', 'スマホ'], ['B', '持ち物'], ['ホイール', '近づく・離れる']];
-    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」を長く押し、輪を魚の影に合わせてはなす</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>押すと印が右へ、はなすと左へ。緑に合わせている間、魚が寄ってくる</li><li>魚がはねたら、すぐ押す</li></ol></section>`;
+    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」を長く押し、好きな所ではなす</li><li>しばらく待つと、魚の影が来てウキをつんつんする</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>押すと印が右へ、はなすと左へ。緑に合わせている間、魚が寄ってくる</li><li>魚がはねたら、すぐ押す</li></ol></section>`;
   }
   map() {
     const here = this.on.here();

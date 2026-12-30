@@ -82,18 +82,38 @@ export class Trout {
   }
 }
 
-/** 水の中を泳ぐ魚の影 */
+/** 魚影の形。上から見た、丸っこい魚。[名前, 体の点(頭から尾への割合, 横幅の半分), 尾びれ, 胸びれ]。横幅 1 が、絵の縦の半分 */
+export const SHADES = [
+  ['たまご', [[.97, 0], [.93, .30], [.82, .56], [.66, .68], [.50, .60], [.36, .36], [.25, .15], [.20, .10]], [[.24, .08], [.13, .30], [.04, .40], [.07, .16], [.09, 0]], null],
+  ['しずく', [[.97, 0], [.94, .24], [.85, .45], [.71, .53], [.54, .46], [.38, .28], [.26, .12], [.21, .08]], [[.24, .07], [.14, .24], [.05, .36], [.09, .14], [.12, 0]], [.68, .46, .52, .80, .54, .40]],
+  ['ふっくら', [[.96, 0], [.94, .34], [.86, .56], [.72, .64], [.54, .60], [.38, .42], [.27, .20], [.22, .11]], [[.26, .09], [.15, .26], [.07, .30], [.04, .18], [.03, 0]], [.72, .56, .56, .94, .55, .52]],
+  ['ひらひら', [[.97, 0], [.94, .22], [.87, .37], [.75, .43], [.61, .37], [.49, .23], [.42, .13], [.38, .09]], [[.41, .08], [.27, .34], [.10, .62], [.03, .56], [.02, 0]], [.74, .38, .62, .66, .62, .32]],
+  ['まんまる', [[.95, 0], [.93, .40], [.84, .68], [.69, .82], [.52, .76], [.38, .50], [.29, .22], [.25, .11]], [[.28, .10], [.18, .26], [.10, .30], [.09, .12], [.10, 0]], [.66, .74, .52, .98, .50, .66]],
+];
+const TW = 256, TH = 160;
+/** 影の絵を、縦に並べて1枚にする。ふちは水の中のようにぼかす */
+function sheet() {
+  const cv = document.createElement('canvas'), g = cv.getContext('2d', { willReadFrequently: true }), n = SHADES.length, a = new Float32Array(TW * TH * n); cv.width = TW; cv.height = TH;
+  const out = new Uint8Array(TW * TH * n * 4), X = (x) => x * TW, Y = (y) => TH / 2 + y * TH * .42;
+  const round = (pts) => { const both = [...pts, ...pts.slice(0, -1).reverse().map(([x, y]) => [x, -y])]; if (pts.at(-1)[1]) both.splice(pts.length, 0, [pts.at(-1)[0], -pts.at(-1)[1]]); g.beginPath(); both.forEach((p, i) => { const q = both[(i + 1) % both.length], mx = X((p[0] + q[0]) / 2), my = Y((p[1] + q[1]) / 2); if (i) g.quadraticCurveTo(X(p[0]), Y(p[1]), mx, my); else g.moveTo(mx, my); }); g.quadraticCurveTo(X(both[0][0]), Y(both[0][1]), X((both[0][0] + both[1][0]) / 2), Y((both[0][1] + both[1][1]) / 2)); g.fill(); };
+  SHADES.forEach(([, body, tail, fin], k) => {
+    g.clearRect(0, 0, TW, TH); g.fillStyle = 'rgba(0,0,0,.72)'; round(tail); if (fin) for (const m of [1, -1]) { g.beginPath(); g.moveTo(X(fin[0]), Y(m * fin[1])); g.quadraticCurveTo(X((fin[0] + fin[2]) / 2 + .02), Y(m * fin[3]), X(fin[2]), Y(m * fin[3])); g.quadraticCurveTo(X(fin[2] - .03), Y(m * (fin[3] + fin[5]) / 2), X(fin[4]), Y(m * fin[5])); g.fill(); }
+    g.fillStyle = '#000'; round(body);
+    const d = g.getImageData(0, 0, TW, TH).data; let p = Float32Array.from({ length: TW * TH }, (_, i) => d[i * 4 + 3]);
+    for (let pass = 0; pass < 3; pass++) for (const [step, lim, line] of [[1, TW, TH], [TW, TH, TW]]) { const q = new Float32Array(TW * TH), R = 3; for (let l = 0; l < line; l++) { const o = l * (step === 1 ? TW : 1); let s = 0; for (let i = -R; i < lim; i++) { s += i + R < lim ? p[o + (i + R) * step] : 0; if (i - R - 1 >= 0) s -= p[o + (i - R - 1) * step]; if (i >= 0) q[o + i * step] = s / (2 * R + 1); } } p = q; }
+    a.set(p, k * TW * TH);
+  });
+  for (let i = 0; i < a.length; i++) out[i * 4 + 3] = a[i];
+  const t = new THREE.DataTexture(out, TW, TH * n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
+  return t;
+}
+/** 水の中の魚の影。頭が +x、長さ 1 */
 export function shade() {
-  const g = new THREE.PlaneGeometry(1, .46, 14, 1).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { wag: { value: 0 }, dark: { value: .4 } },
-    vertexShader: 'varying vec2 vAt; uniform float wag; void main() { vAt = uv; vec3 p = position; p.z += sin( wag + uv.x * 4.5 ) * .075 * pow( 1. - uv.x, 1.4 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1. ); }',
-    fragmentShader: `varying vec2 vAt; uniform float dark;
-      void main() {
-        float x = vAt.x, y = abs( vAt.y - .5 ) * 2., s = clamp( ( x - .14 ) / .84, 0., 1. ), w = 1.05 * pow( s, .55 ) * pow( 1. - s, .42 );
-        w = max( w, x < .24 ? .16 + .55 * pow( clamp( 1. - x / .22, 0., 1. ), 1.2 ) : 0. );
-        float a = smoothstep( w + .10, w - .16, y ) * smoothstep( .0, .05, x ) * smoothstep( 1., .96, x ); if ( a < .01 ) discard;
-        gl_FragColor = vec4( .012, .05, .055, a * dark );
-      }` }));
+  const g = new THREE.PlaneGeometry(1, TH / TW, 18, 1).rotateX(-Math.PI / 2);
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: sheet() }, shape: { value: 0 }, wag: { value: 0 }, dark: { value: .4 } },
+    vertexShader: 'varying vec2 vAt; uniform float wag; void main() { vAt = uv; vec3 p = position; p.z += sin( wag + uv.x * 4.2 ) * .085 * pow( 1. - uv.x, 1.6 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1. ); }',
+    fragmentShader: `varying vec2 vAt; uniform sampler2D map; uniform float shape, dark;
+      void main() { float a = texture2D( map, vec2( vAt.x, ( clamp( vAt.y, .01, .99 ) + shape ) / ${SHADES.length}. ) ).a; if ( a < .01 ) discard; gl_FragColor = vec4( .012, .05, .055, a * dark ); }` }));
   m.renderOrder = 2; m.frustumCulled = false;
   return m;
 }
