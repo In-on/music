@@ -1,10 +1,11 @@
 // 釣りの決まりごとと記録のテスト: node tests/fishing.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { Angler, Bag, FISH } from '../src/angling.js';
+import { Angler, Bag, FISH, levelOf, LEVELS } from '../src/angling.js';
 import { SHADES } from '../src/fish.js';
 import { random } from '../src/land.js';
-import { CLIPS, FILE, REEL, shift, START } from '../src/splash.js';
+import { LONG, pose } from '../src/boast.js';
+import { CLIPS, FILE, REEL, shift, SONG, START } from '../src/splash.js';
 import { dab, plop, reel, splash } from '../src/water.js';
 
 const ok = (name, cond, x = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, x); assert(cond, name); };
@@ -15,24 +16,30 @@ function play(seed, act) {
   return { g, heard, end: heard.at(-1), sec: i / 60 };
 }
 const many = (n, act) => Array.from({ length: n }, (_, k) => play(k + 1, act)), count = (l, e) => l.filter((r) => r.end === e).length;
-/** late 秒おくれて見て、ときどき手元がくるう人。leap は、はねたときに押すか */
-const person = (late, miss, leap = true) => { const seen = []; let slip = 0, tap = 0; return (g, rnd) => {
-  if (g.state === 'bite' && g.t > late + .15) { g.press(); return; } if (g.state !== 'fight') return;
-  seen.push([g.strain, g.zone, g.speed, g.leap]); const s = seen[Math.max(0, seen.length - 1 - Math.round(late * 60))];
-  if (rnd() < miss / 60) slip = .35; slip -= 1 / 60;
-  if (s[3] > 0) { if (leap && !g.hit && s[3] < 1 && ++tap % 14 === 0) { g.release(); g.press(); } return; }
-  g.holding = slip > 0 ? !g.holding : s[0] + s[2] * .28 < s[1];
+/** 印から wobble 秒くらいずれて押し、miss の割合で押しわすれる人 */
+const person = (wobble, miss) => { const plan = new Map(); let up = 0; return (g, rnd) => {
+  if (g.state === 'bite' && g.t > .33) { g.press(); g.release(); return; } if (g.state !== 'fight') return;
+  if (g.now) { if (g.t > up) g.release(); return; }
+  for (const n of g.notes) { if (!plan.has(n)) plan.set(n, rnd() < miss ? 1e9 : n.t + wobble * (rnd() + rnd() + rnd() - 1.5)); if (n.state === 'wait' && g.t >= plan.get(n)) { plan.set(n, 1e9); up = n.t + n.long * (rnd() < miss ? .4 : .9 + .3 * rnd()); g.press(); if (!g.now) g.release(); return; } }
 }; };
-const good = Array.from({ length: 300 }, (_, k) => play(k + 1, person(.18, .15))), slow = Array.from({ length: 300 }, (_, k) => play(k + 1, person(.30, .5, false))), took = good.map((r) => r.sec - 8).sort((a, b) => a - b);
-ok('慣れた人は、ほとんど釣れる', count(good, 'got') >= 285, `${count(good, 'got')} / 300`);
-ok('ゆっくりな人でも、半分より多く釣れる', count(slow, 'got') >= 180, `${count(slow, 'got')} / 300`);
-const fights = Array.from({ length: 200 }, (_, k) => { let n = 0; const p = person(.18, .15); play(k + 1, (g, r) => { if (g.state === 'fight') n += 1 / 60; p(g, r); }); return n; }).sort((a, b) => a - b);
-ok('引き合いの長さがちょうどいい', fights[100] > 4 && fights[100] < 11 && fights[190] < 18, `まん中 ${fights[100].toFixed(1)}秒、長くて ${fights[190].toFixed(1)}秒`);
-ok('押しっぱなしでは、釣れない', count(many(200, (g) => { if (g.state === 'bite') g.press(); if (g.state === 'fight') g.holding = true; }), 'got') === 0);
+const good = Array.from({ length: 300 }, (_, k) => play(k + 1, person(.14, .02))), slow = Array.from({ length: 300 }, (_, k) => play(k + 1, person(.36, .15)));
+ok('慣れた人は、ほとんど釣れる', count(good, 'got') >= 295, `${count(good, 'got')} / 300`);
+ok('ゆっくりな人でも、たいてい釣れる', count(slow, 'got') >= 225, `${count(slow, 'got')} / 300`);
+const fights = Array.from({ length: 200 }, (_, k) => { let n = 0; const p = person(.14, .02); play(k + 1, (g, r) => { if (g.state === 'fight') n += 1 / 60; p(g, r); }); return n; }).sort((a, b) => a - b);
+ok('引き合いの長さがちょうどいい', fights[100] > 7 && fights[100] < 14 && fights[190] < 20, `まん中 ${fights[100].toFixed(1)}秒、長くて ${fights[190].toFixed(1)}秒`);
+const mash = (hz) => many(200, (g) => { if (g.state === 'bite') { g.press(); g.release(); } if (g.state === 'fight') { g.k = (g.k ?? 0) + hz / 60; if (g.k >= 1) { g.k -= 1; g.press(); g.release(); } } });
+ok('連打しても、押しっぱなしでも、釣れない', count(mash(9), 'got') < 10 && count(mash(5), 'got') < 20 && count(many(200, (g) => { if (g.state === 'bite') g.press(); }), 'got') === 0, `${count(mash(9), 'got')}、${count(mash(5), 'got')}`);
+{ // 印の置き方
+  const all = Array.from({ length: 60 }, (_, k) => { const seen = new Set(), p = person(.14, .02); play(k + 1, (g, r) => { for (const n of g.notes) seen.add(n); p(g, r); }); return [...seen]; }), l = LEVELS[0], gaps = all.flatMap((s) => s.slice(1).map((n, i) => n.t - s[i].t - s[i].long)), holds = all.flat().filter((n) => n.long);
+  ok('印は、押し分けられる間をあけて、毎回ちがう所に出る', Math.min(...gaps) >= l.gap[0] - 1e-9 && l.gap[0] > l.good * 2 && new Set(all.map((s) => s.slice(0, 5).map((n) => n.t.toFixed(2)).join())).size === 60);
+  ok('タップと長押しがまざり、長押しは続かない', holds.length > all.flat().length * .12 && holds.length < all.flat().length * .4 && all.every((s) => !s[0].long && s.every((n, i) => !i || !n.long || !s[i - 1].long)), `${holds.length} / ${all.flat().length}`);
+  ok('印どうしが、リールの上で重ならない', all.every((s) => s.every((n, i) => s.slice(i + 1).every((m) => m.t - n.t >= l.turn * .82 || m.t - n.t - n.long > .5))));
+  ok('どの魚にも、レア度の難しさがある', FISH.every((f) => levelOf(f.id) && f.rare >= 1));
+}
 ok('食いついても引かないと、逃げられる', count(many(100, () => {}), 'miss') === 100);
 ok('引いたあと何もしないと、逃げられる', count(many(100, (g) => { if (g.state === 'bite') { g.press(); g.release(); } }), 'lost') === 100);
 ok('つついている間に上げると、逃げる', many(100, (g) => { if (g.state === 'wait' && g.nibbled) g.press(); }).every((r) => r.end === 'early' || r.end === 'miss'));
-ok('はねたときに押すと、ぐっと寄る', good.filter((r) => r.heard.includes('nice')).length > 250);
+ok('魚が逃げたり、ゆるんだり、はねたりする', good.every((r) => r.heard.includes('leap')) && good.filter((r) => r.heard.includes('flee') && r.heard.includes('slack')).length > 285, good.filter((r) => r.heard.includes('flee') && r.heard.includes('slack')).length);
 { const g = new Angler(); g.press(); let hi = 0, lo = 1; for (let i = 0; i < 300; i++) { g.update(1 / 60); hi = Math.max(hi, g.power); if (i > 80) lo = Math.min(lo, g.power); } ok('長く押すと、飛ばす強さが行ったり来たりする', hi > .98 && lo < .02 && g.state === 'charge'); }
 const cm = good.filter((r) => r.end === 'got').map((r) => r.g.fish.cm), [lo, hi] = FISH[0].cm;
 ok('大きさが幅の中で、大物はたまに出る', cm.every((c) => c >= lo && c <= hi) && cm.filter((c) => c >= FISH[0].big).length > 20 && cm.filter((c) => c >= FISH[0].big).length < 120, `${Math.min(...cm)}〜${Math.max(...cm)}cm、大物 ${cm.filter((c) => c >= FISH[0].big).length}`);
@@ -58,6 +65,7 @@ ok('図鑑の絵がある', FISH.every((f) => existsSync(new URL('../public/asse
   const all = Object.values(CLIPS).flat().sort((a, b) => a[0] - b[0]);
   ok('録音のファイルがあり、切り出す所が重ならない', existsSync(new URL('../public/assets/' + FILE.split('?')[0], import.meta.url)) && all[0][0] === START && all.every(([at, long], i) => !i || at >= all[i - 1][0] + all[i - 1][1] + .14));
   ok('リールの録音が、くり返す長さより長い', existsSync(new URL('../public/assets/' + REEL.file.split('?')[0], import.meta.url)) && REEL.at.wind + REEL.loop < REEL.at.run && REEL.at.run + REEL.loop < REEL.long);
+  ok('釣りの曲があり、くり返す長さより長い', existsSync(new URL('../public/assets/' + SONG.file.split('?')[0], import.meta.url)) && SONG.from + SONG.loop < SONG.long && SONG.level < .4);
   const sr = 1000, d = new Float32Array(2000); d.fill(.3, 253); ok('頭の無音のずれが分かる', Math.abs(shift(d, sr) - .05) < .002 && shift(new Float32Array(10), sr) === 0);
 }
 
@@ -65,4 +73,10 @@ ok('図鑑の絵がある', FISH.every((f) => existsSync(new URL('../public/asse
   ok('食いつく前に、かならずつついてくる', good.every((r) => r.heard.indexOf('nibble') >= 0 && r.heard.indexOf('nibble') < r.heard.indexOf('bite')));
   const first = Array.from({ length: 200 }, (_, k) => { const g = new Angler(() => {}, random(k + 1)); g.press(); g.release(); while (g.state !== 'wait') g.update(1 / 60); return g.next; }); ok('投げてから、しばらくしてつつき始める', Math.min(...first) >= 4 && Math.max(...first) <= 7.5, `${Math.min(...first).toFixed(1)}〜${Math.max(...first).toFixed(1)}秒`);
   ok('魚影の形がいくつもある', SHADES.length >= 5 && SHADES.every(([name, body, tail]) => name && Math.max(...body.map((p) => p[1])) > .35 && tail.length > 3));
+}
+
+{ // 魚を取り出して自慢する動き
+  const q = Array.from({ length: 301 }, (_, i) => pose(i / 300 * LONG)), step = Math.max(...q.slice(1).map((p, i) => Math.abs(p.hop - q[i].hop) + Math.abs(p.up - q[i].up)));
+  ok('魚を頭の上にかかげて、最後にしまう', q[0].size === 0 && q[0].up === 0 && q[90].up === 1 && q[150].size === 1 && q[300].size < .01 && q[300].up < .01);
+  ok('自慢の動きが、とびとびにならない', step < .16 && q.every((p) => p.hop >= 0 && p.hop < .3 && Math.abs(p.sway) <= 1), step.toFixed(3));
 }

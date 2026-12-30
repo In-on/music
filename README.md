@@ -82,7 +82,9 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 ピアノの音は Alexander Holm さんの [Salamander Grand Piano](https://github.com/Tonejs/audio/tree/master/salamander)(ヤマハC5の録音、[CC BY 3.0](https://creativecommons.org/licenses/by/3.0/))。MP3は Tone.js が配布しているものをそのまま置き、鳴らすときに頭の無音と長い余韻を切り、間の音は速さを変えて作り、残響を足している。
 
-湖の水とリールの音は、OpenGameArt にある CC0 の録音([Fisheefects](https://opengameart.org/node/87279) の splash と reel、[Object Dropping into Water](https://opengameart.org/node/44399)、[6 Short water splashes](https://opengameart.org/content/6-short-water-splashes))を、`tools/water-sounds.py` で切り出し、高い所をやわらげて `public/assets/sound/lake.mp3` にまとめたもの。リールを巻く音は `tools/reel-sounds.py` で、同じ reel の録音から歯車の音を1粒ずつ取り出して並べ直し、作った糸の音を重ねた(`public/assets/sound/reel-9.mp3`)。
+湖の水とリールの音は、OpenGameArt にある CC0 の録音([Fisheefects](https://opengameart.org/node/87279) の splash と reel、[Object Dropping into Water](https://opengameart.org/node/44399)、[6 Short water splashes](https://opengameart.org/content/6-short-water-splashes))を、`tools/water-sounds.py` で切り出し、高い所をやわらげて `public/assets/sound/lake.mp3` にまとめたもの。リールを巻く音は `tools/reel-sounds.py` で、同じ reel の録音から歯車の音を1粒ずつ取り出して並べ直し、作った糸の音を重ねた(`public/assets/sound/reel-9.mp3`)。引き合いの間に流れる曲(`public/assets/sound/chase.mp3`)は、このゲームのために書いたもので、`tools/fishing-song.py` で作る。
+
+釣りの引き合い(`src/angling.js` の決まり、`src/wheel.js` の画面)は、リールの針が印に来たら押す。印の並びは毎回でたらめで、難しさは魚のレア度(`rare`)ごとに `LEVELS` で決める(いまは簡単な1つだけ)。持ち物から魚を取り出して自慢する動きは `src/boast.js`。
 
 妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省き、3曲とも `songs.js` の `parts` で選んだ所だけをつないで1〜2分あまりに縮めている。強弱は、カノンを除いて楽譜の記号(p、f、cresc. など)の位置を `songs.js` に書き写し、間やペダルと合わせて `express.js` で付けている。カノンの楽譜には強弱の記号がない。
 

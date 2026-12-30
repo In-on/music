@@ -6,6 +6,8 @@ import { dab, plop, reel, splash } from './water.js';
 export const FILE = 'sound/lake.mp3?v=1', START = .2;      // START は1つ目が鳴り始める時刻
 /** リール(tools/reel-sounds.py)。糸と歯車の音で巻く音、糸だけの音で糸が出ていく音。どちらも2秒でつながる。at は切り出す所 */
 export const REEL = { file: 'sound/reel-9.mp3?v=1', loop: 2, at: { wind: .15, run: 2.65 }, long: 5 };
+/** 引き合いの間、小さく流れる曲(tools/fishing-song.py)。24秒でひと回り */
+export const SONG = { file: 'sound/chase.mp3?v=1', from: .2, loop: 24, long: 24.6, level: .26 };
 export const CLIPS = { splash: [[.2, 1.35], [1.7, 1.552], [3.41, 1.239]], plop: [[4.8, .95], [5.9, .95], [7.01, .95], [8.11, .95]], dab: [[9.21, .2], [9.56, .2], [9.91, .221]] };
 /** MP3は、開く環境によって頭に短い無音が付く。1つ目の鳴り始めから、そのずれ(秒)を出す */
 export const shift = (d, sr) => { let i = 0; while (i < d.length && Math.abs(d[i]) < .04) i++; return i < d.length ? Math.min(.12, Math.max(-.05, i / sr - START - .003)) : 0; };
@@ -16,7 +18,7 @@ export class Splash {
 
   /** 湖に近づいたときに、少しずつ作っておく */
   async prepare() {
-    const { ctx } = this.sound; if (!ctx || this.rate === ctx.sampleRate) return;
+    const { ctx } = this.sound; if (!ctx || this.rate === ctx.sampleRate) return; this.song();
     const sr = this.rate = ctx.sampleRate, rest = () => new Promise((ok) => setTimeout(ok, 12)), make = (long, f) => { const b = ctx.createBuffer(1, Math.floor(sr * long), sr); f(b.getChannelData(0)); return b; };
     try {
       const load = async (f) => { const r = await fetch(ASSETS + f); if (!r.ok) throw new Error(r.status); return ctx.decodeAudioData(await r.arrayBuffer()); };
@@ -27,6 +29,18 @@ export class Splash {
     } catch (e) { console.warn('水の音を読み込めないので、作った音で鳴らします', e); }
     for (const [name, [f, long, n]] of Object.entries(KINDS)) { const list = []; for (let i = 0; i < n; i++) { list.push(make(long, (d) => f(d, sr, Math.random))); await rest(); } this.bank[name] = list; }
     this.loops = { wind: make(1, (d) => reel(d, sr, Math.random)), run: make(1, (d) => reel(d, sr, Math.random, { teeth: 46, tone: 1.12, body: .45 })) };
+  }
+
+  /** 曲。始めはふわっと入り、終わりはゆっくり消える。読み込みは、湖に近づいたとき */
+  async song() {
+    const { ctx } = this.sound; if (!ctx || this.tune || this.asked) return; this.asked = true;
+    try { const r = await fetch(ASSETS + SONG.file); if (!r.ok) throw new Error(r.status); this.tune = await ctx.decodeAudioData(await r.arrayBuffer()); if (this.wants) this.music(true); } catch (e) { this.asked = false; console.warn('釣りの曲を読み込めません', e); }
+  }
+  music(on) {
+    const { ctx, out } = this.sound; this.wants = on; if (!ctx) return; const t = ctx.currentTime;
+    if (this.band && (!on || this.band.ctx !== ctx)) { const { s, g } = this.band; this.band = null; if (g.context === ctx) { g.gain.cancelScheduledValues(t); g.gain.setTargetAtTime(0, t, .35); s.stop(t + 2); } }
+    if (!on || this.band) return; if (!this.tune) { this.song(); return; }
+    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.tune; s.loop = true; s.loopStart = SONG.from; s.loopEnd = SONG.from + SONG.loop; g.gain.setValueAtTime(0, t); g.gain.setTargetAtTime(SONG.level, t, .3); s.connect(g).connect(out); s.start(t, SONG.from); this.band = { s, g, ctx };
   }
 
   play(name, level, pitch = 1, wait = 0, room = .16) {
@@ -50,13 +64,28 @@ export class Splash {
     notes.forEach((m, i) => { const t = ctx.currentTime + i * gap, hz = 440 * 2 ** ((m - 69) / 12); for (const [k, a, long] of [[1, 1, .30], [3.93, .16, .07]]) { const o = ctx.createOscillator(), g = ctx.createGain(), r = ctx.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * a, t + .008); g.gain.exponentialRampToValueAtTime(.0003, t + long); r.gain.value = .3; o.connect(g).connect(out); g.connect(r).connect(send); o.start(t); o.stop(t + long + .02); } });
   }
 
+  /** 印に合ったときの、オルゴールのようなひと粒。つながるほど高くなる。曲と合う5つの音から選ぶ */
+  ping(best, combo = 0, long = false) {
+    const { ctx, out, send } = this.sound; if (!ctx) return;
+    const row = [72, 74, 76, 79, 81, 84, 86, 88], m = row[Math.min(4, combo >> 1) + Math.floor(Math.random() * 4)], t0 = ctx.currentTime;
+    const tone = (n, wait, level, parts) => { const hz = 440 * 2 ** ((n - 69) / 12), t = t0 + wait; for (const [k, a, d] of parts) { const o = ctx.createOscillator(), g = ctx.createGain(), r = ctx.createGain(); o.frequency.value = hz * k; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(level * a, t + .003); g.gain.exponentialRampToValueAtTime(.0002, t + d); r.gain.value = .35; o.connect(g).connect(out); g.connect(r).connect(send); o.start(t); o.stop(t + d + .02); } };
+    tone(m, 0, .13, [[1, 1, .9], [2, .28, .5], [3.01, .18, .3]]); if (long) { tone(m + 7, .07, .09, [[1, 1, .9], [2, .25, .5]]); tone(m + 12, .14, .08, [[1, 1, 1.0]]); }
+    if (best) [100, 103, 108].forEach((n, i) => tone(n, .03 + .035 * i, .022, [[1, 1, .42]]));
+  }
+  /** 魚が水面であばれる「バシャバシャ」 */
+  thrash() { this.play('splash', .20 + .14 * Math.random(), 1.05 + .30 * Math.random()); if (Math.random() < .5) this.play('dab', .20, .85 + .4 * Math.random(), .05); }
+  /** 糸がゆるむ。引き出された糸が、するするとおそくなって止まる */
+  slack() {
+    const { ctx, out } = this.sound; if (!ctx || !this.loops) return; const t = ctx.currentTime, s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = this.loops.run; s.loop = true; s.playbackRate.setValueAtTime(1.05, t); s.playbackRate.exponentialRampToValueAtTime(.38, t + .62);
+    g.gain.setValueAtTime(.12, t); g.gain.linearRampToValueAtTime(.05, t + .40); g.gain.linearRampToValueAtTime(0, t + .66); s.connect(g).connect(out); s.start(t, Math.random()); s.stop(t + .7); this.play('dab', .13, .8, .30);
+  }
+  slip() { this.chime([64, 60], .05, .08); }
   plop() { this.play('plop', .62); }
   nibble() { this.play('dab', .26, 1.15); }
   bite() { this.play('plop', .75, .84); this.play('dab', .4, .9, .10); this.chime([76, 83], .10, .10); }
   splash(k = 1) { this.play('splash', .52 * k, k > 1 ? .90 : 1.02); }
   land(k = 1) { this.play('splash', .55 * k, .86); this.play('plop', .5 * k, .74, .02); }
   wade() { this.play('dab', .20, .85); }
-  snap() { const { ctx, out } = this.sound; if (!ctx) return; const t = ctx.currentTime, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'triangle'; o.frequency.setValueAtTime(420, t); o.frequency.exponentialRampToValueAtTime(95, t + .16); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.16, t + .003); g.gain.exponentialRampToValueAtTime(.0004, t + .22); o.connect(g).connect(out); o.start(t); o.stop(t + .25); this.play('dab', .35, 1.1, .05); this.chime([64, 59], .06, .14); }
   away() { this.play('plop', .4, .8); this.chime([67, 62], .06, .13); }
   nice(k = 0) { this.chime([79 + Math.min(k, 4) * 2, 84 + Math.min(k, 4) * 2], .075, .07); }
 

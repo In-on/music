@@ -10,6 +10,7 @@ import { Guide } from './guide.js';
 import { Input } from './input.js';
 import { Key } from './keys.js';
 import { Bag } from './angling.js';
+import { Boast } from './boast.js';
 import { Fishing } from './fishing.js';
 import { Phone } from './phone.js';
 import { C, DOCK, FACE, FURNITURE, GATE, HOME as TREE, LAKE, ROOM, STUMP, WATER, height, lakeAway, pathAway } from './land.js';
@@ -584,8 +585,10 @@ async function boot() {
     showPlace();
     if (!phone) input.lock();
   } });
+  const boast = new Boast({ avatar, noise: fishing.noise });
   function angle() {
     if (fishing.on || busy || contest) return;
+    boast.stop();
     input.unlock(); input.reset(); $('note').classList.remove('on');
     for (const id of ['corner', 'compose', 'tray', 'jump', 'act']) $(id).hidden = true;
     $('area').classList.remove('on');
@@ -620,6 +623,11 @@ async function boot() {
     },
     hours: () => Object.entries(HOURS).map(([id, h]) => [id, h.name]), hour: () => meadow.hour, setHour,
     compose: () => compose(),
+    take: (id) => {
+      if (busy || piano.active || fishing.on) return;
+      if (place === 'hall') { note('ここでは取り出せません。草原か、木の中の部屋で取り出してください'); return; }
+      fishing.noise.prepare(); boast.start(player, id, bag.get(id).best);
+    },
     opened: () => { input.unlock(); input.reset(); input.enabled = false; $('note').classList.remove('on'); },
     closed: () => { input.enabled = true; if (!phone) input.lock(); },
   } });
@@ -863,7 +871,7 @@ async function boot() {
       sparkle.update(dt);
     } else if (fishing.on) fishing.update(dt, camera);
     else {
-      if (out || inside) avatar.update(dt);
+      boast.update(dt); if (out || inside) { avatar.update(dt); boast.place(dt); }
       if (!started) walker.yaw = .16 * Math.sin(now / 9000);      // 始まる前は、ゆっくり見わたす
       player.apply(camera, dt);
     }

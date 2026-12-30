@@ -1,30 +1,16 @@
 import * as THREE from 'three';
 import { Angler, FISH } from './angling.js';
+import { Burst } from './burst.js';
 import { Trout, shade } from './fish.js';
 import { C, DOCK, LAKE, WATER, height, lakeAway } from './land.js';
-import { dress, halo } from './nature.js';
+import { dress } from './nature.js';
 import { Splash } from './splash.js';
+import { PINK, Wheel } from './wheel.js';
 
 const V = THREE.Vector3, UP = new V(0, 1, 0), $ = (id) => document.getElementById(id);
 const ROD = 1.62, RINGS = 15, SIDES = 7, THREAD = 18, FLIGHT = [.50, 1.15], COME = 3.0, HANG = .21;      // 竿の長さ、投げたウキが飛んでいる時間、つつき始める何秒前に魚影が現れるか、構えているときのウキと竿先の間
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const away = (x, z) => lakeAway(x - C.x, z - C.z);
-
-/** はじけ飛ぶ粒。水しぶきと、釣れたときのきらめき */
-class Burst {
-  constructor(n, o) {
-    this.g = new THREE.BufferGeometry(); this.g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3).fill(-99), 3));
-    this.mesh = new THREE.Points(this.g, new THREE.PointsMaterial({ map: halo(), transparent: true, depthWrite: false, ...o })); this.mesh.frustumCulled = false; this.mesh.renderOrder = 5; this.mesh.visible = false;
-    this.bits = Array.from({ length: n }, () => ({ life: 0 })); this.at = 0;
-  }
-  add(p, v, life) { Object.assign(this.bits[this.at++ % this.bits.length], { x: p.x, y: p.y, z: p.z, vx: v[0], vy: v[1], vz: v[2], life }); this.mesh.visible = true; }
-  update(dt, fall, floor) {
-    if (!this.mesh.visible) return;
-    const a = this.g.attributes.position; let any = false;
-    this.bits.forEach((b, i) => { if (b.life > 0) { b.life -= dt; b.vy -= fall * dt; b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt; if (b.y < floor && b.vy < 0) b.life = 0; any = true; } a.setXYZ(i, b.x ?? 0, b.life > 0 ? b.y : -99, b.z ?? 0); });
-    a.needsUpdate = true; this.mesh.visible = any;
-  }
-}
 
 /** 水面に広がる輪 */
 class Rings {
@@ -51,7 +37,7 @@ class Rings {
 export class Fishing {
   constructor({ meadow, avatar, walker, sound, bag, phone, closed }) {
     Object.assign(this, { meadow, avatar, walker, sound, bag, phone, closed });
-    this.on = false; this.noise = new Splash(sound); this.time = 0; this.game = new Angler((what, data) => this.hear(what, data));
+    this.on = false; this.noise = new Splash(sound); this.time = 0; this.game = new Angler((what, data) => this.hear(what, data)); this.wheel = new Wheel();
     const scene = this.scene = meadow.scene, lam = (o) => dress(new THREE.MeshLambertMaterial({ vertexColors: true, ...o }));
     this.rings = new Rings(16); this.drops = new Burst(70, { size: .075, color: 0xeaf6ff, opacity: .95 }); this.stars = new Burst(46, { size: .15, color: 0xffd76a, blending: THREE.AdditiveBlending, fog: false });
     // 竹の竿。根もとは糸を巻いた持ち手で、節がある
@@ -105,15 +91,15 @@ export class Fishing {
 
   say(text, kind = '') { const el = $('fishsay'); if (el.textContent !== text) el.textContent = text; el.className = kind; }
   label() {
-    const g = this.game, { state } = g, up = g.leap > 0, b = $('cast'), words = { idle: '投げる', charge: 'はなす', cast: '', wait: 'あげる', bite: '引く！', fight: up ? (g.hit ? '' : '押す！') : 'まく', land: '', show: '' }[state];
+    const g = this.game, { state } = g, b = $('cast'), words = { idle: '投げる', charge: 'はなす', cast: '', wait: 'あげる', bite: '引く！', fight: 'まく', land: '', show: '' }[state];
     if (b.textContent !== words) b.textContent = words;
-    b.hidden = state === 'show'; b.classList.toggle('off', !words); b.dataset.now = state === 'fight' && up && !g.hit ? 'leap' : state;
+    b.hidden = state === 'show'; b.classList.toggle('off', !words); b.dataset.now = state;
     $('pull').hidden = state !== 'fight'; $('power').hidden = state !== 'charge'; $('got').hidden = state !== 'show'; $('fishsay').hidden = state === 'show' || state === 'land';
     if (state === 'idle') this.say(this.told ?? (this.phone ? '「投げる」を長く押すと、遠くへ飛びます' : 'スペースキーか「投げる」を長く押すと、遠くへ飛びます'));
     else if (state === 'charge') this.say('輪の所へ飛びます。好きな所で、はなしてください');
     else if (state === 'wait') this.say(this.told ?? (this.prey ? '魚が来ました！ ウキが深くしずんだら、すぐに引いてください' : '魚が来るのを、待ちましょう'));
     else if (state === 'bite') this.say('今です！', 'hot');
-    else if (state === 'fight') this.say(up ? (g.hit ? 'いいタイミング！' : 'はねた！ 今、押して！') : g.wild ? '魚が走っています！ 緑を追いかけて' : '押すと右へ、はなすと左へ。印を緑に合わせてください', up || g.wild ? 'hot' : '');
+    else if (state === 'fight') this.say(g.hits < 3 ? '針が丸に来たら押す。青い所は、押し続ける' : '');
   }
 
   // ---------- 始める・やめる ----------
@@ -135,7 +121,7 @@ export class Fishing {
 
   leave() {
     if (!this.on) return;
-    this.on = false; this.game.reset(); this.noise.still(); this.avatar.carry = null; for (const o of this.gear) o.visible = false; this.fish.root.visible = false; $('fish').hidden = true;
+    this.on = false; this.game.reset(); this.wheel.clear(); this.noise.still(); this.noise.music(false); this.avatar.carry = null; for (const o of this.gear) o.visible = false; this.fish.root.visible = false; $('fish').hidden = true;
     const { walker: w } = this; w.yaw = this.camAz; w.pitch = -.16; w.want = 5; w.zoom = w.reach = this.camD;
     this.free(); this.closed();
   }
@@ -167,29 +153,31 @@ export class Fishing {
       }
       case 'nibble': noise.nibble(); this.dip = .32; this.rings.add(bob.x, bob.z, .30, .5); break;
       case 'bite': noise.bite(); buzz([70, 40, 70]); this.splash(bob, 14, 1); this.rings.add(bob.x, bob.z, .6, .7); this.bendV += 5; this.pop = 0; break;
-      case 'hook': noise.splash(.8); buzz(40); this.raiseV += 7; this.bendV += 7; this.splash(bob, 18, 1.3); this.hook.copy(bob); this.start.copy(bob); this.shine(data ? 'すばやい！' : ''); if (data) noise.nice(); break;
-      case 'thrash': noise.splash(.7); buzz(50); this.bendV += 4; this.splash(this.hook, 14, 1.2); this.rings.add(this.hook.x, this.hook.z, .9, .6); break;
+      case 'hook': noise.splash(.8); buzz(40); this.raiseV += 7; this.bendV += 7; this.splash(bob, 18, 1.3); this.hook.copy(bob); this.start.copy(bob); this.flap = .3; $('pull').hidden = false; this.wheel.open(); noise.music(true); if (data) { this.shine('すばやい！'); noise.nice(); } break;
+      case 'flee': noise.splash(.55); this.flap = .14; this.bendV += 4; this.splash(this.hook, 14, 1.2); this.rings.add(this.hook.x, this.hook.z, .9, .6); break;
       case 'leap': noise.splash(1.1); buzz([40, 30, 40]); this.bendV += 6; this.splash(this.hook, 30, 1.7); this.rings.add(this.hook.x, this.hook.z, 1.0, .8); this.cm = this.game.fish.cm; this.spin = Math.random() < .5 ? -1 : 1; break;
-      case 'nice': noise.nice(2); buzz(30); this.raiseV += 6; this.bendV += 8; this.shine('ナイス！'); for (let i = 0; i < 16; i++) { const a = i / 16 * Math.PI * 2; this.stars.add(this.fish.root.position, [Math.cos(a) * .9, .4 + Math.random(), Math.sin(a) * .9], .6); } break;
+      case 'slack': noise.slack(); this.bendV -= 3; break;
+      case 'hold': noise.ping(data.best, this.game.combo); buzz(15); this.bendV += 2; break;
+      case 'hit': noise.ping(data.best, data.combo, !!data.n.long); buzz(data.best ? 25 : 12); this.raiseV += 1.6; this.bendV += 2.5; this.wheel.hit(this.game.dial(data.n.long ? Math.min(this.game.t, data.n.t + data.n.long) : data.n.t), { best: data.best, combo: data.combo, long: !!data.n.long }); break;
+      case 'slip': noise.slip(); this.wheel.slip(); break;
+      case 'stray': noise.play('dab', .10, 1.3); break;
       case 'fell': noise.land(.8); this.splash(this.hook, 26, 1.5); this.rings.add(this.hook.x, this.hook.z, 1.2, .8); this.rings.add(this.hook.x, this.hook.z, .8, .5, .14); break;
-      case 'combo': noise.nice(data - 1); this.shine(`いい調子 ×${data}`); break;
-      case 'snap': noise.snap(); this.raiseV += 6; this.bendV -= 12; end('糸が切れてしまいました。印が右のはしへ行く前に、はなしましょう'); break;
-      case 'lost': noise.away(); end('逃げられました。印を緑に合わせている間、魚が寄ってきます'); break;
+      case 'lost': noise.away(); noise.music(false); end('逃げられました。針が丸に重なったときに押すと、魚が寄ってきます'); break;
       case 'miss': noise.away(); end('逃げられました。ウキが深くしずんだら、すぐに引いてください'); break;
       case 'early': noise.nibble(); end('少し早かったようです。つついているだけの間は、待ちましょう'); break;
       case 'reel': noise.nibble(); this.told = 'ウキをあげました。もう一度投げられます'; this.free(); break;
       case 'up':
-        noise.land(1.1); buzz(80); this.splash(this.hook, 34, 1.9); this.rings.add(this.hook.x, this.hook.z, 1.2, .8); this.rings.add(this.hook.x, this.hook.z, .8, .6, .12);
+        noise.music(false); this.wheel.win(this.game.perfect ? 'フルコンボ！' : 'つれた！'); noise.land(1.1); buzz(80); this.splash(this.hook, 34, 1.9); this.rings.add(this.hook.x, this.hook.z, 1.2, .8); this.rings.add(this.hook.x, this.hook.z, .8, .6, .12);
         this.fish.root.visible = true; this.float.visible = this.line.visible = false; this.cm = this.game.fish.cm; this.shadow.show = 0; this.free(); break;
       case 'got': this.got(data); break;
     }
     this.label();
   }
   /** ほめる言葉を、ぽんと出す */
-  shine(text) { const el = $('praise'); el.textContent = text; el.classList.remove('on'); void el.offsetWidth; if (text) el.classList.add('on'); }
+  shine(text) { if (text) { this.wheel.size(); this.wheel.say(text, { pal: PINK }); } }
 
   got(f) {
-    const kind = FISH.find((k) => k.id === f.id), { first, record } = this.bag.add(f), big = f.cm >= kind.big, tag = first ? '初めて釣った！ 図鑑にのりました' : record ? '最高記録！' : big ? '大物！' : this.game.perfect ? '完ぺき！ 一度も緑を外しませんでした' : '';
+    const kind = FISH.find((k) => k.id === f.id), { first, record } = this.bag.add(f), big = f.cm >= kind.big, tag = first ? '初めて釣った！ 図鑑にのりました' : record ? '最高記録！' : big ? '大物！' : this.game.perfect ? 'フルコンボ！ 一度も外しませんでした' : '';
     this.caught?.(first);
     this.noise.got(big || first || record);
     for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, v = 1.1 + Math.random() * 1.1; this.stars.add(this.fish.root.position, [Math.cos(a) * v, .5 + Math.random() * 1.6, Math.sin(a) * v], .7 + Math.random() * .6); }
@@ -252,21 +240,24 @@ export class Fishing {
     const k = clamp(this.raise, 0, 1.45), len = (this.cm ?? 30) / 100 * 1.35 / .644, reach = clamp(len * .26, .14, .24);
     avatar.carry = held ? { L: [reach + .06, .655, .72], R: [-reach - .06, .655, .72], lean: -.07, nod: -.04 } : { R: [-.20 - .06 * k, .54 + .26 * k, .70 - .34 * Math.max(0, k - .55)], L: [.13, .46 + .22 * k, .70 - .30 * Math.max(0, k - .55)], lean: state === 'fight' ? -.08 - .10 * game.strain + (game.wild ? .03 * Math.sin(this.time * 38) : 0) : .03 - .10 * clamp(k - .6, 0, 1), nod: state === 'wait' ? .10 : 0 };
     // リールを巻く。左手が取っ手を回す
-    const fight = state === 'fight', wind = fight && !(game.leap > 0) && game.holding ? .55 + .45 * (game.good ? 1 : 0) : 0, run = fight && !(game.leap > 0) && !game.holding && game.wild ? .8 : state === 'cast' && t > FLIGHT[0] ? 1 : 0;
+    const fight = state === 'fight', wind = fight ? (game.now ? 1 : game.wind > 0 ? .75 : 0) : 0, run = fight && !(game.leap > 0) && !wind && game.wild ? .8 : state === 'cast' && t > FLIGHT[0] ? 1 : 0;
     this.whirl += ((wind ? 17 : run ? -12 : 0) - this.whirl) * (1 - Math.exp(-dt * 12)); this.wound += this.whirl * dt; this.noise.reel(wind, run);
+    // 逃げている間は、水面でバシャバシャ。落ち着くと、ときどき小さく水音がする
+    if (fight && !(game.leap > 0)) { this.flap -= dt; if (this.flap < 0) { this.flap = game.wild ? .13 + .13 * Math.random() : .9 + .9 * Math.random(); if (game.wild) this.noise.thrash(); else this.noise.play('dab', .10, .9 + .3 * Math.random()); } }
     if (!held && avatar.carry.L && (fight || state === 'wait')) { avatar.carry.L[1] += .035 * Math.sin(-this.wound); avatar.carry.L[2] += .035 * Math.cos(this.wound); }
     avatar.update(dt);
     this.pole(dt, camera, held); if (held || state === 'land') this.lift(dt, t, state); else if (fight) this.jump(dt);
     if (fight) {
-      const up = game.leap > 0; if (up !== this.wasUp || game.hit !== this.wasHit) { this.wasUp = up; this.wasHit = game.hit; this.label(); }
+      if (game.hits !== this.wasHits) { this.wasHits = game.hits; this.label(); }
       $('pulled').style.transform = `scaleX(${clamp(game.pull)})`; $('swimmer').style.left = `${clamp(game.pull) * 100}%`;
-      const z = $('zone'), r = game.room; z.style.left = `${clamp(game.zone - r) * 100}%`; z.style.width = `${(clamp(game.zone + r) - clamp(game.zone - r)) * 100}%`; z.classList.toggle('good', game.good && !up); $('strain').style.left = `${clamp(game.strain) * 100}%`; $('tension').classList.toggle('danger', game.over > .05); $('pull').classList.toggle('up', up);
     }
     // ねらい
     this.spot.visible = state === 'charge'; if (state === 'charge') { this.aim(); this.spot.position.set(this.land.x, WATER + .02, this.land.z); this.spot.scale.setScalar(1 + .08 * Math.sin(this.time * 9)); $('powered').style.transform = `scaleX(${game.power})`; }
     // 食いついた合図
     this.mark.visible = state === 'bite'; if (state === 'bite') { this.pop = Math.min(1, (this.pop ?? 0) + dt * 6); const s = .55 * (1 + .5 * Math.sin(this.pop * Math.PI)); this.mark.scale.set(s, s, 1); this.mark.position.set(w.pos.x, w.pos.y + 1.42 + .03 * Math.sin(this.time * 20), w.pos.z); }
     this.shoot(dt, camera, held);
+    let line = null; if (fight) { camera.updateMatrixWorld(); const { W, H } = this.wheel, a = this.look.copy(this.bob).project(camera), q = [(a.x + 1) / 2 * W, (1 - a.y) / 2 * H], b = a.copy(this.tip).project(camera); line = [...q, (b.x + 1) / 2 * W, (1 - b.y) / 2 * H]; }
+    this.wheel.update(dt, game, line);
   }
 
   /** 竿・糸・ウキ */
@@ -292,7 +283,7 @@ export class Fishing {
       const g = this.game, near = new V(w.pos.x, WATER, w.pos.z).addScaledVector(f, .95), run = g.wild ? .70 : .30, a = this.time * (g.wild ? 3.6 : 1.5), x = new V().lerpVectors(this.land, near, clamp((g.pull - .1) * .95)).addScaledVector(right, Math.sin(a) * run).addScaledVector(f, Math.cos(a * 1.3) * run * .4);
       for (let q = 0; q < 12 && away(x.x, x.z) > -.35; q++) { x.x += (C.x + LAKE.u - x.x) * .08; x.z += (C.z + LAKE.w - x.z) * .08; }
       this.hook.lerp(x, 1 - Math.exp(-dt * 6)); this.hook.y = WATER; if (g.leap > 0) bob.copy(this.fish.root.position); else bob.set(this.hook.x, WATER - .05 + .03 * Math.sin(this.time * 22), this.hook.z);
-      this.foam = (this.foam ?? 0) - dt; if (this.foam < 0 && !(g.leap > 0)) { this.foam = g.wild ? .11 : .30; this.rings.add(bob.x, bob.z, g.wild ? .55 : .36, g.wild ? .55 : .34); if (g.wild) { this.splash(bob, 5, 1 + Math.random() * .5); if (Math.random() < .12) this.noise.splash(.3); } }
+      this.foam = (this.foam ?? 0) - dt; if (this.foam < 0 && !(g.leap > 0)) { this.foam = g.wild ? .11 : .30; this.rings.add(bob.x, bob.z, g.wild ? .55 : .36, g.wild ? .55 : .34); if (g.wild) { this.splash(bob, 5, 1 + Math.random() * .5); } }
     }
     this.float.position.copy(bob); const tilt = state === 'wait' ? .16 : 0; this.float.rotation.set(tilt * Math.sin(this.time * 1.7), 0, tilt * Math.cos(this.time * 1.3)); this.float.visible = bob.y > WATER - .12 && !(state === 'fight' && this.game.leap > 0);
     // 糸。どこから見ても同じ細さに見えるようにする
