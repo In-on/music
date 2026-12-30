@@ -20,7 +20,7 @@ const between = (r, a, b) => a + (b - a) * r(), clamp = (x, a = 0, b = 1) => Mat
 
 /** 釣りの流れ。idle 構え → charge ねらう → cast 投げる → wait 待つ → bite 食いついた → fight 引き合い → land 釣り上げ → show 見せる */
 export class Angler {
-  static CAST = 1.15; static BITE = 1.2; static LAND = .95; static LEAP = 1.15; static FULL = .62;
+  static CAST = .86; static BITE = 1.2; static LAND = .95; static LEAP = 1.15; static FULL = .62;
   constructor(tell = () => {}, rnd = Math.random) { this.tell = tell; this.rnd = rnd; this.reset(); }
 
   reset() { this.go('idle'); this.power = 0; this.pull = 0; this.strain = 0; this.wild = false; this.fish = null; this.holding = false; this.leap = 0; this.combo = 0; this.notes = []; this.now = null; this.wind = 0; }
