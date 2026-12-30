@@ -876,7 +876,7 @@ async function boot() {
       player.apply(camera, dt);
     }
     if (out) { fishing.water(dt); meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); renderer.render(meadow.scene, camera); return; }
-    if (inside) { den.update(dt, nook); renderer.render(den.scene, camera); return; }
+    if (inside) { den.update(dt, nook, camera); renderer.render(den.scene, camera); return; }
     world.cull(camera.position, door.t === 0);
     renderer.render(scene, camera);
   }
