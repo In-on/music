@@ -284,11 +284,13 @@ export class Meadow {
     this.boxes = layout.colliders.filter((b) => b.x1 > BENCH_EDGE - .8 && b.x0 < 1.4 && b.z0 > -8.2 && b.z1 < -6 && b.y0 < 2 && b.y1 < 3).map((b) => { const f = (v, c) => c + (v - c) * GRAND; return { ...b, x0: f(b.x0, C.x), x1: f(b.x1, C.x), z0: f(b.z0, C.z), z1: f(b.z1, C.z), y1: f(b.y1, TOP) }; });
   }
 
-  /** 譜面台に開いて置く楽譜。譜面台の面をさぐって、その手前に立てかける */
+  /** 譜面台に開いて置く楽譜。板の傾きと、下の受け皿の高さをさぐって、受け皿の上に立てかける */
   pages(piano) {
     piano.updateMatrixWorld(true);
-    const ray = new THREE.Raycaster(), hit = (y) => { ray.set(new V(-1.05, y, C.z), new V(1, 0, 0)); return ray.intersectObject(piano, true)[0]?.point.x; }, a = hit(1.50), b = hit(1.60);
+    const ray = new THREE.Raycaster(), hit = (y) => { ray.set(new V(-1.05, y, C.z), new V(1, 0, 0)); return ray.intersectObject(piano, true)[0]?.point.x; }, a = hit(1.58), b = hit(1.68);      // 1.54 より下は受け皿なので、板の所で測る
     if (a === undefined || b === undefined || Math.abs(a - b) > .1) return;
+    const tilt = Math.atan2(b - a, .10), face = (y) => a + (y - 1.58) * (b - a) / .10;
+    ray.set(new V(face(1.53) - .02, 1.62, C.z), new V(0, -1, 0)); const shelf = ray.intersectObject(piano, true)[0]?.point.y ?? 1.53;
     const cv = document.createElement('canvas'), g = cv.getContext('2d'), rnd = random(12); cv.width = 512; cv.height = 360;
     g.fillStyle = '#f7f1e1'; g.fillRect(0, 0, 512, 360); g.strokeStyle = g.fillStyle = '#4a4038'; g.lineWidth = 1;
     for (const px of [22, 276]) for (let s = 0; s < 6; s++) {
@@ -297,11 +299,11 @@ export class Meadow {
       for (let n = 0; n < 11; n++) { const x = px + 18 + n * 18 + rnd() * 5, q = y + Math.floor(rnd() * 9) * 3; g.beginPath(); g.ellipse(x, q, 4, 3, -.3, 0, 7); g.fill(); g.beginPath(); g.moveTo(x + 3.6, q); g.lineTo(x + 3.6, q - 19); g.stroke(); }
     }
     const t = new THREE.CanvasTexture(cv); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
-    const n = 16, geo = new THREE.PlaneGeometry(.42, .27, n, 1), p = geo.attributes.position;
-    for (let i = 0; i < p.count; i++) { const u = Math.abs(p.getX(i)) / .21; p.setZ(i, .004 + .022 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u * .4)); }
+    const n = 16, geo = new THREE.PlaneGeometry(.38, .244, n, 1).translate(0, .122, 0), p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) { const u = Math.abs(p.getX(i)) / .19; p.setZ(i, .004 + .022 * Math.sin(Math.min(1, u * 1.15) * Math.PI) * (1 - u * .4)); }
     geo.computeVertexNormals();
-    const o = new THREE.Mesh(geo, dress(new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide }))), tilt = Math.atan2(b - a, .10);
-    o.rotation.set(0, -Math.PI / 2, 0); o.rotateX(-tilt); o.position.set((a + b) / 2 - .006, 1.555, C.z); o.castShadow = true; this.stand.add(o);
+    const o = new THREE.Mesh(geo, dress(new THREE.MeshStandardMaterial({ map: t, roughness: .85, side: THREE.DoubleSide })));
+    o.rotation.set(0, -Math.PI / 2, 0); o.rotateX(-tilt); o.position.set(face(shelf) - .003, shelf + .003, C.z); o.castShadow = true; this.stand.add(o);
   }
 
   lights() {
