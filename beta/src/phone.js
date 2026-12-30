@@ -1,7 +1,7 @@
 import { FISH } from './angling.js';
 import { ASSETS } from './site.js';
 
-// 下の真ん中から開くスマホ。アプリを選ぶと、横向きになって画面いっぱいに広がる
+// 右端の真ん中から開くスマホ。アプリを選ぶと、横向きになって画面いっぱいに広がる
 const svg = (body, box = 48) => `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true">${body}</svg>`;
 const ICONS = {
   bag: svg('<path d="M20 11V9.5a4 4 0 0 1 8 0V11" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12 22a12 12 0 0 1 24 0v15a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4Z" fill="#fff"/><path d="M8.5 27.5v8M39.5 27.5v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M17 21h14" stroke="#d98032" stroke-width="2.4" stroke-linecap="round"/><rect x="16.5" y="27" width="15" height="9.5" rx="3" fill="none" stroke="#d98032" stroke-width="2.4"/><path d="M24 27v4" stroke="#d98032" stroke-width="2.4" stroke-linecap="round"/>'),
