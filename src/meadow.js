@@ -19,6 +19,12 @@ export class Meadow {
     this.scene = new THREE.Scene();
     this.scene.fog = new THREE.FogExp2(0xffffff, .008);
     this.time = 0;
+    /** 初めて映す物の、色の計算と画像を先に用意する。見えないほど小さくして1度だけ描き、映した瞬間に止まらないようにする */
+    this.warm = async (o) => {
+      await renderer.compileAsync(o, new THREE.PerspectiveCamera(), this.scene).catch(() => {});
+      const box = new THREE.Group(), frame = () => new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 200); });
+      o.traverse((c) => { c.frustumCulled = false; }); box.scale.setScalar(1e-4); box.position.set(C.x, 3, C.z); box.add(o); this.scene.add(box); await frame(); await frame(); this.scene.remove(box); box.remove(o);
+    };
     this.far = new THREE.Group(); this.near = new THREE.Group(); this.scene.add(this.far, this.near);     // far は、遠くの景色を写すときだけ見せる
     this.distance = new Distance(renderer, this.hi ? 1024 : 640); this.scene.add(this.distance.mesh);
   }

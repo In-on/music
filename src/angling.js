@@ -4,6 +4,71 @@
 export const FISH = [
   { id: 'trout', name: 'ニジマス', rare: 1, cm: [18, 52], big: 42, image: 'fish/trout.webp?v=1', place: '妄想の湖',
     text: '体の横の、虹のような赤い帯が目印。きれいで冷たい水が好き。海へ下って、大きく育って帰ってくるものもいる。' },
+  // ここから下は Fish Kit の魚(shoal.js)。id は、模型の名前と同じ
+  { id: 'neontetra', name: 'ネオンテトラ', rare: 1, cm: [3, 4], big: 3.7, image: 'fish/kit/neontetra.webp', place: '妄想の湖',
+    text: '青く光る線と、おなかの赤が目印。暗い水の中でもよく目立ち、仲間とはぐれないのに役立つといわれる。アマゾンの生まれ。' },
+  { id: 'penguintetra', name: 'ペンギンテトラ', rare: 1, cm: [5, 6], big: 5.7, image: 'fish/kit/penguintetra.webp', place: '妄想の湖',
+    text: '体の横から尾びれの下まで、黒い線が続く。頭を少し上げて、ななめに泳ぐのがくせ。' },
+  { id: 'congotetra', name: 'コンゴテトラ', rare: 1, cm: [7, 8], big: 7.7, image: 'fish/kit/congotetra.webp', place: '妄想の湖',
+    text: 'アフリカのコンゴ川の生まれ。うろこが虹色に光り、オスは尾びれの先が長くのびる。' },
+  { id: 'glowlight', name: 'グローライトテトラ', rare: 1, cm: [3, 4], big: 3.7, image: 'fish/kit/glowlight.webp', place: '妄想の湖',
+    text: '体の横に、灯りのようなオレンジ色の線が通る。おとなしく、群れで泳ぐのが好き。' },
+  { id: 'piranha', name: 'ピラニア', rare: 1, cm: [20, 30], big: 27, image: 'fish/kit/piranha.webp', place: '妄想の湖',
+    text: 'するどい歯で知られる、赤いおなかの魚。本当は臆病で、群れになって身を守っている。' },
+  { id: 'wakin', name: '金魚', rare: 1, cm: [12, 20], big: 17.6, image: 'fish/kit/wakin.webp', place: '妄想の湖',
+    text: 'いちばんなじみのある金魚で、和金ともよばれる。先祖はフナ。じょうぶで、およぐのも速い。' },
+  { id: 'comet', name: 'コメット', rare: 1, cm: [15, 20], big: 18.5, image: 'fish/kit/comet.webp', place: '妄想の湖',
+    text: '長くのびた尾びれが、ほうき星のよう。琉金の中からアメリカで生まれた、泳ぎの速い金魚。' },
+  { id: 'ryukin', name: '琉金', rare: 1, cm: [12, 18], big: 16.2, image: 'fish/kit/ryukin.webp', place: '妄想の湖',
+    text: '丸い体と、ひらひらの長い尾びれ。むかし、琉球を通って日本に来たので、この名前。' },
+  { id: 'oranda', name: 'オランダシシガシラ', rare: 1, cm: [14, 18], big: 16.8, image: 'fish/kit/oranda.webp', place: '妄想の湖',
+    text: '頭に、獅子のたてがみのようなこぶが育つ。名前にオランダとあるけれど、生まれは中国といわれる。' },
+  { id: 'ranchu', name: 'ランチュウ', rare: 1, cm: [10, 15], big: 13.5, image: 'fish/kit/ranchu.webp', place: '妄想の湖',
+    text: '背びれがなく、ころんと丸い体。金魚の王様ともよばれ、上からながめて楽しむ。' },
+  { id: 'kakurekumanomi', name: 'カクレクマノミ', rare: 1, cm: [7, 10], big: 9.1, image: 'fish/kit/kakurekumanomi.webp', place: '妄想の湖',
+    text: 'オレンジに白い帯が3本。毒のあるイソギンチャクの中を、すみかにしてくらす。' },
+  { id: 'debasuzume', name: 'デバスズメダイ', rare: 1, cm: [6, 8], big: 7.4, image: 'fish/kit/debasuzume.webp', place: '妄想の湖',
+    text: '青緑にかがやく小さな魚。枝のようなサンゴのまわりに群れ、おどろくと一度にかくれる。' },
+  { id: 'hatatate', name: 'ハタタテハゼ', rare: 1, cm: [6, 8], big: 7.4, image: 'fish/kit/hatatate.webp', place: '妄想の湖',
+    text: '背びれの先が、旗のように長くのびる。海の底の近くにふわふわ浮かび、あぶないと穴へ逃げこむ。' },
+  { id: 'rurisuzume', name: 'ルリスズメダイ', rare: 1, cm: [5, 8], big: 7.1, image: 'fish/kit/rurisuzume.webp', place: '妄想の湖',
+    text: '目のさめるような青い魚。色素ではなく、光のはね返り方で青く見えている。' },
+  { id: 'royalgramma', name: 'ロイヤルグラマ', rare: 1, cm: [6, 8], big: 7.4, image: 'fish/kit/royalgramma.webp', place: '妄想の湖',
+    text: '前は紫、うしろは黄色。カリブ海の岩かげで、おなかを岩に向けて、さかさまに泳ぐこともある。' },
+  { id: 'akanehanagoi', name: 'アカネハナゴイ', rare: 1, cm: [8, 10], big: 9.4, image: 'fish/kit/akanehanagoi.webp', place: '妄想の湖',
+    text: '夕焼けのような色の魚。生まれたときはメスで、群れの中の1匹がオスに変わる。' },
+  { id: 'tatejima', name: 'タテジマキンチャクダイ', rare: 1, cm: [25, 40], big: 35.5, image: 'fish/kit/tatejima.webp', place: '妄想の湖',
+    text: '黄色と青のしまもようが美しい。子どものころは、うずまきもようで、まるで別の魚に見える。' },
+  { id: 'togecho', name: 'トゲチョウチョウウオ', rare: 1, cm: [15, 20], big: 18.5, image: 'fish/kit/togecho.webp', place: '妄想の湖',
+    text: '背びれのうしろが、糸のように長くのびる。大人になると、2匹でよりそって泳ぐことが多い。' },
+  { id: 'nanyouhagi', name: 'ナンヨウハギ', rare: 1, cm: [20, 30], big: 27, image: 'fish/kit/nanyouhagi.webp', place: '妄想の湖',
+    text: 'あざやかな青に、黄色い尾びれ。尾のつけねに、身を守るするどいトゲをかくしている。' },
+  { id: 'mongara', name: 'モンガラカワハギ', rare: 1, cm: [25, 35], big: 32, image: 'fish/kit/mongara.webp', place: '妄想の湖',
+    text: 'おなかに大きな白い水玉もよう。じょうぶな歯で、貝やウニもかみくだく。' },
+  { id: 'mebaru', name: 'メバル', rare: 1, cm: [17, 33], big: 28.2, image: 'fish/kit/mebaru.webp', place: '妄想の湖',
+    text: '大きな目が名前のもと。春を告げる魚ともよばれ、岩場で少し上を向いて、えさを待つ。' },
+  { id: 'seabass', name: 'スズキ', rare: 1, cm: [50, 95], big: 81.5, image: 'fish/kit/seabass.webp', place: '妄想の湖',
+    text: '大きくなるにつれて、セイゴ、フッコ、スズキと名前が変わる。川をのぼってくることもある。' },
+  { id: 'nodoguro', name: 'ノドグロ', rare: 1, cm: [20, 35], big: 30.5, image: 'fish/kit/nodoguro.webp', place: '妄想の湖',
+    text: '口の奥が黒いので、この名前。本当の名前はアカムツ。あぶらがのった高級魚。' },
+  { id: 'madai', name: 'マダイ', rare: 1, cm: [28, 90], big: 71.4, image: 'fish/kit/madai.webp', place: '妄想の湖',
+    text: 'お祝いの席でおなじみの、桜色の魚。エビやカニを食べることで、体が赤くなる。' },
+  { id: 'kurodai', name: 'クロダイ', rare: 1, cm: [28, 65], big: 53.9, image: 'fish/kit/kurodai.webp', place: '妄想の湖',
+    text: 'チヌともよばれる。用心深いけれど食いしんぼうで、貝やカニ、海そうまで食べる。' },
+  { id: 'kinmedai', name: 'キンメダイ', rare: 1, cm: [25, 40], big: 35.5, image: 'fish/kit/kinmedai.webp', place: '妄想の湖',
+    text: '深い海にすみ、大きな目が金色に光る。わずかな光でも、よく見える目をしている。' },
+  { id: 'shimaaji', name: 'シマアジ', rare: 1, cm: [30, 50], big: 44, image: 'fish/kit/shimaaji.webp', place: '妄想の湖',
+    text: '体の横の黄色い線が目印。口がやわらかく、釣るとちぎれやすいので、釣り人泣かせの魚。' },
+  { id: 'saba', name: 'サバ', rare: 1, cm: [20, 40], big: 34, image: 'fish/kit/saba.webp', place: '妄想の湖',
+    text: '背中の波のようなもようは、水面のゆらめきにまぎれるため。いつも泳ぎ続けている。' },
+  { id: 'buri', name: 'ブリ', rare: 1, cm: [40, 100], big: 82, image: 'fish/kit/buri.webp', place: '妄想の湖',
+    text: 'ワカシ、イナダ、ワラサ、ブリと、名前が変わる出世魚。冬は、あぶらがのっておいしい。' },
+  { id: 'kuromaguro', name: 'クロマグロ', rare: 1, cm: [70, 90], big: 84, image: 'fish/kit/kuromaguro.webp', place: '妄想の湖',
+    text: '海を何千キロも旅する、泳ぎの名人。止まると息ができないので、ねむる間も泳ぐ。' },
+  { id: 'tatsunootoshigo', name: 'タツノオトシゴ', rare: 1, cm: [7, 10], big: 9.1, image: 'fish/kit/tatsunootoshigo.webp', place: '妄想の湖',
+    text: 'これでも魚のなかま。海そうに尾を巻きつけてくらす。オスがおなかの袋で、卵を育てる。' },
+  { id: 'kusafugu', name: 'フグ', rare: 1, cm: [10, 15], big: 13.5, image: 'fish/kit/kusafugu.webp', place: '妄想の湖',
+    text: 'あぶないと水をのんで、まんまるにふくらむ。これはクサフグで、毒があるので食べられない。' },
 ];
 
 /** レア度ごとの、引き合いの難しさ。1つ目がいちばん簡単。レアな魚を足すときに、続きを書き足す。時間は秒
@@ -25,7 +90,8 @@ export class Angler {
   static CAST = .86; static BITE = 1.2; static LAND = .95; static LEAP = 1.15; static FULL = .62;
   constructor(tell = () => {}, rnd = Math.random) { this.tell = tell; this.rnd = rnd; this.reset(); }
 
-  reset() { this.go('idle'); this.power = 0; this.pull = 0; this.strain = 0; this.wild = false; this.fish = null; this.holding = false; this.leap = 0; this.combo = 0; this.notes = []; this.now = null; this.wind = 0; }
+  /** late: 魚の姿がまだ読み込めていない。その間は食いつかず、つつき始めるのを待つ */
+  reset() { this.go('idle'); this.late = false; this.power = 0; this.pull = 0; this.strain = 0; this.wild = false; this.fish = null; this.holding = false; this.leap = 0; this.combo = 0; this.notes = []; this.now = null; this.wind = 0; }
   go(state) { this.state = state; this.t = 0; }
 
   press() {
@@ -47,8 +113,8 @@ export class Angler {
   /** 釣った魚を見終わって、もう一度かまえる */
   again() { if (this.state === 'show') this.reset(); }
 
-  static choose(rnd = Math.random) {
-    const kind = FISH[Math.floor(rnd() * FISH.length)], [a, b] = kind.cm;
+  static choose(rnd = Math.random, id = null) {
+    const kind = FISH.find((k) => k.id === id) ?? FISH[Math.floor(rnd() * FISH.length)], [a, b] = kind.cm;
     return { id: kind.id, cm: Math.round((a + (b - a) * rnd() ** 1.6) * 10) / 10 };
   }
   /** 大きさ 0〜1 */
@@ -59,6 +125,7 @@ export class Angler {
     if (this.state === 'charge') this.power = .5 - .5 * Math.cos(this.t * 2.5); else if (this.state === 'cast' && this.t >= Angler.CAST) {
       this.go('wait'); this.fish = Angler.choose(rnd); this.nibbles = 1 + Math.floor(rnd() * 3.4); this.nibbled = 0; this.next = between(rnd, 4.0, 7.5); this.tell('plop');
     } else if (this.state === 'wait' && this.t >= this.next) {
+      if (this.late && !this.nibbled) { this.next = this.t + .4; return; }
       if (this.nibbled < this.nibbles) { this.nibbled++; this.next = this.t + between(rnd, .55, 1.5); this.tell('nibble'); } else { this.go('bite'); this.tell('bite'); }
     } else if (this.state === 'bite' && this.t >= Angler.BITE) { this.go('idle'); this.tell('miss'); } else if (this.state === 'fight') this.fight(dt);
     else if (this.state === 'land' && this.t >= Angler.LAND) { this.go('show'); this.tell('got', this.fish); }

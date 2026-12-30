@@ -53,8 +53,11 @@ ok('引いたあと何もしないと、逃げられる', count(many(100, (g) =>
 ok('つついている間に上げると、逃げる', many(100, (g) => { if (g.state === 'wait' && g.nibbled) g.press(); }).every((r) => r.end === 'early' || r.end === 'miss'));
 ok('魚が逃げたり、ゆるんだり、はねたりする', good.every((r) => r.heard.includes('leap')) && good.filter((r) => r.heard.includes('flee') && r.heard.includes('slack')).length > 285, good.filter((r) => r.heard.includes('flee') && r.heard.includes('slack')).length);
 { const g = new Angler(); g.press(); let hi = 0, lo = 1; for (let i = 0; i < 300; i++) { g.update(1 / 60); hi = Math.max(hi, g.power); if (i > 80) lo = Math.min(lo, g.power); } ok('長く押すと、飛ばす強さが行ったり来たりする', hi > .98 && lo < .02 && g.state === 'charge'); }
-const cm = good.filter((r) => r.end === 'got').map((r) => r.g.fish.cm), [lo, hi] = FISH[0].cm;
-ok('大きさが幅の中で、大物はたまに出る', cm.every((c) => c >= lo && c <= hi) && cm.filter((c) => c >= FISH[0].big).length > 20 && cm.filter((c) => c >= FISH[0].big).length < 120, `${Math.min(...cm)}〜${Math.max(...cm)}cm、大物 ${cm.filter((c) => c >= FISH[0].big).length}`);
+const got = good.filter((r) => r.end === 'got').map((r) => r.g.fish), kindOf = (f) => FISH.find((k) => k.id === f.id), bigs = got.filter((f) => f.cm >= kindOf(f).big).length;
+ok('いろいろな種類が釣れる', new Set(got.map((f) => f.id)).size >= FISH.length - 2 && new Set(FISH.map((f) => f.id)).size === FISH.length && new Set(FISH.map((f) => f.name)).size === FISH.length, `${new Set(got.map((f) => f.id)).size} / ${FISH.length} 種類`);
+ok('魚の模型がある', FISH.slice(1).every((f) => existsSync(new URL(`../public/assets/fish/kit/${f.id === 'seabass' ? 'suzuki' : f.id}.glb`, import.meta.url))));
+{ const g = new Angler(() => {}, random(4)); g.press(); g.release(); while (g.state !== 'wait') g.update(1 / 60); g.late = true; for (let i = 0; i < 60 * 14; i++) g.update(1 / 60); const held = g.state === 'wait' && g.nibbled === 0; g.late = false; for (let i = 0; i < 60 && !g.nibbled; i++) g.update(1 / 60); ok('魚の姿が読み込めるまで、つつき始めない', held && g.nibbled === 1); }
+ok('大きさが幅の中で、大物はたまに出る', got.every((f) => f.cm >= kindOf(f).cm[0] && f.cm <= kindOf(f).cm[1]) && FISH.every((k) => k.big > k.cm[0] && k.big < k.cm[1]) && bigs > 20 && bigs < 120, `大物 ${bigs}匹`);
 { const g = new Angler(); g.press(); g.release(); g.press(); g.release(); g.update(.1); ok('投げている間に押しても、変わらない', g.state === 'cast'); }
 
 const mem = {}, store = { getItem: (k) => mem[k] ?? null, setItem: (k, v) => { mem[k] = v; return true; } }, bag = new Bag(store), day = new Date(2026, 11, 30);

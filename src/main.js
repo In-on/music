@@ -585,7 +585,7 @@ async function boot() {
     showPlace();
     if (!phone) input.lock();
   } });
-  const boast = new Boast({ avatar, noise: fishing.noise });
+  const boast = new Boast({ avatar, noise: fishing.noise, warm: meadow.warm });
   function angle() {
     if (fishing.on || busy || contest) return;
     boast.stop();
