@@ -37,7 +37,7 @@ class Rings {
 export class Fishing {
   constructor({ meadow, avatar, walker, sound, bag, phone, closed }) {
     Object.assign(this, { meadow, avatar, walker, sound, bag, phone, closed });
-    this.on = false; this.noise = new Splash(sound); this.time = 0; this.game = new Angler((what, data) => this.hear(what, data)); this.wheel = new Wheel();
+    this.on = false; this.noise = new Splash(sound); this.time = 0; this.game = new Angler((what, data) => this.hear(what, data)); this.wheel = new Wheel(); this.wheel.reached = () => this.noise.fill(this.wheel.shown);
     const scene = this.scene = meadow.scene, lam = (o) => dress(new THREE.MeshLambertMaterial({ vertexColors: true, ...o }));
     this.rings = new Rings(16); this.drops = new Burst(70, { size: .075, color: 0xeaf6ff, opacity: .95 }); this.stars = new Burst(46, { size: .15, color: 0xffd76a, blending: THREE.AdditiveBlending, fog: false });
     // 竹の竿。根もとは糸を巻いた持ち手で、節がある
@@ -153,12 +153,12 @@ export class Fishing {
       }
       case 'nibble': noise.nibble(); this.dip = .32; this.rings.add(bob.x, bob.z, .30, .5); break;
       case 'bite': noise.bite(); buzz([70, 40, 70]); this.splash(bob, 14, 1); this.rings.add(bob.x, bob.z, .6, .7); this.bendV += 5; this.pop = 0; break;
-      case 'hook': noise.splash(.8); buzz(40); this.raiseV += 7; this.bendV += 7; this.splash(bob, 18, 1.3); this.hook.copy(bob); this.start.copy(bob); this.flap = .3; $('pull').hidden = false; this.wheel.open(); noise.music(true); if (data) { this.shine('すばやい！'); noise.nice(); } break;
+      case 'hook': noise.splash(.8); buzz(40); this.raiseV += 7; this.bendV += 7; this.splash(bob, 18, 1.3); this.hook.copy(bob); this.start.copy(bob); this.flap = .3; $('pull').hidden = false; this.wheel.open(this.game.pull); noise.music(true); if (data) { this.shine('すばやい！'); noise.nice(); } break;
       case 'flee': noise.splash(.55); this.flap = .14; this.bendV += 4; this.splash(this.hook, 14, 1.2); this.rings.add(this.hook.x, this.hook.z, .9, .6); break;
       case 'leap': noise.splash(1.1); buzz([40, 30, 40]); this.bendV += 6; this.splash(this.hook, 30, 1.7); this.rings.add(this.hook.x, this.hook.z, 1.0, .8); this.cm = this.game.fish.cm; this.spin = Math.random() < .5 ? -1 : 1; break;
       case 'slack': noise.slack(); this.bendV -= 3; break;
       case 'hold': noise.ping(data.best, this.game.combo); buzz(15); this.bendV += 2; break;
-      case 'hit': noise.ping(data.best, data.combo, !!data.n.long); buzz(data.best ? 25 : 12); this.raiseV += 1.6; this.bendV += 2.5; this.wheel.hit(this.game.dial(data.n.long ? Math.min(this.game.t, data.n.t + data.n.long) : data.n.t), { best: data.best, combo: data.combo, long: !!data.n.long }); break;
+      case 'hit': noise.ping(data.best, data.combo, !!data.n.long); buzz(data.best ? 25 : 12); this.raiseV += 1.6; this.bendV += 2.5; this.wheel.hit(this.game.dial(data.n.long ? Math.min(this.game.t, data.n.t + data.n.long) : data.n.t), { best: data.best, combo: data.combo, long: !!data.n.long, gain: data.gain }); break;
       case 'slip': noise.slip(); this.wheel.slip(); break;
       case 'stray': noise.play('dab', .10, 1.3); break;
       case 'fell': noise.land(.8); this.splash(this.hook, 26, 1.5); this.rings.add(this.hook.x, this.hook.z, 1.2, .8); this.rings.add(this.hook.x, this.hook.z, .8, .5, .14); break;
@@ -249,7 +249,7 @@ export class Fishing {
     this.pole(dt, camera, held); if (held || state === 'land') this.lift(dt, t, state); else if (fight) this.jump(dt);
     if (fight) {
       if (game.hits !== this.wasHits) { this.wasHits = game.hits; this.label(); }
-      $('pulled').style.transform = `scaleX(${clamp(game.pull)})`; $('swimmer').style.left = `${clamp(game.pull) * 100}%`; $('pull').classList.toggle('low', game.pull < .22);
+      const near = this.wheel.meter(dt, game.pull); $('pulled').style.transform = `scaleX(${near})`; $('swimmer').style.left = `${near * 100}%`; $('pull').classList.toggle('low', near < .22);
     }
     // ねらい
     this.spot.visible = state === 'charge'; if (state === 'charge') { this.aim(); this.spot.position.set(this.land.x, WATER + .02, this.land.z); this.spot.scale.setScalar(1 + .08 * Math.sin(this.time * 9)); $('powered').style.transform = `scaleX(${game.power})`; }

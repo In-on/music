@@ -35,6 +35,10 @@ ok('連打しても、押しっぱなしでも、釣れない', count(mash(9), '
   let drop = 0, sec = 0; while (g.state === 'fight') { const p = g.pull; g.update(1 / 60); sec += 1 / 60; drop = Math.max(drop, p - g.pull); }
   ok('のがすと一気に下がり、左のはしで逃げられる', drop > LEVELS[0].loss * .9 && g.pull <= 0 && g.state === 'idle' && sec > 3 && sec < 9, `${sec.toFixed(1)}秒`);
 }
+{ // いっぱいになってから、釣り上がるまで
+  let wait = 0, sum = 0; const p = person(.14, .02), g = new Angler((w, d) => { if (w === 'hit') sum += d.gain; }, random(8)); g.press(); g.release(); let bad = false; while (g.state !== 'land') { p(g, Math.random); g.update(1 / 60); if (g.state === 'fight' && g.pull >= 1) wait += 1 / 60; if (g.state === 'idle' || g.pull > 1) { bad = true; break; } }
+  ok('たまりきると、光が届くのを待って釣り上がる', !bad && wait >= Angler.FULL - .05 && wait < 2.2 && sum > .4 && sum < 1.4, `${wait.toFixed(2)}秒`);
+}
 { // 印の置き方
   const all = Array.from({ length: 60 }, (_, k) => { const seen = new Set(), p = person(.14, .02); play(k + 1, (g, r) => { for (const n of g.notes) seen.add(n); p(g, r); }); return [...seen]; }), l = LEVELS[0], gaps = all.flatMap((s) => s.slice(1).map((n, i) => n.t - s[i].t - s[i].long)), holds = all.flat().filter((n) => n.long);
   ok('印は、押し分けられる間をあけて、毎回ちがう所に出る', Math.min(...gaps) >= l.gap[0] - 1e-9 && l.gap[0] > l.good * 2 && new Set(all.map((s) => s.slice(0, 5).map((n) => n.t.toFixed(2)).join())).size === 60);

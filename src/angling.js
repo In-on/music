@@ -20,7 +20,7 @@ const between = (r, a, b) => a + (b - a) * r(), clamp = (x, a = 0, b = 1) => Mat
 
 /** 釣りの流れ。idle 構え → charge ねらう → cast 投げる → wait 待つ → bite 食いついた → fight 引き合い → land 釣り上げ → show 見せる */
 export class Angler {
-  static CAST = 1.15; static BITE = 1.2; static LAND = .95; static LEAP = 1.15;
+  static CAST = 1.15; static BITE = 1.2; static LAND = .95; static LEAP = 1.15; static FULL = .62;
   constructor(tell = () => {}, rnd = Math.random) { this.tell = tell; this.rnd = rnd; this.reset(); }
 
   reset() { this.go('idle'); this.power = 0; this.pull = 0; this.strain = 0; this.wild = false; this.fish = null; this.holding = false; this.leap = 0; this.combo = 0; this.notes = []; this.now = null; this.wind = 0; }
@@ -34,7 +34,7 @@ export class Angler {
       this.go('idle'); this.tell(early ? 'early' : 'reel');
     } else if (state === 'bite') {
       const quick = this.t < .55;
-      this.go('fight'); Object.assign(this, { pull: HALF, strain: .4, wild: false, turn: 2.6, combo: 0, hits: 0, leaps: 0, leap: 0, perfect: true, notes: [], now: null, wind: 0, made: 1.7, level: levelOf(this.fish.id) }); this.plan(); this.tell('hook', quick);
+      this.go('fight'); Object.assign(this, { pull: HALF, strain: .4, wild: false, turn: 2.6, combo: 0, hits: 0, leaps: 0, leap: 0, perfect: true, notes: [], now: null, wind: 0, full: 0, made: 1.7, level: levelOf(this.fish.id) }); this.plan(); this.tell('hook', quick);
     } else if (state === 'fight') this.strike();
   }
   release() {
@@ -74,6 +74,7 @@ export class Angler {
   }
   /** 押した。いちばん近い印と、どれだけずれたかで決まる */
   strike() {
+    if (this.full > 0) return;                                     // もう、たまりきっている
     const { t, level: l } = this, n = this.notes.find((q) => q.state === 'wait' && Math.abs(q.t - t) <= l.good);
     if (!n) { this.pull -= .03; this.tell('stray'); return; }      // 何もない所で押すと、少しだけ離れる
     n.best = Math.abs(n.t - t) <= l.best;
@@ -82,7 +83,7 @@ export class Angler {
   /** 青い所の途中で、はなした。だいたい最後まで押していればよい */
   let() { const n = this.now, k = (this.t - n.t) / n.long; this.now = null; if (k > .72) this.land(n, 1.45); else this.slip(n); }
   land(n, k) {
-    n.state = 'done'; this.combo++; this.hits++; this.wind = .22; this.pull += this.level.gain[n.best ? 1 : 0] * k * (1 + .04 * Math.min(8, this.combo)); this.tell('hit', { n, best: n.best, combo: this.combo });
+    n.state = 'done'; this.combo++; this.hits++; this.wind = .22; const gain = Math.min(1 - this.pull, this.level.gain[n.best ? 1 : 0] * k * (1 + .04 * Math.min(8, this.combo))); this.pull += gain; this.tell('hit', { n, best: n.best, combo: this.combo, gain });
   }
   slip(n) { n.state = 'gone'; this.combo = 0; this.perfect = false; this.pull -= this.level.loss; this.run(1.2); this.tell('slip', n); }
   /** 魚が走る */
@@ -91,6 +92,8 @@ export class Angler {
   /** リールの針が印に来たら押す。青い所では押し続ける。合うと魚が寄り、のがすと逃げる */
   fight(dt) {
     const { rnd, level: l } = this;
+    // いっぱいになったら、光がゲージに届いてたまりきるのを待って、釣り上げる
+    if (this.pull >= 1 - 1e-9 && !this.now) { this.pull = 1; this.full += dt; this.notes = []; this.wind = Math.max(0, this.wind - dt); this.leap = Math.max(0, this.leap - dt); if (this.full >= Angler.FULL && this.leap <= 0) { this.go('land'); this.tell('up'); } return; }
     this.plan();
     for (const n of this.notes) if (n.state === 'wait' && this.t > n.t + l.good) this.slip(n);
     if (this.now && this.t >= this.now.t + this.now.long) { const n = this.now; this.now = null; this.land(n, 1.45); }      // 最後まで押せば、はなす時は気にしなくてよい
@@ -102,7 +105,7 @@ export class Angler {
       if (this.turn < 0) { if (this.wild) { this.wild = false; this.turn = between(rnd, 2.0, 3.6); this.tell('slack'); } else this.run(between(rnd, .8, 1.4)); }      // 逃げたり、ゆるんだり
       if (!this.wild && ((this.leaps === 0 && this.pull > .64) || (this.leaps === 1 && this.pull > .84 && this.heavy > .35))) { this.leaps++; this.leap = Angler.LEAP; this.wild = false; this.tell('leap'); }
     }
-    if (this.pull <= 0) { this.go('idle'); this.now = null; this.tell('lost'); } else if (this.pull >= 1) { if (this.now || this.leap > 0) this.pull = 1; else { this.go('land'); this.tell('up'); } }
+    if (this.pull <= 0) { this.go('idle'); this.now = null; this.tell('lost'); } else if (this.pull > 1) this.pull = 1;
   }
 }
 
