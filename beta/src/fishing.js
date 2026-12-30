@@ -1,9 +1,10 @@
 import * as THREE from 'three';
 import { Angler, FISH } from './angling.js';
 import { Burst } from './burst.js';
-import { Trout, shade } from './fish.js';
+import { shade } from './fish.js';
 import { C, DOCK, LAKE, WATER, height, lakeAway } from './land.js';
 import { dress } from './nature.js';
+import { Catch, seen } from './shoal.js';
 import { Splash } from './splash.js';
 import { PINK, Wheel } from './wheel.js';
 
@@ -53,7 +54,7 @@ export class Fishing {
     this.float = new THREE.Group();
     const ball = (r, sy, y, color) => { const o = new THREE.Mesh(new THREE.SphereGeometry(r, 14, 10), dress(new THREE.MeshStandardMaterial({ color, roughness: .35 }))); o.scale.y = sy; o.position.y = y; this.float.add(o); return o; };
     ball(.036, 1.05, .012, 0xd8301c); ball(.0345, 1.1, -.012, 0xf4eee0); ball(.008, 5.5, .075, 0xffb03a);
-    this.float.scale.setScalar(1.35); this.fish = new Trout();
+    this.float.scale.setScalar(1.35); this.fish = new Catch(meadow.warm);
     const mark = document.createElement('canvas'), g = mark.getContext('2d'); mark.width = mark.height = 128; g.font = '900 112px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 18; g.strokeStyle = '#5a1a08'; g.strokeText('!', 64, 68); g.fillStyle = '#ffd23e'; g.fillText('!', 64, 68);
     this.mark = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(mark), transparent: true, depthTest: false, fog: false, toneMapped: false })); this.mark.renderOrder = 9;
     // リール。胴と、回る取っ手
@@ -149,7 +150,7 @@ export class Fishing {
       case 'cast': this.aim(); noise.swing(); noise.reel(0, 1); this.told = null; this.say(''); break;
       case 'plop': {
         noise.plop(); this.splash(bob, 16, 1); for (const [r, p, w] of [[.5, .6, 0], [.85, .45, .14], [1.2, .28, .30]]) this.rings.add(bob.x, bob.z, r, p, w);
-        this.shadow.show = 0; this.prey = null;
+        this.shadow.show = 0; this.prey = null; this.bring();
         break;
       }
       case 'nibble': noise.nibble(); this.dip = .32; this.rings.add(bob.x, bob.z, .30, .5); break;
@@ -195,6 +196,14 @@ export class Fishing {
   }
 
   splash(p, n, up) { for (let i = 0; i < n; i++) { const a = Math.random() * 7, v = (.25 + Math.random() * .7) * up ** .5; this.drops.add({ x: p.x, y: WATER + .02, z: p.z }, [Math.cos(a) * v, (.9 + Math.random() * 1.5) * up, Math.sin(a) * v], 1.2); } }
+  /** 今回の魚の姿を用意する。間に合わない・読めないときは、いつでも出せるニジマスにする */
+  async bring() {
+    const { game, fish } = this, one = game.fish; game.late = true;
+    const ok = await Promise.race([fish.wear(one.id), new Promise((r) => setTimeout(r, 15000, false))]);
+    if (game.fish !== one) return;
+    if (!ok) { game.fish = Angler.choose(Math.random, 'trout'); fish.wear('trout'); }
+    game.late = false;
+  }
   /** 魚影が、さっと逃げる */
   flee() { if (this.prey) this.shadow.gone = 1; this.free(); }
   /** ウキから少しはなれた、水の深い所に現れる */
@@ -244,7 +253,7 @@ export class Fishing {
     this.dip = Math.max(0, (this.dip ?? 0) - dt);
 
     // 手と体。竿は右手で持ち、左手をそえる
-    const k = clamp(this.raise, 0, 1.45), len = (this.cm ?? 30) / 100 * 1.35 / .644, reach = clamp(len * .26, .14, .24);
+    const k = clamp(this.raise, 0, 1.45), len = seen(this.cm ?? 30) / 100 * 1.35 / .644, reach = clamp(len * .26, .08, .24);
     avatar.carry = held ? { L: [reach + .06, .655, .72], R: [-reach - .06, .655, .72], lean: -.07, nod: -.04 } : { R: [-.20 - .06 * k, .54 + .26 * k, .70 - .34 * Math.max(0, k - .55)], L: [.13, .46 + .22 * k, .70 - .30 * Math.max(0, k - .55)], lean: state === 'fight' ? -.08 - .10 * game.strain + (game.wild ? .03 * Math.sin(this.time * 38) : 0) : .03 - .10 * clamp(k - .6, 0, 1), nod: state === 'wait' ? .10 : 0 };
     // リールを巻く。左手が取っ手を回す
     const fight = state === 'fight', wind = fight ? (game.now ? 1 : game.wind > 0 ? .75 : 0) : 0, run = fight && !(game.leap > 0) && !wind && game.wild ? .8 : state === 'cast' && t > FLIGHT[0] ? 1 : 0;
@@ -307,13 +316,13 @@ export class Fishing {
   jump(dt) {
     const { fish, hook, game } = this, o = fish.root, k = clamp(1 - game.leap / Angler.LEAP); o.visible = game.leap > 0; if (!o.visible) return;
     const face = Math.atan2(this.walker.pos.x - hook.x, this.walker.pos.z - hook.z), s = this.spin, go = (k - .5) * .7;
-    o.scale.setScalar(this.cm / 100 * 1.6); o.position.set(hook.x + Math.cos(face) * go * s, WATER - .10 + 4 * (.62 + .25 * game.heavy) * k * (1 - k), hook.z - Math.sin(face) * go * s);
+    o.scale.setScalar(seen(this.cm) / 100 * 1.6); o.position.set(hook.x + Math.cos(face) * go * s, WATER - .10 + 4 * (.62 + .25 * game.heavy) * k * (1 - k), hook.z - Math.sin(face) * go * s);
     o.rotation.set(Math.sin(k * 13) * .45, face + (s > 0 ? 0 : Math.PI), (k - .5) * -2.1, 'YXZ'); fish.swim(dt, .7, 30); if (Math.random() < .8) this.drops.add(o.position, [(Math.random() - .5) * .9, .3, (Math.random() - .5) * .9], .9);
   }
 
   /** 釣り上げた魚。水から飛び出し、両手におさまる */
   lift(dt, t, state) {
-    const { fish, avatar, walker: w, hook } = this, size = this.cm / 100 * 1.35, hold = avatar.root.localToWorld(new V(0, .70, .69)), o = fish.root;
+    const { fish, avatar, walker: w, hook } = this, size = seen(this.cm) / 100 * 1.35, hold = avatar.root.localToWorld(new V(0, .70, .69)), o = fish.root;
     o.scale.setScalar(size);
     if (state === 'land') {
       const k = clamp(t / Angler.LAND), q = ease(k); o.position.lerpVectors(hook, hold, q); o.position.y = hook.y + (hold.y - hook.y) * q + 1.05 * Math.sin(Math.PI * k) * (1 - .25 * k);
