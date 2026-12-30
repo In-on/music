@@ -86,6 +86,8 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 
 釣りの引き合い(`src/angling.js` の決まり、`src/wheel.js` の画面)は、リールの針が印に来たら押す。丸の並びは毎回でたらめで、親指にかくれる右斜め下(`SIDE`)だけは、いつも同じ長押し。難しさは魚のレア度(`rare`)ごとに `LEVELS` で決める(いまは簡単な1つだけ)。持ち物から魚を取り出して自慢する動きは `src/boast.js`。
 
+木の中の部屋の、ぼかした木目の画像は `python tools/soft-wood.py` で作り直す。
+
 妄想モードのクラシックの楽譜は [Mutopia Project](https://www.mutopiaproject.org/) のパブリックドメインのもの(エリーゼのために: Stelios Samelis さん入力、幻想即興曲: Guy D. Lederfein さん入力、トルコ行進曲: KV331 第3楽章)。`tools/score.py` でMIDIから `src/scores` に変換した。繰り返しは省き、3曲とも `songs.js` の `parts` で選んだ所だけをつないで1〜2分あまりに縮めている。強弱は、カノンを除いて楽譜の記号(p、f、cresc. など)の位置を `songs.js` に書き写し、間やペダルと合わせて `express.js` で付けている。カノンの楽譜には強弱の記号がない。
 
 愛の挨拶と、幻想即興曲の出だし4小節の速さのゆれと強弱は、ピアニストの演奏動画を測って写したもの(`src/scores/*-touch.js` に、拍ごとの時刻と強さだけを入れてある。録音や編曲は含まない)。音は上と下に書いたパブリックドメインの楽譜のまま。

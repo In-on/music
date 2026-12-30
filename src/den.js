@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { LAMPS, air, halo } from './nature.js';
+import { LAMPS, air, dress, halo } from './nature.js';
+import { Fire } from './fire.js';
 import { ASSETS as BASE } from './site.js';
 import { BIG } from './land.js';
 
@@ -14,13 +15,18 @@ export class Den {
   constructor(meadow) { this.meadow = meadow; this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x120a06); this.exposure = 1.0; }
 
   async load() {
-    const { scene, meadow } = this, room = (await new GLTFLoader().loadAsync(BASE + 'models/den.glb?v=1')).scene;
-    room.traverse((o) => { if (o.isMesh) o.material = meadow.mats[o.material.name]; });
+    const { scene, meadow } = this, tl = new THREE.TextureLoader(), [{ scene: room }, ...maps] = await Promise.all([new GLTFLoader().loadAsync(BASE + 'models/den.glb?v=1'), ...['plank', 'bark'].map((n) => tl.loadAsync(BASE + `meadow/${n}_soft.webp?v=1`))]);
+    // 壁・天井・柱・木の家具は、木目をぼかしたやわらかい絵にする(tools/soft-wood.py)
+    const soft = Object.fromEntries(['plank', 'bark'].map((n, i) => { const map = maps[i]; map.wrapS = map.wrapT = THREE.RepeatWrapping; map.flipY = false; map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 4; return [n, dress(new THREE.MeshLambertMaterial({ map, color: 0xfff2e2, vertexColors: true }), { moss: meadow.maps.blades })]; }));
+    room.traverse((o) => { if (o.isMesh) o.material = soft[o.material.name] ?? meadow.mats[o.material.name]; });
     this.sky = new THREE.HemisphereLight(0xfff0da, 0x9a7656, 1.7); this.sun = new THREE.DirectionalLight(0xffe8c8, 1.2); this.sun.position.set(3, 6, 4);
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: halo(), color: 0x140a04, transparent: true, depthWrite: false })); this.blob.renderOrder = 3;
     // 灯りのにじみ
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(LIGHTS.flatMap(([x, y, z]) => [x, y, z]), 3));
     this.glows = new THREE.Points(g, new THREE.PointsMaterial({ map: halo(), size: 1.5, color: 0xff9a48, transparent: true, opacity: .30, depthWrite: false, blending: THREE.AdditiveBlending }));
+    // 模型に入っている動かない炎をかくして、ゆらめく火に替える。奥の黒い板は、石が突き出ないよう少し手前へ
+    room.traverse((o) => { const p = o.geometry?.attributes.position; if (o.material === meadow.mats.paint) { for (let i = 0; i < p.count; i++) if (Math.hypot(p.getX(i), p.getY(i) - .44) < .5 && Math.abs(p.getZ(i) + 3.575) < .012) p.setZ(i, -3.545); p.needsUpdate = true; } if (o.material !== meadow.mats.glow) return; for (let i = 0; i < p.count; i++) if (Math.abs(p.getX(i)) < .3 && p.getY(i) < .65 && p.getZ(i) < -3.3) p.setXYZ(i, 0, -5, 0); p.needsUpdate = true; });
+    this.fire = new Fire(new THREE.Vector3(0, .10, -3.42), !meadow.hi); scene.add(this.fire.root);
     scene.add(room, this.sky, this.sun, this.blob, this.glows);
   }
 
@@ -39,9 +45,10 @@ export class Den {
     this.kept = null;
   }
 
-  update(dt, walker) {
+  update(dt, walker, camera) {
     const t = air.uTime.value += dt, { pos } = walker, g = walker.floor(), k = 1 / (1 + (pos.y - g) * 1.2);
-    air.uLamps.value[FIRE].w = LIGHTS[FIRE][3] * (.88 + .08 * Math.sin(t * 9) + .06 * Math.sin(t * 14.3 + 1));      // 暖炉の火のゆらぎ
+    air.uLamps.value[FIRE].w = LIGHTS[FIRE][3] * this.fire.light;      // 暖炉の火のゆらぎ
+    this.fire.update(dt, camera);
     this.blob.position.set(pos.x, g + .035, pos.z); this.blob.scale.setScalar(.95 * BIG * k); this.blob.material.opacity = .5 * k;
   }
 }
