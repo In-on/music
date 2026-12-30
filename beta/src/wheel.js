@@ -61,14 +61,18 @@ export class Wheel {
     this.shine(x, y, R * 1.75, '#8ff0ff', .20 + (down ? .25 : 0)); g.fillStyle = 'rgba(27,20,48,.86)'; g.beginPath(); g.arc(x, y, R + 16, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); this.ring(R, 22, 'rgba(255,255,255,.15)');
     for (let i = 0; i < 6; i++) { g.globalAlpha = .15 - i * .024; g.fillStyle = '#ffe37a'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, R + 11, a - Math.PI / 2 - (i + 1) * .16, a - Math.PI / 2 - i * .16); g.fill(); } g.globalAlpha = 1;      // 針の通ったあと
     for (const n of game.notes) if (n.long && (n.state === 'wait' || n.state === 'held')) {
-      const from = game.dial(n.t), to = game.dial(n.t + n.long), lit = n.state === 'held', s = lit ? Math.min(to - .002, now) : from; g.globalAlpha = clamp((l.turn * .82 - (n.t - game.t)) / .3);
-      this.ring(R, 27, '#fff', s - .25, to - .25); this.ring(R, 21, lit ? `hsl(${hue}, 100%, 70%)` : '#45b2f7', s - .25, to - .25); this.ring(R, 3.5, 'rgba(255,255,255,.65)', s - .25, to - .25); g.globalAlpha = 1;
+      const from = game.dial(n.t), to = game.dial(n.t + n.long), lit = n.state === 'held', s = lit ? Math.min(to - .002, now) : from, al = clamp((l.turn * .82 - (n.t - game.t)) / .3);
+      const col = lit ? `hsl(${hue}, 100%, 70%)` : '#4cc4ff', beat = .85 + .15 * Math.sin(this.time * 5); g.globalCompositeOperation = 'lighter';      // 透ける光の帯。外へいくほど淡い
+      for (const [w, o] of [[42, .10], [32, .13], [20, lit ? .38 : .20]]) { g.globalAlpha = al * o * beat; this.ring(R, w, col, s - .25, to - .25); } g.globalAlpha = al * .85; this.ring(R, 2.6, '#e9fbff', s - .25, to - .25); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       if (lit && Math.random() < .8) { const [u, v] = this.spot(now), q = Math.random() * TAU, sp = 60 + 130 * Math.random(); this.bits.push({ x: u, y: v, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 40, r: 3 + 5 * Math.random(), t: 0, life: .6, rot: q, spin: 5, col: HUE[Math.floor(Math.random() * 7)] }); }
     }
     for (const n of game.notes) if (n.state === 'wait') {
-      const [u, v] = this.spot(game.dial(n.t)), near = clamp(1 - Math.abs(n.t - game.t) / .5), r = (n.long ? 14.5 : 15.5) * (1 + .12 * near), al = clamp((l.turn * .82 - (n.t - game.t)) / .3); this.shine(u, v, r * 2, n.long ? '#8ff0ff' : '#ffe37a', al * (.4 + .4 * near)); g.globalAlpha = al;
-      const q = g.createRadialGradient(u - r * .3, v - r * .4, r * .1, u, v, r); if (n.long) { q.addColorStop(0, '#d5f6ff'); q.addColorStop(1, '#2a9df0'); } else { q.addColorStop(0, '#fff0b5'); q.addColorStop(.5, '#ffb43c'); q.addColorStop(1, '#f2701a'); }
-      g.fillStyle = q; g.strokeStyle = '#fff'; g.lineWidth = 2.6; g.beginPath(); g.arc(u, v, r, 0, TAU); g.fill(); g.stroke(); g.fillStyle = 'rgba(255,255,255,.8)'; g.beginPath(); g.ellipse(u - r * .3, v - r * .42, r * .3, r * .18, -.5, 0, TAU); g.fill(); g.globalAlpha = 1;
+      const [u, v] = this.spot(game.dial(n.t)), near = clamp(1 - Math.abs(n.t - game.t) / .5), r = (n.long ? 14.5 : 15.5) * (1 + .12 * near), al = clamp((l.turn * .82 - (n.t - game.t)) / .3); const col = n.long ? '#4cc4ff' : '#ffd23a', beat = .88 + .12 * Math.sin(this.time * 5 + n.t * 3);
+      // 透けて光る玉。まわりへにじむ光、うすい中身、明るいふち、まん中の光
+      this.shine(u, v, r * 3.3, col, al * beat * (.70 + .30 * near)); this.shine(u, v, r * 1.7, col, al * beat * (.35 + .4 * near));
+      const q = g.createRadialGradient(u, v, 0, u, v, r); for (const [k, o] of [[0, .45], [.35, .12], [.70, .10], [.90, .30], [1, .70]]) q.addColorStop(k, n.long ? `rgba(120,215,255,${o})` : `rgba(255,214,70,${o})`);
+      g.globalCompositeOperation = 'lighter'; g.globalAlpha = al; g.fillStyle = q; g.beginPath(); g.arc(u, v, r, 0, TAU); g.fill(); g.strokeStyle = n.long ? '#d6f6ff' : '#fff6c8'; g.lineWidth = 1.7; g.globalAlpha = al * .95; g.stroke(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      this.shine(u, v, r * .62, '#ffffff', al * (.75 + .25 * near));
     }
     const u = x + Math.sin(a) * (R + 9), v = y - Math.cos(a) * (R + 9); for (const [w, c] of [[10, '#fff'], [5.5, '#ffb91e']]) { g.strokeStyle = c; g.lineWidth = w; g.beginPath(); g.moveTo(x, y); g.lineTo(u, v); g.stroke(); } this.star(u, v, 13, this.time * 4, '#ffe37a');
   }

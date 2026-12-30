@@ -8,9 +8,11 @@ export const FISH = [
 
 /** レア度ごとの、引き合いの難しさ。1つ目がいちばん簡単。レアな魚を足すときに、続きを書き足す。時間は秒
  * turn リールの針がひと回りする時間、gap 次の印までの間、long 青い所の長さ、hold 青い所の割合、best/good ぴったり・まずまずと数えるずれ、
- * gain 合ったときに寄る量、loss のがしたときに離れる量 */
+ * gain 合ったときに寄る量、loss のがしたときに一気に離れる量、drain 何もしなくても1秒に離れていく量 */
+/** 引き合いの始まりの、魚の近さ。0 で逃げられ、1 で釣れる */
+export const HALF = .5;
 export const LEVELS = [
-  { turn: 3.2, gap: [.78, 1.35], long: [.85, 1.45], hold: .32, best: .12, good: .26, gain: [.052, .070], loss: .06 },
+  { turn: 3.2, gap: [.78, 1.35], long: [.85, 1.45], hold: .32, best: .12, good: .26, gain: [.066, .088], loss: .08, drain: .02 },
 ];
 export const levelOf = (id) => LEVELS[Math.min(LEVELS.length, FISH.find((k) => k.id === id)?.rare ?? 1) - 1];
 
@@ -31,8 +33,8 @@ export class Angler {
       const early = this.nibbles > 0 && this.nibbled > 0;          // つついている間に上げると、逃げる
       this.go('idle'); this.tell(early ? 'early' : 'reel');
     } else if (state === 'bite') {
-      const quick = this.t < .55;                                  // すばやく合わせると、少し有利に始まる
-      this.go('fight'); Object.assign(this, { pull: quick ? .34 : .26, strain: .4, wild: false, turn: 2.6, combo: 0, hits: 0, leaps: 0, leap: 0, perfect: true, notes: [], now: null, wind: 0, made: 1.7, level: levelOf(this.fish.id) }); this.plan(); this.tell('hook', quick);
+      const quick = this.t < .55;
+      this.go('fight'); Object.assign(this, { pull: HALF, strain: .4, wild: false, turn: 2.6, combo: 0, hits: 0, leaps: 0, leap: 0, perfect: true, notes: [], now: null, wind: 0, made: 1.7, level: levelOf(this.fish.id) }); this.plan(); this.tell('hook', quick);
     } else if (state === 'fight') this.strike();
   }
   release() {
@@ -73,7 +75,7 @@ export class Angler {
   /** 押した。いちばん近い印と、どれだけずれたかで決まる */
   strike() {
     const { t, level: l } = this, n = this.notes.find((q) => q.state === 'wait' && Math.abs(q.t - t) <= l.good);
-    if (!n) { this.pull -= .025; this.tell('stray'); return; }      // 何もない所で押すと、少しだけ離れる
+    if (!n) { this.pull -= .03; this.tell('stray'); return; }      // 何もない所で押すと、少しだけ離れる
     n.best = Math.abs(n.t - t) <= l.best;
     if (n.long) { n.state = 'held'; this.now = n; this.tell('hold', n); } else this.land(n, 1);
   }
@@ -94,11 +96,11 @@ export class Angler {
     if (this.now && this.t >= this.now.t + this.now.long) { const n = this.now; this.now = null; this.land(n, 1.45); }      // 最後まで押せば、はなす時は気にしなくてよい
     while (this.notes.length && this.notes[0].state !== 'wait' && this.notes[0].state !== 'held' && this.t > this.notes[0].t + this.notes[0].long + .6) this.notes.shift();
     this.wind = Math.max(0, this.wind - dt); this.strain += ((this.now ? .85 : this.wind > 0 ? .7 : this.wild ? .55 : .32) - this.strain) * (1 - Math.exp(-dt * 8));
-    if (this.now) this.pull += .03 * dt;
+    this.pull += (this.now ? .03 : -l.drain) * dt;      // だんだん離れていく。巻いている間は寄る
     if (this.leap > 0) { this.leap -= dt; if (this.leap <= 0) { this.leap = 0; this.turn = between(rnd, 1.6, 2.6); this.tell('fell'); } } else {
       this.turn -= dt;
       if (this.turn < 0) { if (this.wild) { this.wild = false; this.turn = between(rnd, 2.0, 3.6); this.tell('slack'); } else this.run(between(rnd, .8, 1.4)); }      // 逃げたり、ゆるんだり
-      if (!this.wild && ((this.leaps === 0 && this.pull > .56) || (this.leaps === 1 && this.pull > .80 && this.heavy > .35))) { this.leaps++; this.leap = Angler.LEAP; this.wild = false; this.tell('leap'); }
+      if (!this.wild && ((this.leaps === 0 && this.pull > .64) || (this.leaps === 1 && this.pull > .84 && this.heavy > .35))) { this.leaps++; this.leap = Angler.LEAP; this.wild = false; this.tell('leap'); }
     }
     if (this.pull <= 0) { this.go('idle'); this.now = null; this.tell('lost'); } else if (this.pull >= 1) { if (this.now || this.leap > 0) this.pull = 1; else { this.go('land'); this.tell('up'); } }
   }
