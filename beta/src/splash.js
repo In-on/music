@@ -72,6 +72,8 @@ export class Splash {
     tone(m, 0, .13, [[1, 1, .9], [2, .28, .5], [3.01, .18, .3]]); if (long) { tone(m + 7, .07, .09, [[1, 1, .9], [2, .25, .5]]); tone(m + 12, .14, .08, [[1, 1, 1.0]]); }
     if (best) [100, 103, 108].forEach((n, i) => tone(n, .03 + .035 * i, .022, [[1, 1, .42]]));
   }
+  /** 光がゲージに届いて、たまる音。たまっているほど高い */
+  fill(k) { const m = [84, 86, 88, 91, 93, 96][Math.min(5, Math.floor(Math.max(0, k) * 6))]; this.chime([m, m + 7], .028, .05); }
   /** 魚が水面であばれる「バシャバシャ」 */
   thrash() { this.play('splash', .20 + .14 * Math.random(), 1.05 + .30 * Math.random()); if (Math.random() < .5) this.play('dab', .20, .85 + .4 * Math.random(), .05); }
   /** 糸がゆるむ。引き出された糸が、するするとおそくなって止まる */

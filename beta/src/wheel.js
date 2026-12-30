@@ -5,16 +5,17 @@ export const GOLD = ['#fffbe0', '#ffe05a', '#ff9b2e'], PINK = ['#fff0fa', '#ff9f
 const glows = {}, glow = (col) => glows[col] ??= (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64; const q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, col); q.addColorStop(.25, col + '99'); q.addColorStop(1, col + '00'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return c; })();
 
 export class Wheel {
-  constructor() { this.cv = $('wheel'); this.g = this.cv.getContext('2d'); this.ink = document.createElement('canvas'); this.bits = []; this.hoops = []; this.says = []; this.time = 0; this.pop = 9; this.combo = 0; }
+  constructor() { this.cv = $('wheel'); this.g = this.cv.getContext('2d'); this.ink = document.createElement('canvas'); this.bits = []; this.hoops = []; this.says = []; this.beams = []; this.shown = 0; this.lit = 9; this.time = 0; this.pop = 9; this.combo = 0; }
 
   /** 引き合いの始まり。大きさをはかる */
-  open() { this.bits = []; this.hoops = []; this.says = []; this.combo = 0; this.pop = 9; this.size(); this.show = 0; }
+  open(pull) { this.shown = pull; this.beams = []; this.lit = 9; this.bits = []; this.hoops = []; this.says = []; this.combo = 0; this.pop = 9; this.size(); this.show = 0; }
   size() {
     const { cv } = this, W = cv.clientWidth, H = cv.clientHeight, k = Math.min(2, devicePixelRatio || 1), d = $('dial'); this.W = W; this.H = H; this.k = k;
     if (cv.width !== Math.round(W * k) || cv.height !== Math.round(H * k)) { cv.width = Math.round(W * k); cv.height = Math.round(H * k); }
+    const p = $('pull'), q = $('road'); if (p.offsetWidth) this.bar = [p.offsetLeft - p.offsetWidth / 2 + q.offsetLeft, p.offsetTop + q.offsetTop + q.offsetHeight / 2, q.offsetWidth];      // 上のゲージの [左, 高さ, 長さ]
     this.R = d.offsetWidth / 2 - 18; this.x = d.offsetLeft + d.offsetWidth / 2; this.y = d.offsetTop + d.offsetHeight / 2;
   }
-  clear() { this.bits = []; this.hoops = []; this.says = []; this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.cv.width, this.cv.height); $('fever').classList.remove('on'); this.drawn = false; }
+  clear() { this.beams = []; this.bits = []; this.hoops = []; this.says = []; this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.cv.width, this.cv.height); $('fever').classList.remove('on'); this.drawn = false; }
 
   // ---------- 知らせ ----------
   spot(turn) { const a = turn * TAU; return [this.x + Math.sin(a) * this.R, this.y - Math.cos(a) * this.R]; }
@@ -25,8 +26,26 @@ export class Wheel {
   }
   /** きらきらした文字を出す */
   say(text, { pal = GOLD, size = 40, life = .8, x = Math.max(130, this.x - this.R - 90), y = this.H * .30 } = {}) { this.says = this.says.filter((s) => s.big); this.says.push({ text, pal, size, life, x, y, t: 0, seed: Math.random() * 99, big: life > 1 }); }
-  hit(turn, { best, combo, long }) {
-    const [x, y] = this.spot(turn); this.combo = combo; this.pop = 0; this.burst(x, y, long ? 26 : best ? 16 : 10, long ? 150 : best ? 115 : 80);
+  /** ゲージに見せる量。飛んでいる光の分は、届いてからたまる */
+  meter(dt, pull) { const want = pull - this.beams.reduce((n, b) => n + b.gain, 0); this.shown += (want - this.shown) * (1 - Math.exp(-dt * 13)); return clamp(this.shown); }
+  /** リールの上の点からゲージの魚へ向かう道。k は 0〜1、bend は曲がり方 */
+  path(b, k) { const [l, y, w] = this.bar, gx = l + w * clamp(this.shown), m = 1 - k, cx = b.x + (gx - b.x) * (.10 + b.bend), cy = y + (b.y - y) * (.12 - b.bend); return [m * m * b.x + 2 * m * k * cx + k * k * gx, m * m * b.y + 2 * m * k * cy + k * k * y]; }
+  /** 光の線。頭に星、うしろに尾を引く */
+  beam(b, from, to, wide, a) {
+    const { g } = this, N = 9; g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; let p = this.path(b, from);
+    for (let i = 1; i <= N; i++) { const q = this.path(b, from + (to - from) * i / N), f = i / N; for (const [w, o, c] of [[5.5, .16, b.col], [2.6, .42, b.col], [1, .95, '#ffffff']]) { g.globalAlpha = a * o * f; g.strokeStyle = c; g.lineWidth = wide * w * (.35 + .65 * f); g.beginPath(); g.moveTo(...p); g.lineTo(...q); g.stroke(); } p = q; }
+    g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; return p;
+  }
+  /** 飛んでいる光をすすめる。届いたら、はじけてゲージがたまる */
+  fly(dt) {
+    this.beams = this.beams.filter((b) => {
+      b.t += dt; if (b.t < 0) return true; const k = clamp(b.t / .46), e = k * k * (3 - 2 * k), [u, v] = this.beam(b, Math.max(0, e - .42), e, b.best ? 2.6 : 1.9, 1); this.star(u, v, b.best ? 15 : 11, this.time * 9, b.col); this.shine(u, v, 30, b.col, .8);
+      if (k < 1) return true;
+      this.burst(u, v, b.gain ? 12 : 4, b.gain ? 78 : 40, .6); if (b.gain) { this.lit = 0; this.reached?.(); } return false;
+    });
+  }
+  hit(turn, { best, combo, long, gain }) {
+    const [x, y] = this.spot(turn); if (this.bar) for (let i = 0; i < (long || best ? 3 : 1); i++) this.beams.push({ x, y, t: -.05 * i, bend: [0, .13, -.10][i], col: ['#ffd23a', '#ff8fd0', '#6fe0ff'][i], gain: i ? 0 : gain, best }); this.combo = combo; this.pop = 0; this.burst(x, y, long ? 26 : best ? 16 : 10, long ? 150 : best ? 115 : 80);
     const words = best ? ['キラッ！', 'さいこう！', 'すてき！'] : ['ナイス！', 'いいね！', 'その調子！']; this.say(long ? (best ? 'さいこう！' : 'ぐいぐい！') : words[combo % 3], { pal: long && best ? RAIN : [GOLD, PINK, SKY][combo % 3], size: long ? 46 : 38, life: long ? .95 : .75 });
     if (combo === 10 || combo === 20) this.say(`${combo} コンボ！`, { pal: RAIN, size: 50, life: 1.2 });
   }
@@ -82,7 +101,7 @@ export class Wheel {
 
   /** line は、画面の上の [ウキ x, y, 竿先 x, y] */
   update(dt, game, line) {
-    const fight = game.state === 'fight', busy = fight || this.bits.length || this.says.length || this.hoops.length; if (!busy) { if (this.drawn) this.clear(); return; }
+    const fight = game.state === 'fight', busy = fight || this.bits.length || this.says.length || this.hoops.length || this.beams.length; if (!busy) { if (this.drawn) this.clear(); return; }
     this.drawn = true; this.time += dt; this.pop += dt; if (fight) this.size(); const { g, k, W, H } = this; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
     const pow = fight ? (game.now ? 1 : clamp(game.wind / .22)) : 0; $('fever').classList.toggle('on', fight && this.combo >= 7);
     if (pow > .03 && line && !(game.leap > 0)) {                    // うまく押すと、糸が光る
@@ -90,6 +109,9 @@ export class Wheel {
       for (let i = 0; i < 4; i++) { const q = (this.time * 1.6 + i / 4) % 1; this.star(a + (c - a) * q, b + (d - b) * q, 7 * pow, this.time * 5 + i, HUE[i], pow); }
     }
     if (fight) this.dial(game, game.now || game.wind > 0);
+    // 押し続けている間は、細い光がゲージへ流れ続ける
+    if (fight && game.now && this.bar) { const [x, y] = this.spot(game.dial()), b = { x, y, bend: 0, col: '#8fe6ff' }; this.beam(b, 0, 1, .9, .42); for (let i = 0; i < 4; i++) { const k = (this.time * 1.5 + i / 4) % 1; this.star(...this.path(b, k), 8, this.time * 6 + i, HUE[i], 1); } }
+    this.fly(dt); this.lit += dt; if (this.lit < .5 && this.bar && fight) { const [l, y, w] = this.bar, a = 1 - this.lit / .5, end = l + w * clamp(this.shown); g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.strokeStyle = '#ffe9a0'; for (const [q, o] of [[22, .16], [13, .32]]) { g.globalAlpha = a * o; g.lineWidth = q; g.beginPath(); g.moveTo(l, y); g.lineTo(end, y); g.stroke(); } g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; this.shine(end, y, 34, '#ffe37a', a); }
     this.hoops = this.hoops.filter((h) => { h.t += dt; const q = clamp(h.t / .42); if (q > 0 && q < 1) { g.globalCompositeOperation = 'lighter'; g.globalAlpha = (1 - q) * .85; g.strokeStyle = h.col; g.lineWidth = 6 * (1 - q) + .5; g.beginPath(); g.arc(h.x, h.y, 18 + h.pow * .5 * (1 - (1 - q) ** 3), 0, TAU); g.stroke(); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; } return q < 1; });
     this.bits = this.bits.filter((b) => { b.t += dt; const q = b.t / b.life, s = Math.exp(-dt * 4.2); if (q >= 1) return false; b.vx *= s; b.vy = b.vy * s + 110 * dt; b.x += b.vx * dt; b.y += b.vy * dt; this.star(b.x, b.y, b.r * (1 - q) ** .7 * (.8 + .2 * Math.sin(b.t * 26 + b.rot)), b.rot + b.spin * b.t, b.col, (1 - q) * 1.4); return true; });
     if (fight && this.combo > 1) {
