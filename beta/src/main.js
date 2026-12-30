@@ -13,7 +13,7 @@ import { Bag } from './angling.js';
 import { Boast } from './boast.js';
 import { Fishing } from './fishing.js';
 import { Phone } from './phone.js';
-import { C, DOCK, FACE, FURNITURE, GATE, HOME as TREE, LAKE, ROOM, STUMP, WATER, height, lakeAway, pathAway } from './land.js';
+import { C, DOCK, FACE, FURNITURE, GATE, HOME as TREE, LAKE, RIVER, ROOM, STUMP, WATER, height, lakeAway, pathAway, riverAway } from './land.js';
 import { Meadow } from './meadow.js';
 import { MySongs, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
@@ -594,25 +594,25 @@ async function boot() {
     $('area').classList.remove('on');
     fishing.enter();
   }
-  // 湖に近づいたら、場所の名前を出す
-  let nearLake = false, areaTimer;
+  // 湖や川に近づいたら、場所の名前を出す
+  let nearLake = null, areaTimer;
   function areas() {
-    const d = place === 'meadow' && !piano.active ? lakeAway(player.pos.x - C.x, player.pos.z - C.z) : 99;
-    if (!nearLake && d < 2) {
-      nearLake = true; fishing.noise.prepare();
-      const [name, about] = $('area').children; name.textContent = LAKE.name; about.textContent = LAKE.about;
+    const to = (f) => (place === 'meadow' && !piano.active ? f(player.pos.x - C.x, player.pos.z - C.z) : 99), all = [[LAKE, to(lakeAway), 2], [RIVER, to(riverAway), 1.6]], near = all.find(([, d, r]) => d < r)?.[0];
+    if (near && near !== nearLake) {
+      nearLake = near; fishing.noise.prepare();
+      const [name, about] = $('area').children; name.textContent = near.name; about.textContent = near.about;
       $('area').classList.add('on'); clearTimeout(areaTimer); areaTimer = setTimeout(() => $('area').classList.remove('on'), 3600);
-    } else if (nearLake && d > 5) nearLake = false;
+    } else if (nearLake && all.find(([a]) => a === nearLake)[1] > 5) nearLake = null;
   }
 
   // ---------- スマホ ----------
   // 行き先。[名前の id, 名前, 説明]。草原の中は、立つ場所と向き(舞台の中心から 右・手前)で決める
   const SPOTS = {
-    piano: () => [1.6, 8.4, .20], lake: () => [-5.4, 13.2, 1.18],
+    piano: () => [1.6, 8.4, .20], lake: () => [-5.4, 13.2, 1.18], river: () => [15.6, 1.4, -1.02],
     tree: () => [TREE.u + Math.sin(TREE.turn) * 5, TREE.w + Math.cos(TREE.turn) * 5, TREE.turn],
   };
   const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
-    spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ['hall', '音楽ホール', '客席と舞台のある建物']],
+    spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['river', '川の岸', RIVER.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ['hall', '音楽ホール', '客席と舞台のある建物']],
     here: () => (place === 'meadow' ? null : place),
     go: async (to) => {
       if (to === 'den' || to === 'hall') { travel(to); return; }

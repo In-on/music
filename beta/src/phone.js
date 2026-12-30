@@ -16,6 +16,7 @@ const ROD = svg('<path d="M8 40 38 8" stroke="#b98a3c" stroke-width="3" stroke-l
 const FISHY = svg('<path d="M6 24c6-10 20-12 29-2l7-6c-1.500 5-1.500 11 0 16l-7-6C26 36 12 34 6 24Z" fill="#4fb3c4" stroke="#1f7588" stroke-width="1.800" stroke-linejoin="round"/><circle cx="14" cy="22" r="2" fill="#17343b"/><path d="M20 18c2 4 2 8 0 12" fill="none" stroke="#1f7588" stroke-width="1.600" stroke-linecap="round"/>');
 const SPOTS = {                                                  // 行き先の絵
   piano: ['#3f7d3a', svg('<path d="M10 30h28v-9c0-6-6-4-8-9s-6-6-10-6-10 2-10 9Z" fill="#fff"/><path d="M13 30v10M35 30v10M24 30v8" stroke="#fff" stroke-width="3"/>')],
+  river: ['#4f8f5a', svg('<path d="M15 9c9 5-3 10 5 15s-4 9 3 15M29 9c9 5-3 10 5 15s-4 9 3 15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')],
   lake: ['#2f8f9d', svg('<path d="M10 20c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3M10 28c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3M10 36c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')],
   tree: ['#6b8f2f', svg('<path d="M24 6a10 10 0 0 1 10 9 8 8 0 0 1-2 15H16a8 8 0 0 1-2-15 10 10 0 0 1 10-9Z" fill="#fff"/><path d="M20 28h8v14h-8Z" fill="#fff"/>')],
   den: ['#a05f2c', svg('<path d="M15 41V22a9 9 0 0 1 18 0v19Z" fill="#fff"/><circle cx="29" cy="31" r="1.8" fill="#a05f2c"/>')],
@@ -73,11 +74,11 @@ export class Phone {
   bag() {
     const inside = (pic, name, about, n = '') => `<span class="pic">${pic}</span><b>${name}</b><small>${about}</small>${n && `<em>${n}</em>`}`, fish = this.caught(), held = fish.find(([f]) => f.id === this.pick);
     const tab = this.tab ?? 'tool', tabs = [['tool', '道具', ROD], ['fish', '魚', FISHY]].map(([id, name, pic]) => `<button data-tab="${id}" aria-pressed="${id === tab}">${pic}${name}</button>`).join('');
-    return `<div class="tabs">${tabs}</div>${tab === 'tool' ? `<div class="tiles"><div class="item">${inside(ROD, '竹の釣り竿', '妄想の湖で使えます')}</div></div>` : fish.length ? `<div class="tiles">${fish.map(([f, r]) => `<button class="item" data-pick="${f.id}" aria-pressed="${f === held?.[0]}">${inside(`<img src="${ASSETS + f.image}" alt="" loading="lazy">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)}</button>`).join('')}</div><div class="take">${held ? `<p><b>${held[0].name}</b>頭の上にかかげて、自慢します</p><button data-take="${held[0].id}">取り出す</button>` : '<p>魚を選ぶと、取り出せます</p>'}</div>` : '<p class="none">まだありません。<br>妄想の湖で釣ってみましょう</p>'}`;
+    return `<div class="tabs">${tabs}</div>${tab === 'tool' ? `<div class="tiles"><div class="item">${inside(ROD, '竹の釣り竿', '妄想の湖と川で使えます')}</div></div>` : fish.length ? `<div class="tiles">${fish.map(([f, r]) => `<button class="item" data-pick="${f.id}" aria-pressed="${f === held?.[0]}">${inside(`<img src="${ASSETS + f.image}" alt="" loading="lazy">`, f.name, `最高 ${r.best.toFixed(1)} cm`, `×${r.n}`)}</button>`).join('')}</div><div class="take">${held ? `<p><b>${held[0].name}</b>頭の上にかかげて、自慢します</p><button data-take="${held[0].id}">取り出す</button>` : '<p>魚を選ぶと、取り出せます</p>'}</div>` : '<p class="none">まだありません。<br>湖か川で釣ってみましょう</p>'}`;
   }
   help() {
     const rows = this.touch ? [['左側をドラッグ', '歩く・走る'], ['右側をスワイプ', '見まわす'], ['2本の指', '近づく・離れる'], ['ジャンプ', '右下のボタン']] : [['W A S D', '歩く'], ['Shift', '走る'], ['スペース', 'ジャンプ'], ['E', 'ピアノ・扉・釣り'], ['Q', 'スマホ'], ['B', '持ち物'], ['ホイール', '近づく・離れる']];
-    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖のそばで「釣りをする」</li><li>「投げる」を長く押し、好きな所ではなす</li><li>しばらく待つと、魚の影が来てウキをつんつんする</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>リールの針が丸に来たら押す。青い所は押し続ける</li><li>うまく押すと、上の魚が右へ進む。のがすと左へ下がり、左のはしまで行くと逃げられる</li></ol></section>`;
+    return `<section><h3>歩く</h3><dl>${rows.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join('')}</dl></section><section><h3>釣り</h3><ol><li>湖か川のそばで「釣りをする」</li><li>「投げる」を長く押し、好きな所ではなす</li><li>しばらく待つと、魚の影が来てウキをつんつんする</li><li>ウキが深くしずんだら、すぐ「引く！」</li><li>リールの針が丸に来たら押す。青い所は押し続ける</li><li>うまく押すと、上の魚が右へ進む。のがすと左へ下がり、左のはしまで行くと逃げられる</li></ol></section>`;
   }
   map() {
     const here = this.on.here();

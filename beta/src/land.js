@@ -54,9 +54,13 @@ export const PATHS = [
   curve([[23, 2.3], [26, 1.8], [31, 5], [39, 5]]),
   curve([[-.3, 10.2], [-2.4, 11.3], [-4.8, 12.6], [-6.6, 13.6], [-7.8, 13.6]]),
 ];
+/** 舞台から、柵の切れ目を通って川の岸へ出る小道 */
+export const TRAIL = curve([[4.6, 1.9], [8, 2.7], [11.2, 2.7], [14.0, 2.1], [16.3, 1.2], [18.0, .2]]);
 export const GATE = { u: -1.6, w: 15, turn: -.25 };
 export const HOME = { u: 13.8, w: -4.6, turn: -1.12, door: 1.66 };      // 中に入れる大木。橋の手前
 export const BRIDGE = { u: 20.55, w: 3.05, turn: .3 };
+/** 川。岸で釣りができる */
+export const RIVER = { name: '川', about: '川魚がすむ、草原のはしの流れ' };
 export const MILL = { u: 17, w: -72 };
 
 /** 妄想の湖。釣りができる池。歩ける範囲の境目(REACH)が、ちょうど真ん中を通る。dock は桟橋で、turn の向きに岸から水の上へ出る(岸の側が +) */
@@ -69,6 +73,10 @@ export const lakeAway = (u, w) => { const x = u - LAKE.u, y = w - LAKE.w, a = Ma
 export const SHORE = .14;
 /** 桟橋の板の上か。岸の側は、かわいた地面につながる所まで */
 export const onDock = (u, w, spare = 0) => { const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), x = u - DOCK.u, y = w - DOCK.w, l = x * s + y * c; return Math.abs(x * c - y * s) < DOCK.wide / 2 - .05 + spare && l > .08 - DOCK.long / 2 - spare && l < DOCK.long / 2 + .25 + spare; };
+/** 川の水ぎわからの距離。水の中はマイナス。橋の下と、そのまわりは、釣りでは岸と同じに数える */
+export const riverAway = (u, w) => { const x = u - BRIDGE.u, y = w - BRIDGE.w, s = Math.sin(BRIDGE.turn), c = Math.cos(BRIDGE.turn); return Math.max(away(STREAM, u, w) - 1.55, Math.abs(x * c - y * s) < 2.6 ? 1.15 - Math.abs(x * s + y * c) : -9); };
+/** 川のまん中の、いちばん近い所 */
+export const midstream = (u, w) => STREAM.reduce((b, p) => (Math.hypot(p[0] - u, p[1] - w) < Math.hypot(b[0] - u, b[1] - w) ? p : b));
 export const pathAway = (u, w) => Math.min(...PATHS.map((p) => away(p, u, w)));
 export const streamAway = (u, w) => Math.min(away(STREAM, u, w), Math.hypot(u - POND.at[0], w - POND.at[1]) - POND.r + .9, lakeAway(u, w) + 1.45);
 
@@ -89,10 +97,20 @@ export function height(x, z) {
   return mix(WATER - .75, h, smooth(POND.r - 2.2, POND.r + .7, p + wob));
 }
 
+// 歩ける広さ。ふだんは REACH までの円で、川の方だけ、水ぎわまで張り出す
+const TURNS = 1440, SIDEWAYS = [-.24, .42], limits = Array.from({ length: TURNS }, (_, i) => {
+  const a = i / TURNS * Math.PI * 2 - Math.PI; if (a < SIDEWAYS[0] || a > SIDEWAYS[1]) return REACH;
+  let r = REACH; for (; r < 20.6; r += .02) { const u = Math.cos(a) * r, w = Math.sin(a) * r; if (away(STREAM, u, w) < 1.72 || height(C.x + u, C.z + w) < WATER + .03 || Math.hypot(u - BRIDGE.u, w - BRIDGE.w) < 2.4) break; }
+  return r;
+});
+for (const way of [1, -1]) for (let k = 0; k < TURNS * 2; k++) { const i = ((k * way) % TURNS + TURNS) % TURNS, j = ((i - way) % TURNS + TURNS) % TURNS; limits[i] = Math.min(limits[i], limits[j] + .085); }      // 境目を、すべれるくらいなだらかにする
+/** 舞台の中心から見て、その方向へ歩ける広さ */
+export const limit = (u, w) => { const k = (Math.atan2(w, u) / (Math.PI * 2) + .5) * TURNS, i = Math.floor(k), t = k - i; return limits[i % TURNS] * (1 - t) + limits[(i + 1) % TURNS] * t; };
+
 /** 場所の性質。path 道、wet 水ぎわ、wood 森の中、lawn 草の生えぐあい(どれも 0〜1) */
 export function ground(x, z) {
   const u = x - C.x, w = z - C.z, r = Math.hypot(u, w), rough = (noise(u * 1.7, w * 1.7) - .5) * .7 + (noise(u * 5, w * 5) - .5) * .3;
-  const path = (1 - smooth(.35, .95, pathAway(u, w) + rough)) * .92, d = streamAway(u, w), wet = 1 - smooth(1.0, 2.1, d + rough * .6), wood = smooth(18, 25, r + rough * 4 + 4 * (noise(u * .15, w * .15) - .5));
+  const path = (1 - smooth(.35, .95, Math.min(pathAway(u, w), away(TRAIL, u, w) + .12) + rough)) * .92, d = streamAway(u, w), wet = 1 - smooth(1.0, 2.1, d + rough * .6), wood = smooth(18, 25, r + rough * 4 + 4 * (noise(u * .15, w * .15) - .5));
   const lawn = Math.min(1, smooth(.0, .45, 1 - path - .3)) * (1 - smooth(.35, .8, wet)) * (r < STUMP + .45 || (r < STUMP + 1.5 && Math.abs(Math.atan2(u, w) - STAIRS.a) < .42) ? 0 : 1) * (1 - .55 * wood);
   return { path, wet, wood, lawn };
 }
@@ -151,7 +169,7 @@ export function plan() {
   for (const s of [-1, 1]) for (let l = -2.15; l < 2.2; l += .16) { const [x, z] = at(BRIDGE.u + l * bc + s * .64 * bs, BRIDGE.w - l * bs + s * .64 * bc); solids.push({ x, z, r: .07, y0: by - 1, y1: by + 1 }); }
 
   // 柵。ところどころ切れて、草に埋もれながら続く
-  const fence = (pts) => {
+  const fence = (pts, turn) => {
     for (let i = 0; i < pts.length - 1; i++) {
       const [a, b] = [pts[i], pts[i + 1]], len = Math.hypot(b[0] - a[0], b[1] - a[1]), n = Math.round(len / 1.9);
       for (let k = 0; k < n; k++) {
@@ -159,11 +177,11 @@ export function plan() {
         put('fence', u, w, { turn: Math.atan2(-(z2 - z), x2 - x), size: len / n / 1.9, tilt: Math.atan2(height(x2, z2) - y, len / n) });
         for (let q = 0; q < 1; q += .14) solids.push({ x: x + (x2 - x) * q, z: z + (z2 - z) * q, r: .1, y0: y - 1, y1: y + .84 });
       }
-      if (i === pts.length - 2) put('fence_end', b[0], b[1], { r: .1, tall: .84 });
+      if (i === pts.length - 2) put('fence_end', b[0], b[1], { r: .1, tall: .84, turn });
     }
   };
   fence([[-13.4, -4.2], [-11.6, -9.0], [-7.5, -12.2], [-1.5, -13.4]]); fence([[2.2, -13.6], [8.2, -12.2], [12.4, -9.0]]);
-  fence([[14.4, -1.0], [13.8, 4.4], [11.2, 9.2], [6.6, 12.6], [2.0, 14.2]]); fence([[-4.8, 14.6], [-8.0, 15.5], [-10.0, 15.9]]); fence([[-14.6, 4.9], [-13.9, 1.0]]);      // 湖の所は空ける
+  fence([[14.4, -1.0], [14.25, .75]], 0); fence([[13.95, 3.45], [13.6, 4.9], [11.2, 9.2], [6.6, 12.6], [2.0, 14.2]]); fence([[-4.8, 14.6], [-8.0, 15.5], [-10.0, 15.9]]); fence([[-14.6, 4.9], [-13.9, 1.0]]);      // 湖の所は空ける
 
   // 腰かけの丸太
   for (const [k, u, w, turn] of [['bench', -4.2, 8.6, .55], ['bench', 5.0, 7.7, -.5], ['logpile', 8.4, 6.4, 1]]) {
@@ -224,7 +242,16 @@ export function plan() {
     put('ivy', u * (STUMP + .015), w * (STUMP + .015), { y: TOP, turn: a, size: .8 + rnd() * .45 });
   }
   for (let k = 0; k < 13; k++) { const a = k * 2.4 + .9; if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a)) - .24) < .5) continue; put(['daisy', 'butter', 'anemone'][k % 3], Math.sin(a) * (STUMP - .13), Math.cos(a) * (STUMP - .13), { y: TOP, size: .48 + rnd() * .2 }); }
-  return { things, solids, lamps };
+  // 川へ出る小道と、岸の歩ける所は、足もとを空ける。ここまでの置き方は変えないように、最後に取りのぞく
+  const gone = [], clear = (kind, t) => {
+    const u = t.x - C.x, w = t.z - C.z, r = Math.hypot(u, w), d = away(TRAIL, u, w);
+    if (/^(daisy|anemone|butter|bluebell)$/.test(kind)) return r > STUMP + 1 && d < .8;
+    if (/^(fern|mushrooms)$/.test(kind)) return d < 1.1;
+    if (/^(bush|rock_a|rock_b|rock_c)$/.test(kind)) return d < 1.7 || (r > 14 && r < limit(u, w) + (kind === 'bush' ? .7 : 0) && limit(u, w) > REACH + .3 && (kind === 'bush' || d < 2.6));
+    return false;
+  };
+  for (const kind in things) things[kind] = things[kind].filter((t) => { if (!clear(kind, t)) return true; gone.push(t); return false; });
+  return { things, solids: solids.filter((b) => !gone.some((t) => t.x === b.x && t.z === b.z)), lamps };
 }
 
 // 大木の中の部屋。床の中心が (0, 0, 0)、扉は +z。家具の場所は blender/meadow.py の den と揃える
