@@ -65,4 +65,4 @@ for name, make in K.items():
     F = abs(np.fft.rfft(loop)) ** 2; c = np.cumsum(F) / F.sum(); fr = np.fft.rfftfreq(N, 1 / SR); e = around(abs(loop), .02); print('REEL', name, 'peak %.2f' % abs(x).max(), 'hz', [int(fr[np.searchsorted(c, p)]) for p in (.1, .5, .9)], 'seam %.3f' % abs(loop[0] - loop[-1]), 'swing %.2f' % (e.std() / e.mean()))
 if USE:                                                    # 巻く音と、糸が出ていく音(糸だけ)を、少し長めに書き出す
     pad = lambda x: np.concatenate([x, x[:int(.5 * SR)]])
-    write(os.path.join(GAME, 'reel.mp3'), np.concatenate([pad(loops[USE[0]]), pad(loops['1'])])); print('REEL game', os.path.getsize(os.path.join(GAME, 'reel.mp3')))
+    f = os.path.join(GAME, f'reel-{USE[0]}.mp3'); write(f, np.concatenate([pad(loops[USE[0]]), pad(loops['1'])])); print('REEL game', os.path.getsize(f))
