@@ -201,7 +201,7 @@ export class Fishing {
   come() {
     const f = this.shadow, { bob } = this; let best = -9;
     for (let k = 0; k < 14; k++) { const a = Math.random() * Math.PI * 2, r = 1.25 + Math.random() * .5, x = bob.x + Math.cos(a) * r, z = bob.z + Math.sin(a) * r, deep = Math.min(.9, -away(x, z)) + Math.random() * .3; if (deep > best) { best = deep; f.x = x; f.z = z; } }
-    f.face = Math.atan2(-(bob.z - f.z), bob.x - f.x) + (Math.random() - .5) * 1.6; f.show = 0; f.gone = 0; this.prey = f; this.label();
+    f.face = Math.atan2(-(bob.z - f.z), bob.x - f.x) + (Math.random() - .5) * 1.6; f.show = 0; f.gone = 0; f.dir = Math.random() < .5 ? -1 : 1; f.held = 0; this.prey = f; this.label();
   }
 
   // ---------- 毎回の動き ----------
@@ -212,10 +212,16 @@ export class Fishing {
     if (this.on && g.state === 'wait' && !this.prey && (g.nibbled || g.next - g.t < COME)) this.come();
     if (this.prey && g.state === 'fight') { f.x = this.hook.x; f.z = this.hook.z; f.show = 0; } else if (this.prey || f.show > .02) {
       const dx = f.x - bob.x, dz = f.z - bob.z, d = Math.hypot(dx, dz) || 1, half = f.m.scale.x / 2; let want, sp;
-      if (this.prey) {                                             // 鼻先をウキの手前で止め、つつくときだけ、つんと前へ出る
-        const poke = this.dip > 0 || g.state === 'bite', gap = d - half - (poke ? .0 : .20 + .05 * Math.sin(this.wag * 1.3)); want = Math.atan2(dz, -dx) + (poke ? 0 : .16 * Math.sin(this.wag * .9)); sp = clamp(gap * (poke ? 9 : 1.7), -.35, poke ? 1.6 : .75);
+      let quick = 5;
+      if (this.prey) {                                             // ウキの周りをぐるぐる回り、つつく少し前に向きを変えて突っ込む
+        const left = g.state === 'wait' ? g.next - g.t : 0, poke = this.dip > .10 || g.state === 'bite' || left < .40, gap = d - half;
+        if (poke) { want = Math.atan2(dz, -dx); quick = 13; sp = gap > 0 ? Math.min(2.4, gap / Math.max(.07, left)) : Math.max(-.6, gap * 6); } else {
+          if (away(f.x, f.z) > -.22 && !(f.held > 0)) { f.dir = -f.dir; f.held = 1.2; } f.held -= dt;      // 岸に近づいたら、逆に回る
+          const R = half + .40, e = clamp((d - R) / .35, -1.6, 1.6), ux = dx / d, uz = dz / d, vx = -uz * f.dir - ux * e, vz = ux * f.dir - uz * e;
+          want = Math.atan2(-vz, vx) + .10 * Math.sin(this.wag * 2.1); quick = 7; sp = .95 + .22 * Math.sin(this.wag * 1.7);
+        }
       } else { f.gone -= dt; want = f.face + Math.sin(this.wag * 6) * .2; sp = 1.7 * Math.max(.25, f.gone); if (away(f.x, f.z) > -.5) want = Math.atan2(-(C.z + LAKE.w - f.z), C.x + LAKE.u - f.x); }      // さっと逃げて、消える
-      f.face += clamp(Math.atan2(Math.sin(want - f.face), Math.cos(want - f.face)), -1, 1) * (1 - Math.exp(-dt * 5)); f.x += Math.cos(f.face) * sp * dt; f.z -= Math.sin(f.face) * sp * dt;
+      f.face += clamp(Math.atan2(Math.sin(want - f.face), Math.cos(want - f.face)), -1, 1) * (1 - Math.exp(-dt * quick)); f.x += Math.cos(f.face) * sp * dt; f.z -= Math.sin(f.face) * sp * dt;
       f.show += ((this.prey ? 1 : 0) - f.show) * (1 - Math.exp(-dt * (this.prey ? 1.6 : 2.6))); f.phase -= dt * (3.2 + Math.abs(sp) * 11);
     }
     f.m.position.set(f.x, WATER + .006, f.z); f.m.rotation.y = f.face; if (g.fish) f.m.scale.setScalar(.50 + .30 * g.heavy); f.m.material.uniforms.wag.value = f.phase; f.m.material.uniforms.dark.value = (hour === 'night' ? .34 : .50) * f.show; f.m.visible = f.show > .02;
