@@ -52,7 +52,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
 - `public/assets/piano` グランドピアノの録音(短3度おき28個)
-- `src/` の草原の部分: `land.js` 地形と、物の置き場所・当たり判定、`nature.js` 空・光・風・水、`meadow.js` 組み立て、`walker.js` 三人称の歩行とカメラ(歩けるのは柵の少し外まで)、`breeze.js` 風や小川や鳥の音。音楽ホールは初めて入るときに読み込む
+- `src/` の草原の部分: `land.js` 地形と、物の置き場所・当たり判定、`nature.js` 空・光・風・水、`meadow.js` 組み立て、`walker.js` 三人称の歩行とカメラ(歩けるのは柵の少し外まで)、`breeze.js` 小川や滝や鳥の音。音楽ホールは初めて入るときに読み込む
 - `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` Xへの投稿、`audience.js` 採点モードの観客と拍手)
 
 公開は2段階。作業は `beta` ブランチでし、`npm run beta` で自分用のお試し版(https://in-on.github.io/music/beta/ 、`main` の `beta/`)だけを更新する。みんな用(https://in-on.github.io/music/)は、`npm run release` をするまで変わらない。お試し版は端末への保存も別にしてある(`src/site.js`)。画像や音は共通なので、変えるときは新しい名前のファイルにする。
