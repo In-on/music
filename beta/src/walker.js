@@ -1,4 +1,4 @@
-import { C, REACH, STUMP, TOP, WATER, height as land, turn, unturn } from './land.js';
+import { C, DOCK, REACH, SHORE, STUMP, TOP, WATER, height as land, lakeAway, onDock, turn, unturn } from './land.js';
 
 // 草原を三人称で歩く。地形の高さと、丸や四角の当たり判定だけを相手にする。player.js と同じ使い方ができる
 const RADIUS = .27, STEP = .30, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.6, FALL = 11.8;      // 高さ約0.9m、着地まで約0.78秒
@@ -58,9 +58,25 @@ export class Walker {
       }
       if (!hit) break;
     }
+    if (!this.room) this.shore();
     // 草原の端では、森の手前でそっと止める
     const { middle: c, edge } = this, u = p.x - c.x, w = p.z - c.z, r = Math.hypot(u, w);
     if (r > edge) { p.x = c.x + u / r * edge; p.z = c.z + w / r * edge; }
+  }
+
+  /** 湖の中か。桟橋の上はよい */
+  wet(p = this.pos) { const u = p.x - C.x, w = p.z - C.z; return lakeAway(u, w) < SHORE - .02 && !(onDock(u, w, .02) && this.dry(p)); }
+  /** 桟橋の板か、その付け根のかわいた岸に立っているか */
+  dry(p) { return p.y > DOCK.top - .12 || land(p.x, p.z) > WATER + .1; }
+  /** 湖には入れない。岸では水ぎわで、桟橋では板のふちで止めて、ふちに沿ってすべらせる */
+  shore() {
+    const p = this.pos, u = p.x - C.x, w = p.z - C.z, d = lakeAway(u, w); if (d >= SHORE) return;
+    if (this.dry(p)) {                    // 桟橋の高さにいるとき
+      if (onDock(u, w)) return;
+      const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), x = u - DOCK.u, y = w - DOCK.w, a = x * c - y * s, l = x * s + y * c, A = DOCK.wide / 2 - .05, B = DOCK.long / 2, a1 = Math.max(-A, Math.min(A, a)), l1 = Math.max(.08 - B, Math.min(B + .25, l));
+      if (Math.hypot(a - a1, l - l1) < SHORE - d + .02) { p.x = C.x + DOCK.u + a1 * c + l1 * s; p.z = C.z + DOCK.w - a1 * s + l1 * c; return; }
+    }
+    const e = .02, gx = lakeAway(u + e, w) - lakeAway(u - e, w), gz = lakeAway(u, w + e) - lakeAway(u, w - e), g = Math.hypot(gx, gz) || 1; p.x += gx / g * (SHORE - d); p.z += gz / g * (SHORE - d);
   }
 
   update(dt, mx, mz, run) {
@@ -80,7 +96,7 @@ export class Walker {
     for (let i = 0; i < n; i++) {
       const { x, z } = this.pos;
       this.pos.x += this.vel.x * dt / n; this.pos.z += this.vel.z * dt / n;
-      this.pushOut();
+      this.pushOut(); if (!this.room && this.wet() && !this.wet({ x, y: this.pos.y, z })) { this.pos.x = x; this.pos.z = z; }
       // 岩山のような急な坂は登れない
       if (!this.room && !this.air && land(this.pos.x, this.pos.z) - land(x, z) > 1.6 * Math.hypot(this.pos.x - x, this.pos.z - z) + .002 && this.floor() - this.pos.y > .02 && land(this.pos.x, this.pos.z) > .4) { this.pos.x = x; this.pos.z = z; }
       this.settle(dt / n);

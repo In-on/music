@@ -65,6 +65,10 @@ export const DOCK = { u: -9.12, w: 11.78, turn: .64, long: 3.2, wide: 1.06, top:
 export const SIGN = { u: -7.0, w: 11.3, turn: 1.85 };
 /** 池の岸からの距離。水の中はマイナス */
 export const lakeAway = (u, w) => { const x = u - LAKE.u, y = w - LAKE.w, a = Math.atan2(y, x); return Math.hypot(x, y) - LAKE.r * (1 + .09 * Math.sin(2 * a + .6) + .05 * Math.sin(3 * a + 2) + .025 * Math.sin(5 * a)); };
+/** 湖に入れない境目。岸からの距離(lakeAway)がこれより内側は、桟橋の上のほかは歩けない */
+export const SHORE = .14;
+/** 桟橋の板の上か。岸の側は、かわいた地面につながる所まで */
+export const onDock = (u, w, spare = 0) => { const s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), x = u - DOCK.u, y = w - DOCK.w, l = x * s + y * c; return Math.abs(x * c - y * s) < DOCK.wide / 2 - .05 + spare && l > .08 - DOCK.long / 2 - spare && l < DOCK.long / 2 + .25 + spare; };
 export const pathAway = (u, w) => Math.min(...PATHS.map((p) => away(p, u, w)));
 export const streamAway = (u, w) => Math.min(away(STREAM, u, w), Math.hypot(u - POND.at[0], w - POND.at[1]) - POND.r + .9, lakeAway(u, w) + 1.45);
 
