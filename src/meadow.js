@@ -179,7 +179,7 @@ export class Meadow {
   /** 足もとの草。カメラのまわりだけに生やし、動くと前へ回す */
   grass() {
     let src; this.models.grass.traverse((o) => { if (o.isMesh) src = o; });
-    const n = this.hi ? 8500 : 2600, g = new THREE.InstancedBufferGeometry(), d = new Float32Array(n * 4), rnd = random(77);
+    const n = this.hi ? 1700 : 520, g = new THREE.InstancedBufferGeometry(), d = new Float32Array(n * 4), rnd = random(77);
     g.index = src.geometry.index; for (const k of ['position', 'normal', 'color']) g.setAttribute(k, src.geometry.attributes[k]);
     for (let i = 0; i < n; i++) d.set([rnd(), rnd(), .02 + rnd() * .96, rnd() * Math.PI * 2], i * 4);
     g.setAttribute('seat', new THREE.InstancedBufferAttribute(d, 4)); g.instanceCount = n;
