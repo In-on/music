@@ -249,7 +249,7 @@ export class Fishing {
     this.pole(dt, camera, held); if (held || state === 'land') this.lift(dt, t, state); else if (fight) this.jump(dt);
     if (fight) {
       if (game.hits !== this.wasHits) { this.wasHits = game.hits; this.label(); }
-      $('pulled').style.transform = `scaleX(${clamp(game.pull)})`; $('swimmer').style.left = `${clamp(game.pull) * 100}%`;
+      $('pulled').style.transform = `scaleX(${clamp(game.pull)})`; $('swimmer').style.left = `${clamp(game.pull) * 100}%`; $('pull').classList.toggle('low', game.pull < .22);
     }
     // ねらい
     this.spot.visible = state === 'charge'; if (state === 'charge') { this.aim(); this.spot.position.set(this.land.x, WATER + .02, this.land.z); this.spot.scale.setScalar(1 + .08 * Math.sin(this.time * 9)); $('powered').style.transform = `scaleX(${game.power})`; }
@@ -280,7 +280,7 @@ export class Fishing {
       const q = clamp((t - FLIGHT[0]) / (FLIGHT[1] - FLIGHT[0])); bob.lerpVectors(this.start, this.land, 1 - (1 - q) ** 1.25); bob.y = this.start.y + (WATER - this.start.y) * q * q + (.55 + .16 * this.long) * Math.sin(Math.PI * q) * (1 - .3 * q); sag = -.10 * Math.sin(Math.PI * q); this.hung = 0;
     } else if (state === 'wait') { const dip = this.dip > 0 ? Math.sin(this.dip / .32 * Math.PI) : 0; bob.set(this.land.x + .02 * Math.sin(this.time * .6), deep - .055 * dip, this.land.z + .02 * Math.cos(this.time * .5)); sag = .16; } else if (state === 'bite') { bob.y += (WATER - .16 - bob.y) * (1 - Math.exp(-dt * 16)); bob.x = this.land.x + .05 * Math.sin(this.time * 15); sag = .03; } else if (state === 'fight') {
       // 魚は左右に走りながら、だんだん岸へ寄ってくる
-      const g = this.game, near = new V(w.pos.x, WATER, w.pos.z).addScaledVector(f, .95), run = g.wild ? .70 : .30, a = this.time * (g.wild ? 3.6 : 1.5), x = new V().lerpVectors(this.land, near, clamp((g.pull - .1) * .95)).addScaledVector(right, Math.sin(a) * run).addScaledVector(f, Math.cos(a * 1.3) * run * .4);
+      const g = this.game, near = new V(w.pos.x, WATER, w.pos.z).addScaledVector(f, .95), run = g.wild ? .70 : .30, a = this.time * (g.wild ? 3.6 : 1.5), x = new V().lerpVectors(this.land, near, clamp((g.pull - .5) * 1.8, -.22, .86)).addScaledVector(right, Math.sin(a) * run).addScaledVector(f, Math.cos(a * 1.3) * run * .4);
       for (let q = 0; q < 12 && away(x.x, x.z) > -.35; q++) { x.x += (C.x + LAKE.u - x.x) * .08; x.z += (C.z + LAKE.w - x.z) * .08; }
       this.hook.lerp(x, 1 - Math.exp(-dt * 6)); this.hook.y = WATER; if (g.leap > 0) bob.copy(this.fish.root.position); else bob.set(this.hook.x, WATER - .05 + .03 * Math.sin(this.time * 22), this.hook.z);
       this.foam = (this.foam ?? 0) - dt; if (this.foam < 0 && !(g.leap > 0)) { this.foam = g.wild ? .11 : .30; this.rings.add(bob.x, bob.z, g.wild ? .55 : .36, g.wild ? .55 : .34); if (g.wild) { this.splash(bob, 5, 1 + Math.random() * .5); } }

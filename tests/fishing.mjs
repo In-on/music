@@ -1,7 +1,7 @@
 // 釣りの決まりごとと記録のテスト: node tests/fishing.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { Angler, Bag, FISH, levelOf, LEVELS } from '../src/angling.js';
+import { Angler, Bag, FISH, HALF, levelOf, LEVELS } from '../src/angling.js';
 import { SHADES } from '../src/fish.js';
 import { random } from '../src/land.js';
 import { LONG, pose } from '../src/boast.js';
@@ -29,6 +29,12 @@ const fights = Array.from({ length: 200 }, (_, k) => { let n = 0; const p = pers
 ok('引き合いの長さがちょうどいい', fights[100] > 7 && fights[100] < 14 && fights[190] < 20, `まん中 ${fights[100].toFixed(1)}秒、長くて ${fights[190].toFixed(1)}秒`);
 const mash = (hz) => many(200, (g) => { if (g.state === 'bite') { g.press(); g.release(); } if (g.state === 'fight') { g.k = (g.k ?? 0) + hz / 60; if (g.k >= 1) { g.k -= 1; g.press(); g.release(); } } });
 ok('連打しても、押しっぱなしでも、釣れない', count(mash(9), 'got') < 10 && count(mash(5), 'got') < 20 && count(many(200, (g) => { if (g.state === 'bite') g.press(); }), 'got') === 0, `${count(mash(9), 'got')}、${count(mash(5), 'got')}`);
+{ // 魚の近さ
+  const start = (k) => { const g = new Angler(() => {}, random(k)); g.press(); g.release(); while (g.state !== 'bite') g.update(1 / 60); g.press(); g.release(); return g; }, g = start(3), from = g.pull; let up = 0, was = g.pull; for (let i = 0; i < 90; i++) { g.update(1 / 60); if (g.pull > was) up++; was = g.pull; }
+  ok('真ん中から始まり、だんだん下がる', from === HALF && up === 0 && was < HALF - .02 && was > HALF - .06, was.toFixed(3));
+  let drop = 0, sec = 0; while (g.state === 'fight') { const p = g.pull; g.update(1 / 60); sec += 1 / 60; drop = Math.max(drop, p - g.pull); }
+  ok('のがすと一気に下がり、左のはしで逃げられる', drop > LEVELS[0].loss * .9 && g.pull <= 0 && g.state === 'idle' && sec > 3 && sec < 9, `${sec.toFixed(1)}秒`);
+}
 { // 印の置き方
   const all = Array.from({ length: 60 }, (_, k) => { const seen = new Set(), p = person(.14, .02); play(k + 1, (g, r) => { for (const n of g.notes) seen.add(n); p(g, r); }); return [...seen]; }), l = LEVELS[0], gaps = all.flatMap((s) => s.slice(1).map((n, i) => n.t - s[i].t - s[i].long)), holds = all.flat().filter((n) => n.long);
   ok('印は、押し分けられる間をあけて、毎回ちがう所に出る', Math.min(...gaps) >= l.gap[0] - 1e-9 && l.gap[0] > l.good * 2 && new Set(all.map((s) => s.slice(0, 5).map((n) => n.t.toFixed(2)).join())).size === 60);
