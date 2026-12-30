@@ -28,6 +28,7 @@ import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
 import { Dream } from './dream.js';
 import { Sparkle } from './sparkle.js';
+import { Wheel } from './wheel.js';
 import { HOURS } from './nature.js';
 import { Walker } from './walker.js';
 import { loadWorld } from './world.js';
@@ -888,6 +889,7 @@ async function boot() {
   if (broken) return;
   $('go').textContent = '草原に入る';
   $('go').disabled = false;
+  Wheel.rehearse().catch(() => {});                // 釣りの引き合いの絵を、始まりの画面のうちに準備する
   $('go').addEventListener('click', () => {
     if (broken) return;
     started = input.enabled = true;

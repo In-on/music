@@ -1,5 +1,5 @@
 // 釣りの引き合いの画面。まわるリールの針と印、はじける星、きらきらした文字。#wheel の上に、引き合いの間だけ描く
-import { SIDE } from './angling.js';
+import { Angler, SIDE } from './angling.js';
 
 const $ = (id) => document.getElementById(id), TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
 const HUE = ['#ffe37a', '#ff9ecb', '#8ff0ff', '#b6ffa8', '#cdb4ff', '#ffc48a', '#ffffff'], RAIN = 'rain', INK = '#4a2360';
@@ -7,7 +7,7 @@ export const GOLD = ['#fffbe0', '#ffe05a', '#ff9b2e'], PINK = ['#fff0fa', '#ff9f
 const glows = {}, glow = (col) => glows[col] ??= (() => { const c = document.createElement('canvas'), x = c.getContext('2d'); c.width = c.height = 64; const q = x.createRadialGradient(32, 32, 0, 32, 32, 32); q.addColorStop(0, col); q.addColorStop(.25, col + '99'); q.addColorStop(1, col + '00'); x.fillStyle = q; x.fillRect(0, 0, 64, 64); return c; })();
 
 export class Wheel {
-  constructor() { this.cv = $('wheel'); this.g = this.cv.getContext('2d'); this.ink = document.createElement('canvas'); this.bits = []; this.hoops = []; this.says = []; this.beams = []; this.shown = 0; this.lit = 9; this.time = 0; this.pop = 9; this.combo = 0; }
+  constructor(cv = $('wheel')) { this.cv = cv; this.g = this.cv.getContext('2d'); this.ink = document.createElement('canvas'); this.bits = []; this.hoops = []; this.says = []; this.beams = []; this.shown = 0; this.lit = 9; this.time = 0; this.pop = 9; this.combo = 0; }
 
   /** 引き合いの始まり。大きさをはかる */
   open(pull) { this.shown = pull; this.beams = []; this.lit = 9; this.bits = []; this.hoops = []; this.says = []; this.combo = 0; this.pop = 9; this.size(); this.show = 0; }
@@ -18,6 +18,22 @@ export class Wheel {
     this.R = d.offsetWidth / 2 - 18; this.x = d.offsetLeft + d.offsetWidth / 2; this.y = d.offsetTop + d.offsetHeight / 2;
   }
   clear() { this.beams = []; this.bits = []; this.hoops = []; this.says = []; this.g.setTransform(1, 0, 0, 1, 0, 0); this.g.clearRect(0, 0, this.cv.width, this.cv.height); $('fever').classList.remove('on'); this.drawn = false; }
+
+  /** 初めて描く形や文字は、画面側の準備で一瞬止まる。遊ぶ前に、見えないほどうすい別の紙へひと通り描いて、先に済ませておく */
+  static async rehearse() {
+    const cv = document.createElement('canvas'), W = 844, H = 390, k = Math.min(2, devicePixelRatio || 1); cv.width = W * k; cv.height = H * k; cv.style.cssText = `position:fixed;left:0;top:0;width:${W}px;height:${H}px;opacity:.004;pointer-events:none;z-index:99`; cv.setAttribute('aria-hidden', 'true'); document.body.append(cv);
+    const w = new Wheel(cv), words = [() => w.hit(.6, { best: true, combo: 9, gain: .07 }), () => w.hit(.6, { combo: 8, gain: .07 }), () => w.hit(.6, { combo: 10, gain: .07 }), () => w.hit(.3, { best: true, long: true, combo: 11, gain: .07 }), () => w.hit(.3, { long: true, combo: 12, gain: .07 }), () => w.slip(), () => w.say('すばやい！', { pal: PINK }), () => w.win('フルコンボ！'), () => w.win('つれた！')];
+    // 引き合いを1回、早回しで遊ぶ。印が来たら押すだけの相手をつける
+    const g = new Angler((what, d) => { if (what === 'hit') w.hit(g.dial(d.n.t), { best: d.best, combo: d.combo, long: !!d.n.long, gain: d.gain }); }); g.press(); g.release(); while (g.state !== 'bite') g.update(.05); g.press(); g.release();
+    Object.assign(w, { W, H, k, x: 719, y: 269, R: 91, bar: [230, 30, 300], mute: true, size() {} }); w.open(.5);
+    try {
+      for (let i = 0; i < 84 && g.state === 'fight'; i++) {
+        for (let q = 0; q < 4; q++) { g.update(1 / 60); if (g.state !== 'fight') break; if (!g.now) { const n = g.notes.find((o) => o.state === 'wait' && g.t >= o.t - .02); if (n) { g.press(); if (!g.now) g.release(); } } }
+        if (g.state !== 'fight') break; if (i > 48 && i % 4 === 0) words[(i - 52) / 4]?.();
+        w.update(1 / 15, g, [500, 200, 420, 60]); await new Promise((ok) => { requestAnimationFrame(ok); setTimeout(ok, 300); });
+      }
+    } finally { cv.remove(); }
+  }
 
   // ---------- 知らせ ----------
   spot(turn) { const a = turn * TAU; return [this.x + Math.sin(a) * this.R, this.y - Math.cos(a) * this.R]; }
@@ -106,7 +122,7 @@ export class Wheel {
   update(dt, game, line) {
     const fight = game.state === 'fight', busy = fight || this.bits.length || this.says.length || this.hoops.length || this.beams.length; if (!busy) { if (this.drawn) this.clear(); return; }
     this.drawn = true; this.time += dt; this.pop += dt; if (fight) this.size(); const { g, k, W, H } = this; g.setTransform(k, 0, 0, k, 0, 0); g.clearRect(0, 0, W, H);
-    const pow = fight ? (game.now ? 1 : clamp(game.wind / .22)) : 0; $('fever').classList.toggle('on', fight && this.combo >= 7);
+    const pow = fight ? (game.now ? 1 : clamp(game.wind / .22)) : 0; if (!this.mute) $('fever').classList.toggle('on', fight && this.combo >= 7);
     if (pow > .03 && line && !(game.leap > 0)) {                    // うまく押すと、糸が光る
       const [a, b, c, d] = line; g.globalCompositeOperation = 'lighter'; g.lineCap = 'round'; g.strokeStyle = '#ffe9a0'; for (const [w, o] of [[11, .18], [5, .4], [2, .9]]) { g.globalAlpha = pow * o; g.lineWidth = w; g.beginPath(); g.moveTo(a, b); g.lineTo(c, d); g.stroke(); } g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       for (let i = 0; i < 4; i++) { const q = (this.time * 1.6 + i / 4) % 1; this.star(a + (c - a) * q, b + (d - b) * q, 7 * pow, this.time * 5 + i, HUE[i], pow); }
