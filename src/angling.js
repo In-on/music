@@ -2,8 +2,28 @@
 
 /** 釣れる魚。cm は大きさの幅。big から上は大物。rare はレア度で、引き合いの難しさ(LEVELS)が決まる */
 export const FISH = [
-  { id: 'trout', name: 'ニジマス', rare: 1, cm: [18, 52], big: 42, image: 'fish/trout.webp?v=1', place: '妄想の湖',
+  { id: 'trout', name: 'ニジマス', rare: 1, cm: [18, 52], big: 42, image: 'fish/kit/nijimasu.webp', place: '妄想の湖と川',
     text: '体の横の、虹のような赤い帯が目印。きれいで冷たい水が好き。海へ下って、大きく育って帰ってくるものもいる。' },
+  { id: 'koi_showa', name: 'ニシキゴイ 赤黒', rare: 1, cm: [50, 60], big: 57, image: 'fish/kit/koi_showa.webp', place: '川',
+    text: '昭和三色とよばれる品種。黒い体に、赤と白のもよう。昭和のはじめに、新潟で生まれた。' },
+  { id: 'koi_ogon', name: 'ニシキゴイ 黄金', rare: 1, cm: [50, 60], big: 57, image: 'fish/kit/koi_ogon.webp', place: '川',
+    text: '全身が金色にかがやくニシキゴイ。人になれやすく、手からえさを食べることもある。' },
+  { id: 'ginbuna', name: 'ギンブナ', rare: 1, cm: [15, 25], big: 22, image: 'fish/kit/ginbuna.webp', place: '川',
+    text: '川や池でおなじみの、銀色のフナ。ほとんどがメスで、メスだけでもふえることができる。' },
+  { id: 'yaritanago', name: 'ヤリタナゴ', rare: 1, cm: [7, 10], big: 9.1, image: 'fish/kit/yaritanago.webp', place: '川',
+    text: '生きた二枚貝の中に、卵を産む。春になると、オスのひれのふちが赤くそまる。' },
+  { id: 'baratanago', name: 'タイリクバラタナゴ', rare: 1, cm: [5, 7], big: 6.4, image: 'fish/kit/baratanago.webp', place: '川',
+    text: 'バラ色にかがやく、ひし形の小さな魚。大陸からやって来て、日本の川や池に広がった。' },
+  { id: 'oikawa_male2', name: 'オイカワ', rare: 1, cm: [12, 15], big: 14.1, image: 'fish/kit/oikawa_male2.webp', place: '川',
+    text: '夏になると、オスは青緑とオレンジのはでな色になる。浅い流れを、すばやく泳ぐ。' },
+  { id: 'yamame', name: 'ヤマメ', rare: 1, cm: [15, 22], big: 19.9, image: 'fish/kit/yamame.webp', place: '川',
+    text: 'きれいで冷たい流れにすむ、渓流の女王。体の横のだ円のもようは、パーマークとよばれる。' },
+  { id: 'iwana', name: 'イワナ', rare: 1, cm: [20, 35], big: 30.5, image: 'fish/kit/iwana.webp', place: '川',
+    text: '川のいちばん上流にすむ魚。背中の白い点が目印で、雨の日には地面をはって動くこともある。' },
+  { id: 'blackbass', name: 'ブラックバス', rare: 1, cm: [30, 40], big: 37, image: 'fish/kit/blackbass.webp', place: '川',
+    text: '大きな口で、小魚もザリガニもひと飲み。北アメリカの生まれで、引きが強い。' },
+  { id: 'bluegill', name: 'ブルーギル', rare: 1, cm: [15, 20], big: 18.5, image: 'fish/kit/bluegill.webp', place: '川',
+    text: 'えらぶたのはしが、青黒いのが名前のもと。オスは川底に丸い巣を作り、卵を守る。' },
   // ここから下は Fish Kit の魚(shoal.js)。id は、模型の名前と同じ
   { id: 'neontetra', name: 'ネオンテトラ', rare: 1, cm: [3, 4], big: 3.7, image: 'fish/kit/neontetra.webp', place: '妄想の湖',
     text: '青く光る線と、おなかの赤が目印。暗い水の中でもよく目立ち、仲間とはぐれないのに役立つといわれる。アマゾンの生まれ。' },
@@ -113,8 +133,9 @@ export class Angler {
   /** 釣った魚を見終わって、もう一度かまえる */
   again() { if (this.state === 'show') this.reset(); }
 
-  static choose(rnd = Math.random, id = null) {
-    const kind = FISH.find((k) => k.id === id) ?? FISH[Math.floor(rnd() * FISH.length)], [a, b] = kind.cm;
+  /** water は釣り場の名前。そこにすむ魚から選ぶ */
+  static choose(rnd = Math.random, id = null, water = '') {
+    const all = FISH.filter((k) => k.place.includes(water)), kind = FISH.find((k) => k.id === id) ?? all[Math.floor(rnd() * all.length)], [a, b] = kind.cm;
     return { id: kind.id, cm: Math.round((a + (b - a) * rnd() ** 1.6) * 10) / 10 };
   }
   /** 大きさ 0〜1 */
@@ -123,7 +144,7 @@ export class Angler {
     this.t += dt;
     const { rnd } = this;
     if (this.state === 'charge') this.power = .5 - .5 * Math.cos(this.t * 2.5); else if (this.state === 'cast' && this.t >= Angler.CAST) {
-      this.go('wait'); this.fish = Angler.choose(rnd); this.nibbles = 1 + Math.floor(rnd() * 3.4); this.nibbled = 0; this.next = between(rnd, 4.0, 7.5); this.tell('plop');
+      this.go('wait'); this.fish = Angler.choose(rnd, null, this.water); this.nibbles = 1 + Math.floor(rnd() * 3.4); this.nibbled = 0; this.next = between(rnd, 4.0, 7.5); this.tell('plop');
     } else if (this.state === 'wait' && this.t >= this.next) {
       if (this.late && !this.nibbled) { this.next = this.t + .4; return; }
       if (this.nibbled < this.nibbles) { this.nibbled++; this.next = this.t + between(rnd, .55, 1.5); this.tell('nibble'); } else { this.go('bite'); this.tell('bite'); }

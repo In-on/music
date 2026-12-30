@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Angler, FISH } from './angling.js';
 import { Burst } from './burst.js';
 import { shade } from './fish.js';
-import { C, DOCK, LAKE, WATER, height, lakeAway } from './land.js';
+import { C, DOCK, LAKE, RIVER, WATER, height, lakeAway, midstream, riverAway } from './land.js';
 import { dress } from './nature.js';
 import { Catch, seen } from './shoal.js';
 import { Splash } from './splash.js';
@@ -11,7 +11,10 @@ import { PINK, Wheel } from './wheel.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0), $ = (id) => document.getElementById(id);
 const ROD = 1.62, RINGS = 15, SIDES = 7, THREAD = 18, FLIGHT = [.415, Angler.CAST], COME = 3.0;      // 竿の長さ、投げたウキが飛んでいる時間、つつき始める何秒前に魚影が現れるか
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-const away = (x, z) => lakeAway(x - C.x, z - C.z);
+// 釣り場。away は水ぎわからの距離(水の中はマイナス)、mid は水のまん中
+const LAKESIDE = { name: LAKE.name, away: (x, z) => lakeAway(x - C.x, z - C.z), mid: () => [C.x + LAKE.u, C.z + LAKE.w], room: .85 };
+const RIVERSIDE = { name: RIVER.name, away: (x, z) => riverAway(x - C.x, z - C.z), mid: (x, z) => { const [u, w] = midstream(x - C.x, z - C.z); return [C.x + u, C.z + w]; }, room: .95 };
+let here = LAKESIDE; const away = (x, z) => here.away(x, z);
 
 /** 水面に広がる輪 */
 class Rings {
@@ -106,14 +109,16 @@ export class Fishing {
 
   // ---------- 始める・やめる ----------
   /** 釣りができる場所にいるか。水ぎわか、桟橋の上 */
-  near(p) { return !this.on && !this.walker.air && p.y > WATER - .02 && away(p.x, p.z) < .85; }
+  near(p) { return !this.on && !this.walker.air && p.y > WATER - .02 && !!this.beside(p); }
+  beside(p) { return [LAKESIDE, RIVERSIDE].find((s) => s.away(p.x, p.z) < s.room && s.away(...s.mid(p.x, p.z)) < -.8); }      // 橋の真横では、糸を投げる所がない
 
   enter() {
     const { walker: w } = this, u = w.pos.x - C.x - DOCK.u, v = w.pos.z - C.z - DOCK.w, s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), along = u * s + v * c, side = u * c - v * s;
+    here = this.beside(w.pos) ?? LAKESIDE; this.game.water = here.name;
     this.on = true; this.time = 0; this.told = null; this.game.reset(); w.vel.x = w.vel.z = 0; w.speed = 0;
     // 桟橋にいるときは、水に近い端へ寄る
-    this.step = Math.abs(side) < DOCK.wide / 2 + .1 && Math.abs(along) < DOCK.long / 2 + .1 ? { x: C.x + DOCK.u - s * 1.08 - c * .12, z: C.z + DOCK.w - c * 1.08 + s * .12 } : null;
-    const from = this.step ?? w.pos, ax = C.x + LAKE.u - from.x, az = C.z + LAKE.w - from.z;
+    this.step = here === LAKESIDE && Math.abs(side) < DOCK.wide / 2 + .1 && Math.abs(along) < DOCK.long / 2 + .1 ? { x: C.x + DOCK.u - s * 1.08 - c * .12, z: C.z + DOCK.w - c * 1.08 + s * .12 } : null;
+    const from = this.step ?? w.pos, mid = here.mid(from.x, from.z), ax = mid[0] - from.x, az = mid[1] - from.z;
     this.toward = Math.atan2(ax, az); if (this.step) { const q = DOCK.turn + Math.PI; this.toward = q + .5 * Math.atan2(Math.sin(this.toward - q), Math.cos(this.toward - q)); }      // 桟橋では、まっすぐ前と湖の真ん中の間を向く
     this.view(from); this.turn = { az: 0, el: 0 };
     this.sound.prepare([67, 71, 72, 74, 76, 79, 84, 88]); this.noise.prepare(); this.shine('');
@@ -183,7 +188,7 @@ export class Fishing {
     this.caught?.(first);
     this.noise.got(big || first || record);
     for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, v = 1.1 + Math.random() * 1.1; this.stars.add(this.fish.root.position, [Math.cos(a) * v, .5 + Math.random() * 1.6, Math.sin(a) * v], .7 + Math.random() * .6); }
-    $('gotname').textContent = kind.name; $('gotcm').textContent = f.cm.toFixed(1); $('gottag').textContent = tag; $('gottag').hidden = !tag; $('gotbest').textContent = `これまでに ${this.bag.get(f.id).n}匹　最高 ${this.bag.get(f.id).best.toFixed(1)} cm`;
+    $('gotname').textContent = kind.name; $('gotname').style.cssText = `white-space: nowrap; font-size: ${Math.min(24, 206 / kind.name.length).toFixed(1)}px`; $('gotcm').textContent = f.cm.toFixed(1); $('gottag').textContent = tag; $('gottag').hidden = !tag; $('gotbest').textContent = `これまでに ${this.bag.get(f.id).n}匹　最高 ${this.bag.get(f.id).best.toFixed(1)} cm`;
   }
 
   /** 体の向き。見まわすと、投げる向きも変わる */
@@ -201,7 +206,7 @@ export class Fishing {
     const { game, fish } = this, one = game.fish; game.late = true;
     const ok = await Promise.race([fish.wear(one.id), new Promise((r) => setTimeout(r, 15000, false))]);
     if (game.fish !== one) return;
-    if (!ok) { game.fish = Angler.choose(Math.random, 'trout'); fish.wear('trout'); }
+    if (!ok) { game.fish = Angler.choose(Math.random, 'trout'); fish.wear('trout', true); }
     game.late = false;
   }
   /** 魚影が、さっと逃げる */
@@ -229,7 +234,7 @@ export class Fishing {
           const R = half + .40, e = clamp((d - R) / .35, -1.6, 1.6), ux = dx / d, uz = dz / d, vx = -uz * f.dir - ux * e, vz = ux * f.dir - uz * e;
           want = Math.atan2(-vz, vx) + .10 * Math.sin(this.wag * 2.1); quick = 7; sp = .95 + .22 * Math.sin(this.wag * 1.7);
         }
-      } else { f.gone -= dt; want = f.face + Math.sin(this.wag * 6) * .2; sp = 1.7 * Math.max(.25, f.gone); if (away(f.x, f.z) > -.5) want = Math.atan2(-(C.z + LAKE.w - f.z), C.x + LAKE.u - f.x); }      // さっと逃げて、消える
+      } else { f.gone -= dt; want = f.face + Math.sin(this.wag * 6) * .2; sp = 1.7 * Math.max(.25, f.gone); if (away(f.x, f.z) > -.5) { const mid = here.mid(f.x, f.z); want = Math.atan2(-(mid[1] - f.z), mid[0] - f.x); } }      // さっと逃げて、消える
       f.face += clamp(Math.atan2(Math.sin(want - f.face), Math.cos(want - f.face)), -1, 1) * (1 - Math.exp(-dt * quick)); f.x += Math.cos(f.face) * sp * dt; f.z -= Math.sin(f.face) * sp * dt;
       f.show += ((this.prey ? 1 : 0) - f.show) * (1 - Math.exp(-dt * (this.prey ? 1.6 : 2.6))); f.phase -= dt * (3.2 + Math.abs(sp) * 11);
     }
@@ -300,7 +305,7 @@ export class Fishing {
     } else if (state === 'wait') { const dip = this.dip > 0 ? Math.sin(this.dip / .32 * Math.PI) : 0; bob.set(this.land.x + .02 * Math.sin(this.time * .6), deep - .055 * dip, this.land.z + .02 * Math.cos(this.time * .5)); sag = .16; soft = 3.2; } else if (state === 'bite') { bob.y += (WATER - .16 - bob.y) * (1 - Math.exp(-dt * 16)); bob.x = this.land.x + .05 * Math.sin(this.time * 15); sag = .03; } else if (state === 'fight') {
       // 魚は左右に走りながら、だんだん岸へ寄ってくる
       const g = this.game, near = new V(w.pos.x, WATER, w.pos.z).addScaledVector(f, .95), run = g.wild ? .70 : .30, a = this.time * (g.wild ? 3.6 : 1.5), x = new V().lerpVectors(this.land, near, clamp((g.pull - .5) * 1.8, -.22, .86)).addScaledVector(right, Math.sin(a) * run).addScaledVector(f, Math.cos(a * 1.3) * run * .4);
-      for (let q = 0; q < 12 && away(x.x, x.z) > -.35; q++) { x.x += (C.x + LAKE.u - x.x) * .08; x.z += (C.z + LAKE.w - x.z) * .08; }
+      for (let q = 0; q < 12 && away(x.x, x.z) > -.35; q++) { const mid = here.mid(x.x, x.z); x.x += (mid[0] - x.x) * .08; x.z += (mid[1] - x.z) * .08; }
       this.hook.lerp(x, 1 - Math.exp(-dt * 6)); this.hook.y = WATER; if (g.leap > 0) bob.copy(this.fish.root.position); else bob.set(this.hook.x, WATER - .05 + .03 * Math.sin(this.time * 22), this.hook.z);
       this.foam = (this.foam ?? 0) - dt; if (this.foam < 0 && !(g.leap > 0)) { this.foam = g.wild ? .11 : .30; this.rings.add(bob.x, bob.z, g.wild ? .55 : .36, g.wild ? .55 : .34); if (g.wild) { this.splash(bob, 5, 1 + Math.random() * .5); } }
     }

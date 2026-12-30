@@ -3,10 +3,12 @@ import { Trout } from './fish.js';
 import { addFishGloss } from './fish-gloss.js';
 import { ASSETS } from './site.js';
 
-// 釣った魚の姿。ニジマスは fish.js、ほかは Fish Kit(fish-kit.js と assets/fish/kit、CC0)の模型と動きをそのまま使う。
-// Kit は大きいので、魚が決まったときに、その1種類だけを読み込む
+// 釣った魚の姿。 Fish Kit(fish-kit.js と assets/fish/kit、CC0)の模型と動きをそのまま使う。
+// Kit は大きいので、魚が決まったときに、その1種類だけを読み込む。読めないときのために、画像のいらないニジマス(fish.js)を控えにする
 const KEEP = 5;                                  // 模型を手もとに残しておく種類の数。画像が大きいので、古い物から手放す
 let kit = null; const loads = new Map(), shown = new Set();
+/** 図鑑の id と、模型の名前がちがう魚 */
+export const MODEL = { trout: 'nijimasu' };
 /** 1種類の模型を読み込む。読めなければ、次に呼ばれたときにやり直す */
 function load(id) {
   if (!loads.has(id)) loads.set(id, (async () => {
@@ -16,7 +18,7 @@ function load(id) {
   })().catch((e) => { loads.delete(id); throw e; }));
   else { const p = loads.get(id); loads.delete(id); loads.set(id, p); }      // 使った順に並べ直す
   const wait = loads.get(id);
-  return wait.then(() => { for (const old of [...loads.keys()].slice(0, -KEEP)) if (![...shown].some((c) => c.id === old)) { loads.delete(old); kit.dropFish(old); } });
+  return wait.then(() => { for (const old of [...loads.keys()].slice(0, -KEEP)) if (![...shown].some((c) => c.model === old)) { loads.delete(old); kit.dropFish(old); } });
 }
 
 // ツヤ(fish-gloss.js)。うろこの見えない魚は、ぬれた肌のつやだけにする
@@ -52,25 +54,26 @@ export class Catch {
   constructor(warm) { this.root = new THREE.Group(); this.root.visible = false; this.warm = warm; this.id = null; this.ready = false; shown.add(this); }
 
   /** 種類を変える。準備ができると true。途中でほかの種類に変わったときと、読めなかったときは false */
-  async wear(id) {
-    if (this.id === id && (this.ready || this.wait)) return this.wait ?? true;
-    this.id = id; this.ready = false; this.actor?.dispose(); this.actor = this.gloss = null; this.root.clear();
-    if (id === 'trout') {
+  async wear(id, plain = false) {
+    if (this.id === id && (this.ready || this.wait) && (!plain || this.plain)) return this.wait ?? true;
+    this.id = id; this.ready = false; this.actor?.dispose(); this.actor = this.gloss = null; this.plain = plain; this.root.clear();
+    if (plain) {                                   // 控えのニジマス
       if (!this.trout) { this.trout = new Trout(); this.trout.root.visible = true; this.trout.gloss = addFishGloss(this.trout.root, { only: (m, mesh) => mesh === this.trout.meshes[0] }); }
       this.gloss = this.trout.gloss; this.root.add(this.trout.root); this.ready = true; this.wait = null; return true;
     }
-    return this.wait = load(id).then(async () => {
-      if (this.id !== id) return false;
-      const a = kit.createFish(id, 100); a.object.rotation.y = Math.PI / 2; a.drive = { speed: .8, turnRate: 0 }; a.update(.016);
-      this.actor = a; this.gloss = polish(a.object, id); await this.warm?.(a.object); if (this.id !== id) return false;
+    const now = () => this.id === id && !this.plain, model = MODEL[id] ?? id; this.model = model;
+    return this.wait = load(model).then(async () => {
+      if (!now()) return false;
+      const a = kit.createFish(model, 100); a.object.rotation.y = Math.PI / 2; a.drive = { speed: .8, turnRate: 0 }; a.update(.016);
+      this.actor = a; this.gloss = polish(a.object, id); await this.warm?.(a.object); if (!now()) return false;
       this.root.add(a.object); this.ready = true; this.wait = null; return true;
-    }).catch(() => { if (this.id === id) { this.id = null; this.wait = null; } return false; });
+    }).catch(() => { if (!now()) return false; if (id === 'trout') return this.wear(id, true); this.id = null; this.wait = null; return false; });
   }
 
   /** 泳がせる。force は曲がりの大きさ、speed は速さ。はげしいときは、針にかかって暴れる動きにする */
   swim(dt, force, speed) {
     this.gloss?.update(dt);
-    if (this.id === 'trout') { this.trout.swim(dt, force, speed); return; }
+    if (this.plain) { this.trout?.swim(dt, force, speed); return; }
     const a = this.actor; if (!a || !this.ready) return;
     a.setMotion(force > .3 ? 'hooked' : 'swim'); a.drive.speed = .35 + speed * .07; a.update(Math.min(dt, .05));
   }

@@ -1,7 +1,7 @@
 // 音楽の草原の歩行テスト: node tests/meadow.mjs
 import { readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
-import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, WATER, DOCK, LAKE, height, lakeAway, plan, streamAway, unturn, onDock } from '../src/land.js';
+import { GRAND, C, FURNITURE, GATE, HOME, REACH, ROOM, STUMP, TOP, WATER, DOCK, LAKE, height, lakeAway, plan, streamAway, unturn, onDock, limit, riverAway, midstream, BRIDGE } from '../src/land.js';
 import { Walker } from '../src/walker.js';
 
 const L = JSON.parse(readFileSync(new URL('../public/assets/layout.json', import.meta.url)));
@@ -40,7 +40,7 @@ ok('柵の切れ目から、柵の少し外まで出られる', Math.hypot(p.pos
 let stuck = 0, far = 0;
 for (let a = 0; a < 48; a++) for (const [u, w] of [[-1.2, 9.4], [-9, 7]]) {
   const q = start(u, w, a / 48 * Math.PI * 2), was = { ...q.pos }; go(q, 14, true);
-  assert(Number.isFinite(q.pos.y) && Math.hypot(q.pos.x - C.x, q.pos.z - C.z) <= REACH + .01, '外に出た ' + a);
+  assert(Number.isFinite(q.pos.y) && Math.hypot(q.pos.x - C.x, q.pos.z - C.z) <= limit(q.pos.x - C.x, q.pos.z - C.z) + .01, '外に出た ' + a);
   assert(q.pos.y > height(q.pos.x, q.pos.z) - .3, '地面にもぐった ' + at(q));
   if (Math.hypot(q.pos.x - was.x, q.pos.z - was.z) < .5) stuck++;
   const back = { ...q.pos }; q.yaw += Math.PI; go(q, 2, true); if (Math.hypot(q.pos.x - back.x, q.pos.z - back.z) < .5 && !onDock(back.x - C.x, back.z - C.z)) far++;      // 桟橋の先では、横は湖なので進めない
@@ -75,4 +75,16 @@ ok('木は小川の中に生えていない', blocked === 0);
     if (Math.hypot(w.pos.x - at0.x, w.pos.z - at0.z) < .5) stuck++;
   }
   ok('部屋の中で、壁や家具をすり抜けない', !out && !inside && !stuck, `${out} ${inside} ${stuck}`);
+}
+{ // 川の岸
+  const { x: px, z: pz } = go(start(9, 2.7, Math.atan2(-8.8, 2.5)), 4.6).pos, u = px - C.x, w = pz - C.z;
+  ok('柵の切れ目から、川の手前まで歩いて行ける', riverAway(u, w) < .95 && riverAway(u, w) > .1 && height(px, pz) > WATER, `${u.toFixed(1)}, ${w.toFixed(1)}`);
+  let wet = 0, stuck = 0, spots = 0, tries = 0;
+  for (let k = 0; k < 60; k++) for (const run of [false, true]) {
+    const q = start(16.4, 1.2, k / 30 * Math.PI), was = { ...q.pos }; let n = 0, bad = false; tries++; go(q, 5, run, () => { if (++n % 25 === 0) q.jump(); bad ||= riverAway(q.pos.x - C.x, q.pos.z - C.z) < .02 || Math.hypot(q.pos.x - C.x - BRIDGE.u, q.pos.z - C.z - BRIDGE.w) < 2.3; });
+    if (bad) wet++; if (Math.hypot(q.pos.x - was.x, q.pos.z - was.z) < .4) stuck++;
+    const a = q.pos.x - C.x, b = q.pos.z - C.z; if (riverAway(a, b) < .95 && riverAway(...midstream(a, b)) < -.8) spots++;
+  }
+  ok('岸で走っても跳んでも、川にも橋にも入らない', wet === 0 && stuck === 0, `${wet}、動けない ${stuck}`);
+  ok('川の岸に、釣りのできる所がある', spots > 15, `${spots} / ${tries}`);
 }

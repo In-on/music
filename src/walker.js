@@ -1,4 +1,4 @@
-import { C, DOCK, REACH, SHORE, STUMP, TOP, WATER, height as land, lakeAway, onDock, turn, unturn } from './land.js';
+import { C, DOCK, LIVE, REACH, SHORE, STUMP, TOP, WATER, height as land, lakeAway, limit, onDock, turn, unturn } from './land.js';
 
 // 草原を三人称で歩く。地形の高さと、丸や四角の当たり判定だけを相手にする。player.js と同じ使い方ができる
 const RADIUS = .27, STEP = .30, BODY = 1.1, WALK = 2.5, RUN = 4.8, JUMP = 4.6, FALL = 11.8;      // 高さ約0.9m、着地まで約0.78秒
@@ -60,7 +60,7 @@ export class Walker {
     }
     if (!this.room) this.shore();
     // 草原の端では、森の手前でそっと止める
-    const { middle: c, edge } = this, u = p.x - c.x, w = p.z - c.z, r = Math.hypot(u, w);
+    const { middle: c } = this, u = p.x - c.x, w = p.z - c.z, r = Math.hypot(u, w), edge = this.room ? this.edge : limit(u, w);
     if (r > edge) { p.x = c.x + u / r * edge; p.z = c.z + w / r * edge; }
   }
 
@@ -90,8 +90,8 @@ export class Walker {
     this.vel.x += ((mx * c - mz * s) * top - this.vel.x) * k;
     this.vel.z += ((-mx * s - mz * c) * top - this.vel.z) * k;
     // 草原の端では、急に止めずに、外へ向かう速さだけをだんだん弱める
-    const eu = this.pos.x - C.x, ew = this.pos.z - C.z, er = Math.hypot(eu, ew), out = !this.room && er > REACH - 1.4 ? (this.vel.x * eu + this.vel.z * ew) / er : 0;
-    if (out > 0) { const cut = out - Math.min(out, (REACH - er) * 2.4); this.vel.x -= cut * eu / er; this.vel.z -= cut * ew / er; }
+    const eu = this.pos.x - C.x, ew = this.pos.z - C.z, er = Math.hypot(eu, ew), end = this.room ? 0 : limit(eu, ew), out = !this.room && er > end - 1.4 ? (this.vel.x * eu + this.vel.z * ew) / er : 0;
+    if (out > 0) { const cut = out - Math.min(out, (end - er) * 2.4); this.vel.x -= cut * eu / er; this.vel.z -= cut * ew / er; }
     const n = Math.max(1, Math.ceil(Math.hypot(this.vel.x, this.vel.z) * dt / .07));
     for (let i = 0; i < n; i++) {
       const { x, z } = this.pos;
@@ -133,6 +133,9 @@ export class Walker {
       if (a > 1e-6) free = Math.min(free, (-b + Math.sqrt(Math.max(0, b * b - a * (tx * tx + tz * tz - wall * wall)))) / a);
       if (dy > 1e-3) free = Math.min(free, (top - ty) / dy);
       free = Math.max(.5, free);
+    }
+    if (!this.room && Math.hypot(tx - C.x, tz - C.z) > REACH) {      // 川の岸では、そのまま描いている広さの外へカメラが出ないようにする
+      const u = tx - C.x, w = tz - C.z, a = dx * dx + dz * dz, b = u * dx + w * dz, R = LIVE + .4; if (a > 1e-6) free = Math.max(1.2, Math.min(free, (-b + Math.sqrt(Math.max(0, b * b - a * (u * u + w * w - R * R)))) / a));
     }
     this.reach += (free - this.reach) * (1 - Math.exp(-dt * (free < this.reach ? 18 : 4)));
     const x = tx + dx * this.reach, z = tz + dz * this.reach, over = this.room ? 0 : Math.hypot(x - C.x, z - C.z) < STUMP + .3 ? TOP : land(x, z);
