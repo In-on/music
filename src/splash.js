@@ -53,7 +53,7 @@ export class Splash {
   swing() {
     const { ctx, out } = this.sound; if (!ctx) return;
     if (this.noise?.sampleRate !== ctx.sampleRate) { const b = this.noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate), d = b.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1; }
-    const t = ctx.currentTime + .22, long = .34, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
+    const t = ctx.currentTime + .20, long = .26, s = ctx.createBufferSource(), f = ctx.createBiquadFilter(), g = ctx.createGain();
     s.buffer = this.noise; f.type = 'bandpass'; f.Q.value = .9; f.frequency.setValueAtTime(320, t); f.frequency.exponentialRampToValueAtTime(1500, t + long * .5); f.frequency.exponentialRampToValueAtTime(480, t + long);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(.13, t + long * .45); g.gain.linearRampToValueAtTime(0, t + long); s.connect(f).connect(g).connect(out); s.start(t); s.stop(t + long + .02);
   }
