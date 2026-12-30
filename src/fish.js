@@ -107,10 +107,10 @@ function sheet() {
   const t = new THREE.DataTexture(out, TW, TH * n); t.magFilter = t.minFilter = THREE.LinearFilter; t.needsUpdate = true;
   return t;
 }
-/** 水の中の魚の影。頭が +x、長さ 1 */
-export function shade() {
+/** 水の中の魚の影。頭が +x、長さ 1。name は SHADES の名前 */
+export function shade(name) {
   const g = new THREE.PlaneGeometry(1, TH / TW, 18, 1).rotateX(-Math.PI / 2);
-  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: sheet() }, shape: { value: 0 }, wag: { value: 0 }, dark: { value: .4 } },
+  const m = new THREE.Mesh(g, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { map: { value: sheet() }, shape: { value: Math.max(0, SHADES.findIndex(([n]) => n === name)) }, wag: { value: 0 }, dark: { value: .4 } },
     vertexShader: 'varying vec2 vAt; uniform float wag; void main() { vAt = uv; vec3 p = position; p.z += sin( wag + uv.x * 4.2 ) * .085 * pow( 1. - uv.x, 1.6 ); gl_Position = projectionMatrix * modelViewMatrix * vec4( p, 1. ); }',
     fragmentShader: `varying vec2 vAt; uniform sampler2D map; uniform float shape, dark;
       void main() { float a = texture2D( map, vec2( vAt.x, ( clamp( vAt.y, .01, .99 ) + shape ) / ${SHADES.length}. ) ).a; if ( a < .01 ) discard; gl_FragColor = vec4( .012, .05, .055, a * dark ); }` }));
