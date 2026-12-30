@@ -7,12 +7,14 @@ export const FISH = [
 ];
 
 /** レア度ごとの、引き合いの難しさ。1つ目がいちばん簡単。レアな魚を足すときに、続きを書き足す。時間は秒
- * turn リールの針がひと回りする時間、gap 次の印までの間、long 青い所の長さ、hold 青い所の割合、best/good ぴったり・まずまずと数えるずれ、
+ * turn リールの針がひと回りする時間、gap 印どうしの、いちばん短い間、two ひと回りに丸が2つ出る割合(残りは1つ)、best/good ぴったり・まずまずと数えるずれ、
  * gain 合ったときに寄る量、loss のがしたときに一気に離れる量、drain 何もしなくても1秒に離れていく量 */
 /** 引き合いの始まりの、魚の近さ。0 で逃げられ、1 で釣れる */
 export const HALF = .5;
+/** リールの右斜め下。押す親指にかくれて見えにくいので、丸は置かず、いつも同じ長押しにする(針の向き。0 が上、.25 が右、.5 が下) */
+export const SIDE = [.22, .52];
 export const LEVELS = [
-  { turn: 3.2, gap: [.78, 1.35], long: [.85, 1.45], hold: .32, best: .12, good: .26, gain: [.066, .088], loss: .08, drain: .02 },
+  { turn: 3.2, gap: .62, two: .55, best: .12, good: .26, gain: [.066, .088], loss: .08, drain: .02 },
 ];
 export const levelOf = (id) => LEVELS[Math.min(LEVELS.length, FISH.find((k) => k.id === id)?.rare ?? 1) - 1];
 
@@ -34,7 +36,7 @@ export class Angler {
       this.go('idle'); this.tell(early ? 'early' : 'reel');
     } else if (state === 'bite') {
       const quick = this.t < .55;
-      this.go('fight'); Object.assign(this, { pull: HALF, strain: .4, wild: false, turn: 2.6, combo: 0, hits: 0, leaps: 0, leap: 0, perfect: true, notes: [], now: null, wind: 0, full: 0, made: 1.7, level: levelOf(this.fish.id) }); this.plan(); this.tell('hook', quick);
+      this.go('fight'); Object.assign(this, { pull: HALF, strain: .4, wild: false, turn: 2.6, combo: 0, hits: 0, leaps: 0, leap: 0, perfect: true, notes: [], now: null, wind: 0, full: 0, made: .5, lap: 0, level: levelOf(this.fish.id) }); this.plan(); this.tell('hook', quick);
     } else if (state === 'fight') this.strike();
   }
   release() {
@@ -63,13 +65,14 @@ export class Angler {
   }
 
   /** リールの針の向き(0〜1でひと回り)。印も、押す時刻をこれで置き場所に直す */
-  dial(t = this.t) { return t / this.level.turn; }
-  /** 次の印を、でたらめな間で置いていく。針がもうすぐひと回りして重なる所には、まだ出さない */
+  dial(t = this.t) { return SIDE[1] + t / this.level.turn; }      // 右斜め下を過ぎた所から始まる
+  /** ひと回りごとに、見える所へ丸を1つか2つ、でたらめな間で置き、右斜め下には決まった長押しを置く */
   plan() {
     const { rnd, level: l, notes } = this;
     while (this.made < this.t + l.turn * .82) {
-      const last = notes.at(-1), long = this.hits + notes.length > 0 && !last?.long && rnd() < l.hold ? between(rnd, ...l.long) : 0;
-      notes.push({ t: this.made, long, state: 'wait' }); this.made += long + between(rnd, ...l.gap);
+      const side = (++this.lap + SIDE[0] - SIDE[1]) * l.turn, long = (SIDE[1] - SIDE[0]) * l.turn, many = this.lap > 1 && rnd() < l.two ? 2 : 1, spare = side - this.made - (many + 1) * l.gap;
+      Array.from({ length: many }, () => rnd() * spare).sort((a, b) => a - b).forEach((s, i) => notes.push({ t: this.made + (i + 1) * l.gap + s, long: 0, state: 'wait' }));
+      notes.push({ t: side, long, side: true, state: 'wait' }); this.made = side + long;
     }
   }
   /** 押した。いちばん近い印と、どれだけずれたかで決まる */

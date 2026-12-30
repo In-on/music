@@ -1,4 +1,6 @@
 // 釣りの引き合いの画面。まわるリールの針と印、はじける星、きらきらした文字。#wheel の上に、引き合いの間だけ描く
+import { SIDE } from './angling.js';
+
 const $ = (id) => document.getElementById(id), TAU = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), FONT = '"Hiragino Maru Gothic ProN", "Hiragino Sans", "Yu Gothic UI", "Meiryo", sans-serif';
 const HUE = ['#ffe37a', '#ff9ecb', '#8ff0ff', '#b6ffa8', '#cdb4ff', '#ffc48a', '#ffffff'], RAIN = 'rain', INK = '#4a2360';
 export const GOLD = ['#fffbe0', '#ffe05a', '#ff9b2e'], PINK = ['#fff0fa', '#ff9fd6', '#e64fa8'], SKY = ['#f0feff', '#86e6ff', '#2d9cf0'], GREY = ['#f4f6fa', '#c3cedd', '#8796ad'];
@@ -79,8 +81,9 @@ export class Wheel {
     const { g, x, y, R } = this, now = game.dial(), l = game.level, a = now * TAU; g.lineCap = 'round';
     this.shine(x, y, R * 1.75, '#8ff0ff', .20 + (down ? .25 : 0)); g.fillStyle = 'rgba(27,20,48,.86)'; g.beginPath(); g.arc(x, y, R + 16, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); this.ring(R, 22, 'rgba(255,255,255,.15)');
     for (let i = 0; i < 6; i++) { g.globalAlpha = .15 - i * .024; g.fillStyle = '#ffe37a'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, R + 11, a - Math.PI / 2 - (i + 1) * .16, a - Math.PI / 2 - i * .16); g.fill(); } g.globalAlpha = 1;      // 針の通ったあと
+    g.globalAlpha = .30; this.ring(R, 23, '#4cc4ff', SIDE[0] - .25, SIDE[1] - .25); g.globalAlpha = 1;      // 右斜め下は、いつも長押し
     for (const n of game.notes) if (n.long && (n.state === 'wait' || n.state === 'held')) {
-      const from = game.dial(n.t), to = game.dial(n.t + n.long), lit = n.state === 'held', s = lit ? Math.min(to - .002, now) : from, al = clamp((l.turn * .82 - (n.t - game.t)) / .3);
+      const from = game.dial(n.t), to = game.dial(n.t + n.long), lit = n.state === 'held', s = lit ? Math.min(to - .002, now) : from, al = clamp((l.turn * .66 - (n.t - game.t)) / .3);
       // 端から端まで、玉と同じように光る。にじむ光を並べ、うすい中身、明るいふち、白い芯を重ねる
       const col = lit ? ['#8f7bff', '#ff7ad0', '#ffd23a', '#5ff0b0', '#4cc4ff'][Math.floor(this.time * 2.5) % 5] : '#4cc4ff', beat = .88 + .12 * Math.sin(this.time * 5 + n.t * 3), h = 11.5, s0 = s * TAU - Math.PI / 2, s1 = to * TAU - Math.PI / 2, at = (q, r) => [x + Math.cos(q) * r, y + Math.sin(q) * r], step = 11 / R, many = Math.max(1, Math.ceil((s1 - s0) / step));
       for (let i = 0; i <= many; i++) { const [u, v] = at(s0 + (s1 - s0) * i / many, R), wave = .75 + .25 * Math.sin(this.time * 7 - i * .7); this.shine(u, v, 40, col, al * beat * wave * (lit ? .34 : .26)); this.shine(u, v, 15, '#ffffff', al * beat * wave * (lit ? .38 : .34)); }
@@ -89,7 +92,7 @@ export class Wheel {
       if (lit && Math.random() < .8) { const [u, v] = this.spot(now), q = Math.random() * TAU, sp = 60 + 130 * Math.random(); this.bits.push({ x: u, y: v, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 40, r: 3 + 5 * Math.random(), t: 0, life: .6, rot: q, spin: 5, col: HUE[Math.floor(Math.random() * 7)] }); }
     }
     for (const n of game.notes) if (n.state === 'wait') {
-      const [u, v] = this.spot(game.dial(n.t)), near = clamp(1 - Math.abs(n.t - game.t) / .5), r = (n.long ? 14.5 : 15.5) * (1 + .12 * near), al = clamp((l.turn * .82 - (n.t - game.t)) / .3); const col = n.long ? '#4cc4ff' : '#ffd23a', beat = .88 + .12 * Math.sin(this.time * 5 + n.t * 3);
+      const [u, v] = this.spot(game.dial(n.t)), near = clamp(1 - Math.abs(n.t - game.t) / .5), r = (n.long ? 14.5 : 15.5) * (1 + .12 * near), al = clamp((l.turn * (n.long ? .66 : .82) - (n.t - game.t)) / .3); const col = n.long ? '#4cc4ff' : '#ffd23a', beat = .88 + .12 * Math.sin(this.time * 5 + n.t * 3);
       // 透けて光る玉。まわりへにじむ光、うすい中身、明るいふち、まん中の光
       this.shine(u, v, r * 3.3, col, al * beat * (.70 + .30 * near)); this.shine(u, v, r * 1.7, col, al * beat * (.35 + .4 * near));
       const q = g.createRadialGradient(u, v, 0, u, v, r); for (const [k, o] of [[0, .45], [.35, .12], [.70, .10], [.90, .30], [1, .70]]) q.addColorStop(k, n.long ? `rgba(120,215,255,${o})` : `rgba(255,214,70,${o})`);

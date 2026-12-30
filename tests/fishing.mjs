@@ -1,7 +1,7 @@
 // 釣りの決まりごとと記録のテスト: node tests/fishing.mjs
 import assert from 'node:assert/strict';
 import { existsSync } from 'node:fs';
-import { Angler, Bag, FISH, HALF, levelOf, LEVELS } from '../src/angling.js';
+import { Angler, Bag, FISH, HALF, levelOf, LEVELS, SIDE } from '../src/angling.js';
 import { SHADES } from '../src/fish.js';
 import { random } from '../src/land.js';
 import { LONG, pose } from '../src/boast.js';
@@ -41,8 +41,10 @@ ok('連打しても、押しっぱなしでも、釣れない', count(mash(9), '
 }
 { // 印の置き方
   const all = Array.from({ length: 60 }, (_, k) => { const seen = new Set(), p = person(.14, .02); play(k + 1, (g, r) => { for (const n of g.notes) seen.add(n); p(g, r); }); return [...seen]; }), l = LEVELS[0], gaps = all.flatMap((s) => s.slice(1).map((n, i) => n.t - s[i].t - s[i].long)), holds = all.flat().filter((n) => n.long);
-  ok('印は、押し分けられる間をあけて、毎回ちがう所に出る', Math.min(...gaps) >= l.gap[0] - 1e-9 && l.gap[0] > l.good * 2 && new Set(all.map((s) => s.slice(0, 5).map((n) => n.t.toFixed(2)).join())).size === 60);
-  ok('タップと長押しがまざり、長押しは続かない', holds.length > all.flat().length * .12 && holds.length < all.flat().length * .4 && all.every((s) => !s[0].long && s.every((n, i) => !i || !n.long || !s[i - 1].long)), `${holds.length} / ${all.flat().length}`);
+  ok('印は、押し分けられる間をあけて、毎回ちがう所に出る', Math.min(...gaps) >= l.gap - 1e-9 && l.gap > l.good * 2 && new Set(all.map((s) => s.slice(0, 5).map((n) => n.t.toFixed(2)).join())).size === 60);
+  const where = (t) => { const k = SIDE[1] + t / l.turn; return k - Math.floor(k); };
+  ok('右斜め下は、いつも同じ長押しで、丸は来ない', holds.every((n) => Math.abs(where(n.t) - SIDE[0]) < 1e-6 && Math.abs(n.long / l.turn - (SIDE[1] - SIDE[0])) < 1e-6) && all.flat().every((n) => n.long || where(n.t) < SIDE[0] - .1 || where(n.t) > SIDE[1] + .1));
+  ok('タップと長押しがまざり、長押しは続かない', holds.length > all.flat().length * .3 && holds.length < all.flat().length * .5 && all.every((s) => !s[0].long && s.every((n, i) => !i || !n.long || !s[i - 1].long)), `${holds.length} / ${all.flat().length}`);
   ok('印どうしが、リールの上で重ならない', all.every((s) => s.every((n, i) => s.slice(i + 1).every((m) => m.t - n.t >= l.turn * .82 || m.t - n.t - n.long > .5))));
   ok('どの魚にも、レア度の難しさがある', FISH.every((f) => levelOf(f.id) && f.rare >= 1));
 }
