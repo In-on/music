@@ -1,6 +1,6 @@
 import { C, POND, STREAM, random } from './land.js';
 
-// 草原の環境音。風、小川、滝、小鳥、夜の虫を計算で作り、近さと時間帯で音量を変える
+// 草原の環境音。小川、滝、小鳥、夜の虫を計算で作り、近さと時間帯で音量を変える
 const near = (d, far) => Math.max(0, 1 - d / far) ** 2;
 
 export class Breeze {
@@ -21,9 +21,8 @@ export class Breeze {
       let at = s; for (const [type, hz, q] of filters) { const f = ctx.createBiquadFilter(); f.type = type; f.frequency.value = hz; f.Q.value = q; at.connect(f); at = f; }
       at.connect(g).connect(this.bus); s.start(0, Math.random() * 4); return g;
     };
-    this.wind = loop(.7, ['highpass', 160, .5], ['lowpass', 620, .4]);
     this.brook = loop(1.25, ['highpass', 420, .6], ['peaking', 1150, 1.2], ['lowpass', 3600, .5]);
-    this.fall = loop(.95, ['highpass', 220, .5], ['lowpass', 2400, .4]);
+    this.fall = loop(1.3, ['highpass', 1100, .5], ['highpass', 1100, .5], ['lowpass', 5200, .4]);      // 低い所を残すと、風のようにゴーと響く
   }
 
   chirp(t0, f, len, up, vol, pan) {
@@ -41,8 +40,6 @@ export class Breeze {
     const now = ctx.currentTime, set = (g, v) => g.gain.setTargetAtTime(v, now, .35), u = pos.x - C.x, w = pos.z - C.z;
     set(this.bus, on ? (soft ? .35 : 1) : 0);
     if (!on) return;
-    this.t = (this.t ?? 0) + dt;
-    set(this.wind, .055 + .03 * Math.sin(this.t * .31) + .018 * Math.sin(this.t * .83 + 1));
     set(this.brook, .085 * near(Math.min(...STREAM.map(([a, b]) => Math.hypot(a - u, b - w))), 15));
     set(this.fall, .17 * near(Math.hypot(POND.at[0] - u, POND.at[1] - w), 34));
     if ((this.next -= dt) > 0) return;
