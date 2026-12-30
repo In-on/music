@@ -57,13 +57,16 @@ export class Wheel {
   }
 
   dial(game, down) {
-    const { g, x, y, R } = this, now = game.dial(), l = game.level, a = now * TAU, hue = Math.round(170 + this.time * 260) % 360; g.lineCap = 'round';
+    const { g, x, y, R } = this, now = game.dial(), l = game.level, a = now * TAU; g.lineCap = 'round';
     this.shine(x, y, R * 1.75, '#8ff0ff', .20 + (down ? .25 : 0)); g.fillStyle = 'rgba(27,20,48,.86)'; g.beginPath(); g.arc(x, y, R + 16, 0, TAU); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 3; g.stroke(); this.ring(R, 22, 'rgba(255,255,255,.15)');
     for (let i = 0; i < 6; i++) { g.globalAlpha = .15 - i * .024; g.fillStyle = '#ffe37a'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, R + 11, a - Math.PI / 2 - (i + 1) * .16, a - Math.PI / 2 - i * .16); g.fill(); } g.globalAlpha = 1;      // 針の通ったあと
     for (const n of game.notes) if (n.long && (n.state === 'wait' || n.state === 'held')) {
       const from = game.dial(n.t), to = game.dial(n.t + n.long), lit = n.state === 'held', s = lit ? Math.min(to - .002, now) : from, al = clamp((l.turn * .82 - (n.t - game.t)) / .3);
-      const col = lit ? `hsl(${hue}, 100%, 70%)` : '#4cc4ff', beat = .85 + .15 * Math.sin(this.time * 5); g.globalCompositeOperation = 'lighter';      // 透ける光の帯。外へいくほど淡い
-      for (const [w, o] of [[42, .10], [32, .13], [20, lit ? .38 : .20]]) { g.globalAlpha = al * o * beat; this.ring(R, w, col, s - .25, to - .25); } g.globalAlpha = al * .85; this.ring(R, 2.6, '#e9fbff', s - .25, to - .25); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
+      // 端から端まで、玉と同じように光る。にじむ光を並べ、うすい中身、明るいふち、白い芯を重ねる
+      const col = lit ? ['#8f7bff', '#ff7ad0', '#ffd23a', '#5ff0b0', '#4cc4ff'][Math.floor(this.time * 2.5) % 5] : '#4cc4ff', beat = .88 + .12 * Math.sin(this.time * 5 + n.t * 3), h = 11.5, s0 = s * TAU - Math.PI / 2, s1 = to * TAU - Math.PI / 2, at = (q, r) => [x + Math.cos(q) * r, y + Math.sin(q) * r], step = 11 / R, many = Math.max(1, Math.ceil((s1 - s0) / step));
+      for (let i = 0; i <= many; i++) { const [u, v] = at(s0 + (s1 - s0) * i / many, R), wave = .75 + .25 * Math.sin(this.time * 7 - i * .7); this.shine(u, v, 40, col, al * beat * wave * (lit ? .34 : .26)); this.shine(u, v, 15, '#ffffff', al * beat * wave * (lit ? .38 : .34)); }
+      g.globalCompositeOperation = 'lighter'; g.beginPath(); g.arc(x, y, R + h, s0, s1); g.arc(...at(s1, R), h, s1, s1 + Math.PI); g.arc(x, y, R - h, s1, s0, true); g.arc(...at(s0, R), h, s0 + Math.PI, s0 + TAU); g.closePath();
+      g.globalAlpha = al * .16; g.fillStyle = col; g.fill(); g.globalAlpha = al * .95; g.strokeStyle = '#d6f6ff'; g.lineWidth = 1.7; g.stroke(); g.globalAlpha = al * beat * .9; this.ring(R, 3.2, '#ffffff', s - .25, to - .25); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1;
       if (lit && Math.random() < .8) { const [u, v] = this.spot(now), q = Math.random() * TAU, sp = 60 + 130 * Math.random(); this.bits.push({ x: u, y: v, vx: Math.cos(q) * sp, vy: Math.sin(q) * sp - 40, r: 3 + 5 * Math.random(), t: 0, life: .6, rot: q, spin: 5, col: HUE[Math.floor(Math.random() * 7)] }); }
     }
     for (const n of game.notes) if (n.state === 'wait') {
