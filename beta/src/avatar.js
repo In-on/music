@@ -218,8 +218,23 @@ export class Avatar {
     return m;
   }
 
+  /** 曲が始まる前に、最初に弾く所へ両手を運んで構える。最初の音が鳴るまで、手はひざへ戻さない。notes は {t, midi}。null で構えをとく */
+  poise(notes) {
+    this.poised = !!notes?.length;
+    if (!this.poised) return;
+    const from = Math.min(...notes.map((n) => n.t)), first = notes.filter((n) => n.t < from + 4).sort((a, b) => a.t - b.t || a.midi - b.midi);
+    const pitch = first.map((n) => n.midi), low = Math.min(...pitch), high = Math.max(...pitch), mid = (low + high) / 2, [l, r] = this.hands;
+    if (high - low < 7) { l.midi = mid - 5; r.midi = mid + 5; }          // 狭い所だけなら、両手をその左右にそろえる
+    else {                                                             // 和音なら、その真ん中
+      const place = (side) => { const own = first.filter((n) => side(n.midi)), chord = own.filter((n) => n.t < own[0].t + .05); return chord.reduce((sum, n) => sum + n.midi, 0) / chord.length; };
+      l.midi = place((m) => m <= mid); r.midi = Math.max(l.midi + 7, place((m) => m > mid));
+    }
+    l.last = r.last = .6;
+  }
+
   /** 鍵が押された・離された */
   key(midi, on, vel = .6) {
+    if (on) this.poised = false;
     if (!on) { const h = this.hold.get(midi); if (h) { h.held = Math.max(0, h.held - 1); this.hold.delete(midi); } return; }
     // 近い方の手で弾く。左右の手は交差しない
     const [l, r] = this.hands;
@@ -302,7 +317,7 @@ export class Avatar {
 
   show(on) {
     this.root.visible = on;
-    if (!on) { this.hold.clear(); for (const h of this.hands) h.held = 0; this.quiet = 9; this.energy = 0; }
+    if (!on) { this.poised = false; this.hold.clear(); for (const h of this.hands) h.held = 0; this.quiet = 9; this.energy = 0; }
   }
 
   update(dt) {
@@ -319,7 +334,7 @@ export class Avatar {
     const t = this.time, [l, r] = this.hands, playing = this.quiet < 2.2 ? 1 : 0;
     if (!playing) this.energy *= Math.exp(-dt * .8);
     for (const h of this.hands) {
-      h.last += dt;
+      if (!this.poised) h.last += dt;
       const z = this.piano.state.get(Math.max(21, Math.min(108, Math.round(h.midi))))?.pos[2] ?? SEAT.z;
       const rest = h.last > 3.5;                         // 休んでいる手は、ひざの上へ
       h.x.to = rest ? -h.side * .30 : THREE.MathUtils.clamp(-(z - SEAT.z) / SIZE, -.88, .88);
