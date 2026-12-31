@@ -70,6 +70,11 @@ ok('初めてと最高記録が分かる', a.first && !a.record && !b.first && !
 const again = new Bag(store).get('trout');
 ok('記録が残る', again.n === 3 && again.best === 40.1 && again.first === '2026.12.30', JSON.stringify(again));
 ok('壊れた記録でも始められる', new Bag({ getItem: () => '{x' }).get('trout') === null && new Bag({ getItem: () => 'null' }).get('trout') === null && new Bag({ getItem: () => '{"trout":{"n":"a"}}' }).get('trout') === null);
+{ // 図鑑で魚を大きく見せる
+  const { fit, spin } = await import('../src/showcase.js'), t = Math.tan(13 * Math.PI / 180);
+  ok('図鑑: 長い魚も背の高い魚も、枠からはみ出さない', [[.5, .3, 1.5], [.5, 1.1, 1.5], [.5, .3, .8]].every(([r, h, a]) => { const d = fit(r, h, a); return r <= d * t * a && h / 2 <= d * t; }));
+  ok('図鑑: はしからはしまでなぞると、ちょうど1周', Math.abs(spin(440, 440) - Math.PI * 2) < 1e-9 && spin(-110, 440) < 0);
+}
 ok('図鑑の絵がある', FISH.every((f) => existsSync(new URL('../public/assets/' + f.image.split('?')[0], import.meta.url))));
 
 { // 音の波形
