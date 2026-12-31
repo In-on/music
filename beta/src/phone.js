@@ -1,17 +1,19 @@
 import { FISH } from './angling.js';
 import { ASSETS } from './site.js';
+import { ANIMALS, face } from './animals.js';
 
 // 右端の真ん中から開くスマホ。アプリを選ぶと、横向きになって画面いっぱいに広がる
 const svg = (body, box = 48) => `<svg viewBox="0 0 ${box} ${box}" aria-hidden="true">${body}</svg>`;
 const ICONS = {
   bag: svg('<path d="M20 11V9.5a4 4 0 0 1 8 0V11" fill="none" stroke="#fff" stroke-width="2.6"/><path d="M12 22a12 12 0 0 1 24 0v15a4 4 0 0 1-4 4H16a4 4 0 0 1-4-4Z" fill="#fff"/><path d="M8.5 27.5v8M39.5 27.5v8" stroke="#fff" stroke-width="4" stroke-linecap="round"/><path d="M17 21h14" stroke="#d98032" stroke-width="2.4" stroke-linecap="round"/><rect x="16.5" y="27" width="15" height="9.5" rx="3" fill="none" stroke="#d98032" stroke-width="2.4"/><path d="M24 27v4" stroke="#d98032" stroke-width="2.4" stroke-linecap="round"/>'),
   book: svg('<path d="M24 13c-4-3-9-3.6-14-3v25c5-.6 10 0 14 3 4-3 9-3.6 14-3V10c-5-.6-10 0-14 3Z" fill="#fff"/><path d="M24 13v25" stroke="#2f8f9d" stroke-width="2"/><path d="M27.5 24c2-2.6 5-2.6 7 0-2 2.6-5 2.6-7 0Zm7 0 2-1.800v3.600Z" fill="#2f8f9d"/><path d="M13 18.500h7M13 23h7M13 27.500h5" stroke="#2f8f9d" stroke-width="1.8" stroke-linecap="round"/>'),
+  who: svg('<ellipse cx="24" cy="31" rx="9" ry="7.5" fill="#fff"/><ellipse cx="12.500" cy="23" rx="4" ry="5" fill="#fff"/><ellipse cx="35.500" cy="23" rx="4" ry="5" fill="#fff"/><ellipse cx="19" cy="15.500" rx="4" ry="5.300" fill="#fff"/><ellipse cx="29" cy="15.500" rx="4" ry="5.300" fill="#fff"/>'),
   map: svg('<path d="m8 13 10-4 12 4 10-4v26l-10 4-12-4-10 4Z" fill="#fff" fill-opacity=".45"/><path d="M18 9v26M30 13v26" stroke="#fff" stroke-width="1.8"/><path d="M24 34c-6-7-8.5-10.5-8.5-14.500a8.5 8.5 0 0 1 17 0C32.5 23.5 30 27 24 34Z" fill="#fff"/><circle cx="24" cy="19.5" r="3.5" fill="#3a9a56"/>'),
   sky: svg('<circle cx="19" cy="20" r="8" fill="#ffd84d"/><path d="M19 6.500v3M19 30.500v3M5.5 20h3M29.5 20h3M9.5 10.500l2 2M28.5 10.500l-2 2M9.5 29.500l2-2" stroke="#ffd84d" stroke-width="2.6" stroke-linecap="round"/><path d="M38.5 32.500A10.5 10.5 0 1 1 28 21a8.5 8.5 0 0 0 10.5 11.500Z" fill="#fff"/>'),
   sheet: svg('<path d="M18 33V13l18-4v20" fill="none" stroke="#fff" stroke-width="3.2" stroke-linejoin="round"/><path d="m18 18 18-4" stroke="#fff" stroke-width="3.2"/><ellipse cx="13.5" cy="33.5" rx="5.5" ry="4.3" fill="#fff"/><ellipse cx="31.5" cy="29.5" rx="5.5" ry="4.3" fill="#fff"/>'),
   help: svg('<path d="M17 18a7 7 0 1 1 10.5 6c-2.5 1.5-3.5 2.7-3.5 5.5" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round"/><circle cx="24" cy="36.5" r="2.7" fill="#fff"/>'),
 };
-const APPS = [['bag', '持ち物'], ['book', '図鑑'], ['map', '移動'], ['sky', '時間'], ['sheet', '譜面'], ['help', '遊び方']];
+const APPS = [['bag', '持ち物'], ['book', '図鑑'], ['who', 'どうぶつ'], ['map', '移動'], ['sky', '時間'], ['sheet', '譜面'], ['help', '遊び方']];
 const ROD = svg('<path d="M8 40 38 8" stroke="#b98a3c" stroke-width="3" stroke-linecap="round"/><path d="m8 40 7-7.5" stroke="#5a2414" stroke-width="5" stroke-linecap="round"/><path d="M38 8c3 8 2 15 1 22" fill="none" stroke="#8a93a0" stroke-width="1.2"/><circle cx="39" cy="32" r="3.6" fill="#fff" stroke="#c9b39d" stroke-width=".6"/><path d="M35.4 32a3.6 3.6 0 0 1 7.2 0Z" fill="#d8301c"/>');
 const FISHY = svg('<path d="M6 24c6-10 20-12 29-2l7-6c-1.500 5-1.500 11 0 16l-7-6C26 36 12 34 6 24Z" fill="#4fb3c4" stroke="#1f7588" stroke-width="1.800" stroke-linejoin="round"/><circle cx="14" cy="22" r="2" fill="#17343b"/><path d="M20 18c2 4 2 8 0 12" fill="none" stroke="#1f7588" stroke-width="1.600" stroke-linecap="round"/>');
 const SPOTS = {                                                  // 行き先の絵
@@ -24,7 +26,7 @@ const SPOTS = {                                                  // 行き先の
 };
 
 export class Phone {
-  /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), take(id), look(id, 枠) 図鑑の魚を3Dで見せる(null でやめる), compose(), opened(), closed()} */
+  /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), who() いまのどうぶつ, be(id) どうぶつを変える, take(id), look(id, 枠) 図鑑の魚を3Dで見せる(null でやめる), compose(), opened(), closed()} */
   constructor({ button, pack, root, bag, phone, on }) {
     Object.assign(this, { button, pack, root, box: bag, touch: phone, on, open: false, app: null, seen: true });
     root.innerHTML = `<div class="case"><div class="screen"><div class="bar"><time></time><i></i><span>${svg('<path d="M3 17h3v4H3zM8.5 13h3v8h-3zM14 9h3v12h-3zM19.5 5h3v16h-3z" fill="currentColor"/>', 26)}${svg('<rect x="2" y="7" width="20" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4.5" y="9.5" width="13" height="7" rx="1.6" fill="currentColor"/><path d="M24 11v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>', 26)}</span></div><div class="body"></div><button class="home" aria-label="ホームへもどる"></button></div></div>`;
@@ -35,7 +37,7 @@ export class Phone {
       if (e.target === root) { this.close(); return; }
       const b = e.target.closest('button'); if (!b) return;
       if (b.dataset.close !== undefined) this.close(); else if (b.classList.contains('home')) { if (this.app && !this.direct) this.draw(null); else this.close(); } else if (b.dataset.app) this.launch(b.dataset.app); else if (b.dataset.back !== undefined) this.draw(b.dataset.back || null);
-      else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.tab) { this.tab = b.dataset.tab; this.pick = null; this.draw('bag'); } else if (b.dataset.pick) { this.pick = b.dataset.pick; this.draw('bag'); } else if (b.dataset.take) { this.close(); on.take(b.dataset.take); } else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); }
+      else if (b.dataset.fish) this.draw('book', b.dataset.fish); else if (b.dataset.tab) { this.tab = b.dataset.tab; this.pick = null; this.draw('bag'); } else if (b.dataset.pick) { this.pick = b.dataset.pick; this.draw('bag'); } else if (b.dataset.take) { this.close(); on.take(b.dataset.take); } else if (b.dataset.go) { this.close(); on.go(b.dataset.go); } else if (b.dataset.hour) { this.close(); on.setHour(b.dataset.hour); } else if (b.dataset.who) { this.close(); on.be(b.dataset.who); }
     });
     this.clock = () => { const d = new Date(); root.querySelector('time').textContent = `${d.getHours()}:${String(d.getMinutes()).padStart(2, '0')}`; };
   }
@@ -87,6 +89,7 @@ export class Phone {
     return `<div class="list">${this.on.spots().map(([id, name, about]) => `<button data-go="${id}"${id === here ? ' disabled' : ''}><span class="spot" style="background:${SPOTS[id][0]}">${SPOTS[id][1]}</span><span><b>${name}</b><small>${id === here ? 'いまいる場所' : about}</small></span></button>`).join('')}</div>`;
   }
   sky() { const now = this.on.hour(); return `<div class="hours">${this.on.hours().map(([id, name]) => `<button data-hour="${id}" class="${id}" aria-pressed="${id === now}">${name}</button>`).join('')}</div><p class="hint">草原の空と明かりが変わります</p>`; }
+  who() { const now = this.on.who(); return `<div class="cards">${ANIMALS.map((a) => `<button data-who="${a.id}" aria-pressed="${a.id === now}"><img src="${ASSETS + face(a.id)}" alt=""><b>${a.name}</b><small>${a.coat ?? '&nbsp;'}</small></button>`).join('')}</div>`; }
   /** 魚の絵を並べた一覧。id を渡すと、その魚を大きく見せる */
   book(id) {
     if (!id) return `<p class="count">魚　${this.caught().length} / ${FISH.length} 種類</p><div class="cards">${FISH.map((k) => { const q = this.box.get(k.id); return `<button data-fish="${k.id}" class="${q ? '' : 'unknown'}"><img src="${ASSETS + k.image}" alt="" loading="lazy"><b>${q ? k.name : '？？？'}</b></button>`; }).join('')}</div>`;
