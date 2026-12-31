@@ -4,7 +4,7 @@
 """
 import os, sys, argparse
 from mathutils.kdtree import KDTree
-A = argparse.ArgumentParser(); A.add_argument('out'); A.add_argument('--only', default='cat,rabbit,panda,line'); A.add_argument('--samples', type=int, default=48); A.add_argument('--scale', type=int, default=100)
+A = argparse.ArgumentParser(); A.add_argument('out'); A.add_argument('--only', default='cat,rabbit,panda,line'); A.add_argument('--samples', type=int, default=48); A.add_argument('--scale', type=int, default=100); A.add_argument('--coats', action='store_true')
 opt = A.parse_args(sys.argv[sys.argv.index('--') + 1:])
 sys.argv = [sys.argv[0], '--', opt.out, '--game', 'x']      # ペンギンはゲームと同じ、何も着ていない形
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'penguin.py'), encoding='utf8').read().split('# ---- マント')[0])
@@ -78,7 +78,7 @@ def torso(wide=1.06, tall=.97, fat=1.0):
     V, F = grid(P, True); return V, F, np.zeros(len(V))
 def hit(ob, x, z, out=0):
     ok, p, n, _ = ob.ray_cast((x, -3, z), (0, 1, 0)); return np.array(p) + np.array(n) * out, np.array(n)
-def face(ob, tag, eye=(.196, 1.105), size=(.055, .024, .066), nose=(.034, .020, .024), nz=1.035, pink=(236, 140, 142), mouth=.052, shine=1):
+def face(ob, tag, eye=(.196, 1.105), size=(.055, .024, .066), nose=(.034, .020, .024), nz=1.035, pink=(236, 140, 142), mouth=.052, shine=1, line=None):
     got = []
     for s in (-1, 1):
         c, n = hit(ob, s * eye[0], eye[1], -.006); got.append(ellipsoid(f'{tag}_eye', c, size, M_eye, n))
@@ -88,7 +88,7 @@ def face(ob, tag, eye=(.196, 1.105), size=(.055, .024, .066), nose=(.034, .020, 
     for s in (-1, 1):
         q = [(0, z0), (0, z0 - w * .42)] + [(s * w * .5 * (1 - math.cos(a)), z0 - w * .42 - w * .52 * math.sin(a)) for a in np.linspace(.3, 2.75, 9)]
         L_ = spline([hit(ob, x, z, .0015)[0] for x, z in q], 40); T = np.gradient(L_, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; e = np.cross(T, (0, 1, .1)); e /= np.linalg.norm(e, axis=1)[:, None]; g = np.cross(T, e); a = np.linspace(0, 2 * np.pi, 8, endpoint=False)
-        V, F = grid(L_[:, None] + .0052 * (np.cos(a)[None, :, None] * e[:, None] + np.sin(a)[None, :, None] * g[:, None]), True); got.append(mesh(f'{tag}_mouth', V, F, M_line))
+        V, F = grid(L_[:, None] + .0052 * (np.cos(a)[None, :, None] * e[:, None] + np.sin(a)[None, :, None] * g[:, None]), True); got.append(mesh(f'{tag}_mouth', V, F, line or M_line))
     return got
 def paws(foot=(.118, .165, .078), toes=3, arm=.098, spread=0):
     out = []
@@ -103,24 +103,51 @@ def blush(C, X, x=.292, z=.995, k=.55): return mix(C, (255, 178, 172), k * np.ex
 def wave(X, f, s=0): return np.sin(X[:, 0] * f + s) * np.sin(X[:, 1] * f * 1.1 + s * 2) * np.sin(X[:, 2] * f * .9 + s * 3)
 
 
-# ---- ねこ: 茶トラ。口もと・おなか・手足の先・しっぽの先が白
-def cat():
-    w = lambda q: .158 * (1 - q) ** .82 + .020 * (1 - q ** 6)
+# ---- ねこ。模様は COATS から選ぶ
+# base 地の色, dark しまの色, white 白い所(m 口もと t おなか p 手足の先 e しっぽの先), eye 目の色, blobs ぶち [(x, y, z, 大きさ, 色)], point 顔・耳・手足・しっぽの先だけ濃い色
+CREAM, INK, RUST = (255, 249, 241), (60, 56, 66), (238, 158, 84)
+COATS = {
+    'chatora': dict(base=(246, 178, 104), dark=(216, 132, 62), white='mtpe'),
+    'kiji': dict(base=(178, 146, 112), dark=(92, 70, 56), white='m', eye=(150, 190, 92)),
+    'saba': dict(base=(186, 192, 204), dark=(104, 110, 128), white='mtpe'),
+    'hachi': dict(base=INK, white='mtpe', eye=(240, 196, 70)),
+    'mike': dict(base=CREAM, white='', blobs=[(.30, -.18, 1.36, .27, INK), (-.31, -.15, 1.34, .29, RUST), (.40, .20, .50, .25, RUST), (-.30, .36, .62, .27, INK), (.12, .42, .86, .20, INK), (-.44, .02, .24, .17, RUST), (.12, .75, .60, .16, INK), (.05, .60, .12, .17, RUST), (.53, -.07, .56, .13, INK)]),
+    'kuro': dict(base=(58, 55, 66), white='', eye=(246, 202, 72)),
+    'siam': dict(base=(250, 236, 214), white='', point=(108, 80, 72), eye=(96, 160, 224)),
+    'gray': dict(base=(156, 166, 186), white='', eye=(120, 196, 140)),
+}
+def cat(coat='chatora'):
+    K = COATS[coat]; w = lambda q: .158 * (1 - q) ** .82 + .020 * (1 - q ** 6)
     tail = limb([(0, .36, .20, .075), (.02, .58, .15, .072), (.10, .74, .27, .070), (.15, .77, .50, .068), (.10, .73, .72, .066), (.02, .78, .86, .060)])
     P = [('body', torso(1.09, .95))] + [('ear', ear(s, (.262, .01, 1.335), (.392, -.01, 1.665), w, .060, turn=.18)) for s in (-1, 1)] + paws() + [('tail', tail)]
     P += [('body', ball((s * .052, -.425, 1.000), (.078, .060, .056))) for s in (-1, 1)] + [('body', ball((0, -.405, .955), (.058, .05, .036)))]
     def paint(X, n, u):
-        x, y, z = X.T; O, D, W = (246, 178, 104), (216, 132, 62), (255, 249, 241); C = np.tile(np.asarray(O, float), (len(X), 1)); a = np.degrees(np.arctan2(np.abs(x), -y)); b = n == 'body'
+        x, y, z = X.T; W = CREAM; C = np.tile(np.asarray(K['base'], float), (len(X), 1)); a = np.degrees(np.arctan2(np.abs(x), -y)); b, t, arm = n == 'body', n == 'tail', n == 'arm'; white = K['white']
         jag = .006 * wave(X, 46)
-        lines = np.zeros(len(X))
-        for c, wd, lo in ((0, .021, 1.300), (.090, .019, 1.330)): lines = np.maximum(lines, smooth(wd, wd - .010, np.abs(np.abs(x) - c - .10 * np.maximum(z - 1.33, 0)) + jag * .4) * smooth(lo, lo + .035, z) * smooth(.24, .16, y))   # ひたい
-        for c in (.985, 1.065): lines = np.maximum(lines, smooth(.018, .008, np.abs(z - c - (a - 60) * .0012) + jag * .4) * smooth(56, 63, a) * smooth(108, 96, a))   # ほほ
-        for c in (.27, .42, .57, .70): lines = np.maximum(lines, smooth(.030, .017, np.abs(z - c + .025 * np.cos(np.radians(a * 2))) + jag) * smooth(70, 92, a))     # 背中
-        C = mix(C, D, lines * b); t = n == 'tail'; C = mix(C, D, t * smooth(.1, .45, np.sin(u * 34)) * (u < .84)); C = mix(C, W, t * smooth(.86, .90, u))
-        r = np.hypot(x / .205, (z - .985) / .125); C = mix(C, W, b * (y < 0) * smooth(1.03, .95, r + jag)); C = mix(C, W, b * (y < 0) * smooth(.060, .040, np.abs(x) + np.maximum(z - 1.10, 0) * .28 + jag) * (z > 1.0) * smooth(1.27, 1.20, z))
-        C = mix(C, W, b * smooth(44, 38, a + jag * 200) * (z < .93)); C = mix(C, W, (n == 'foot') * smooth(-.24, -.28, y)); arm = n == 'arm'; C = mix(C, D, arm * smooth(.024, .012, np.minimum(np.abs(z - .60), np.abs(z - .70)) + jag) * (x * np.sign(x) > .44)); C = mix(C, W, arm * smooth(.445, .42, z + jag))
-        C = mix(C, (255, 190, 184), (n == 'ear') * u); return blush(C, X)
-    ob = build('cat', P, paint); return [ob] + face(ob, 'cat', nz=1.030)
+        for bx, by, bz, r, c in K.get('blobs', ()): C = mix(C, c, smooth(1.05, .95, np.sqrt((x - bx) ** 2 + (y - by) ** 2 + (z - bz) ** 2) / r + .10 * wave(X, 9, r * 40)))
+        if coat == 'mike': C = mix(C, INK, (n == 'ear') * (x > 0)); C = mix(C, RUST, (n == 'ear') * (x < 0))
+        if 'dark' in K:
+            D = K['dark']; lines = np.zeros(len(X))
+            for c, wd, lo in ((0, .021, 1.300), (.090, .019, 1.330)): lines = np.maximum(lines, smooth(wd, wd - .010, np.abs(np.abs(x) - c - .10 * np.maximum(z - 1.33, 0)) + jag * .4) * smooth(lo, lo + .035, z) * smooth(.24, .16, y))   # ひたい
+            for c in (.985, 1.065): lines = np.maximum(lines, smooth(.018, .008, np.abs(z - c - (a - 60) * .0012) + jag * .4) * smooth(56, 63, a) * smooth(108, 96, a))   # ほほ
+            for c in (.27, .42, .57, .70): lines = np.maximum(lines, smooth(.030, .017, np.abs(z - c + .025 * np.cos(np.radians(a * 2))) + jag) * smooth(70, 92, a))     # 背中
+            C = mix(C, D, lines * b); C = mix(C, D, t * smooth(.1, .45, np.sin(u * 34)) * (u < .84)); C = mix(C, D, arm * smooth(.024, .012, np.minimum(np.abs(z - .60), np.abs(z - .70)) + jag) * (np.abs(x) > .44))
+            if 'e' not in white: C = mix(C, D, t * smooth(.86, .90, u))
+            if 't' not in white: C = mix(C, np.asarray(K['base']) * .45 + np.asarray(W) * .55, b * smooth(46, 34, a) * smooth(.90, .80, z))
+        if 'point' in K:
+            c = K['point']; C = mix(C, c, b * (y < 0) * .92 * smooth(1.25, .45, np.hypot(x / .27, (z - 1.05) / .22))); C = mix(C, c, (n == 'ear') * .95 * smooth(1.33, 1.42, z)); C = mix(C, c, t * smooth(.05, .5, u)); C = mix(C, c, (n == 'foot') * .95); C = mix(C, c, arm * smooth(.62, .42, z))
+        if 'm' in white:
+            C = mix(C, W, b * (y < 0) * smooth(1.03, .95, np.hypot(x / .205, (z - .985) / .125) + jag))
+            C = mix(C, W, b * (y < 0) * smooth(.060, .040, np.abs(x) + np.maximum(z - 1.10, 0) * .28 + jag) * (z > 1.0) * smooth(1.27, 1.20, z)) if 't' in white else C
+        if 't' in white: C = mix(C, W, b * smooth(44, 38, a + jag * 200) * (z < .93))
+        if 'p' in white: C = mix(C, W, (n == 'foot') * smooth(-.24, -.28, y)); C = mix(C, W, arm * smooth(.445, .42, z + jag))
+        if 'e' in white: C = mix(C, W, t * smooth(.86, .90, u))
+        dim = np.mean(K['base']) < 100; C = mix(C, (206, 140, 146) if dim or 'point' in K else (255, 190, 184), (n == 'ear') * u); return blush(C, X, k=.22 if dim else .5)
+    ob = build('cat', P, paint); got = [ob] + face(ob, 'cat', nz=1.030, pink=(214, 122, 128) if np.mean(K['base']) < 100 or 'point' in K else (236, 140, 142), line=material('line_light', (186, 160, 168), rough=.6) if coat == 'kuro' else None)
+    if 'eye' in K:            # 目に色を付ける。黒目のまわりに輪を見せる
+        m = material('iris', K['eye'], rough=.25, coat=.3)
+        for s in (-1, 1): c, n = hit(ob, s * .196, 1.105, -.012); got.append(ellipsoid('cat_iris', c, (.070, .024, .080), m, n))
+    return got
 
 # ---- うさぎ: ミルク色。耳の先と背中がうすいベージュ
 def rabbit():
@@ -167,6 +194,13 @@ def shoot(name, stands, w, h, at, dist, el=7):
     el = math.radians(el); d = Vector((0, -math.cos(el), math.sin(el))); cam.location = Vector(at) + d * dist; cam.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sc.render.resolution_x, sc.render.resolution_y = w, h
     sc.render.filepath = f'{opt.out}/{name}.png'; bpy.ops.render.render(write_still=True); print('INFO', name)
     for k in extra: bpy.data.objects.remove(k)
+if opt.coats:                 # ねこの模様を並べる。4匹ずつ、前と後ろ
+    for q in PENGUIN: q.hide_render = True
+    keys = list(COATS); made = {k: cat(k) for k in keys}
+    for q in [q for v in made.values() for q in v]: q.hide_render = True
+    for i in (0, 4):
+        for tag, turns in (('front', (16, 8, -8, -16)), ('back', (150, 150, 150, 150))): shoot(f'coat{i // 4}_{tag}', [(made[k], x, az) for k, x, az in zip(keys[i:i + 4], (-1.95, -.65, .65, 1.95), turns)], 1800, 700, (0, 0, .84), 12.6)
+    sys.exit()
 want = opt.only.split(','); made = {k: f() for k, f in (('cat', cat), ('rabbit', rabbit), ('panda', panda)) if k in want or 'line' in want}
 for q in PENGUIN + [q for v in made.values() for q in v]: q.hide_render = True
 for k in made:
