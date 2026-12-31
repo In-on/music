@@ -13,6 +13,7 @@ import { Bag } from './angling.js';
 import { Boast } from './boast.js';
 import { Fishing } from './fishing.js';
 import { Phone } from './phone.js';
+import { Showcase } from './showcase.js';
 import { C, DOCK, FACE, FURNITURE, GATE, HOME as TREE, LAKE, RIVER, ROOM, STUMP, WATER, height, lakeAway, pathAway, riverAway } from './land.js';
 import { Meadow } from './meadow.js';
 import { MySongs, isEmpty, toDream, toPlay } from './mysongs.js';
@@ -631,6 +632,19 @@ async function boot() {
     piano: () => [1.6, 8.4, .20], lake: () => [-5.4, 13.2, 1.18], river: () => [15.6, 1.4, -1.02],
     tree: () => [TREE.u + Math.sin(TREE.turn) * 5, TREE.w + Math.cos(TREE.turn) * 5, TREE.turn],
   };
+  // 図鑑の魚を3Dで見せる。その間は景色を描かず、最後の1枚を止め絵にしてうしろに敷く
+  const showcase = new Showcase(renderer, point), still = document.createElement('canvas');
+  still.className = 'still';
+  function scenery() {
+    if (place === 'meadow') renderer.render(meadow.scene, camera);
+    else if (place === 'den') renderer.render(den.scene, camera);
+    else { world.cull(camera.position, door.t === 0); renderer.render(scene, camera); }
+  }
+  function look(id, stage) {
+    if (!id) { if (showcase.on) { showcase.close(); still.remove(); still.width = still.height = 1; } return; }
+    const v = renderer.domElement; scenery(); still.width = v.width; still.height = v.height; still.getContext('2d').drawImage(v, 0, 0);
+    $('mobile').prepend(still); showcase.open(id, stage);
+  }
   const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
     spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['river', '川の岸', RIVER.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ['hall', '音楽ホール', '客席と舞台のある建物']],
     here: () => (place === 'meadow' ? null : place),
@@ -642,7 +656,7 @@ async function boot() {
       await veil(true); jumpTo(to); busy = false; await veil(false);
     },
     hours: () => Object.entries(HOURS).map(([id, h]) => [id, h.name]), hour: () => meadow.hour, setHour,
-    compose: () => compose(),
+    compose: () => compose(), look,
     take: (id) => {
       if (busy || piano.active || fishing.on) return;
       if (place === 'hall') { note('ここでは取り出せません。草原か、木の中の部屋で取り出してください'); return; }
@@ -832,7 +846,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, meadow, walker, fishing, mobile, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, meadow, walker, fishing, mobile, showcase, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -856,6 +870,7 @@ async function boot() {
     if (playing && (ms < [28, 36, 48][relief] || (now < quietUntil && ms < 60))) return;
     last = now;
     const dt = Math.min(ms / 1000, 0.05);
+    if (showcase.on) { showcase.update(dt); return; }
     if (started) {
       const a = piano.active ? { x: 0, z: 0 } : input.axes();
       if (!piano.active && !fishing.on) {
@@ -895,10 +910,9 @@ async function boot() {
       if (!started) walker.yaw = .16 * Math.sin(now / 9000);      // 始まる前は、ゆっくり見わたす
       player.apply(camera, dt);
     }
-    if (out) { fishing.water(dt); meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); renderer.render(meadow.scene, camera); return; }
-    if (inside) { den.update(dt, nook, camera); renderer.render(den.scene, camera); return; }
-    world.cull(camera.position, door.t === 0);
-    renderer.render(scene, camera);
+    if (out) { fishing.water(dt); meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); scenery(); return; }
+    if (inside) { den.update(dt, nook, camera); scenery(); return; }
+    scenery();
   }
   // 準備完了の知らせが届かない環境があるので、待つのは最長5秒。間に合わなくても最初の描画で用意される
   await Promise.race([renderer.compileAsync(meadow.scene, camera), new Promise((r) => setTimeout(r, 5000))]);

@@ -24,7 +24,7 @@ const SPOTS = {                                                  // 行き先の
 };
 
 export class Phone {
-  /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), take(id), compose(), opened(), closed()} */
+  /** on: {spots(), here(), go(id), hours(), hour(), setHour(id), take(id), look(id, 枠) 図鑑の魚を3Dで見せる(null でやめる), compose(), opened(), closed()} */
   constructor({ button, pack, root, bag, phone, on }) {
     Object.assign(this, { button, pack, root, box: bag, touch: phone, on, open: false, app: null, seen: true });
     root.innerHTML = `<div class="case"><div class="screen"><div class="bar"><time></time><i></i><span>${svg('<path d="M3 17h3v4H3zM8.5 13h3v8h-3zM14 9h3v12h-3zM19.5 5h3v16h-3z" fill="currentColor"/>', 26)}${svg('<rect x="2" y="7" width="20" height="12" rx="3.5" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="4.5" y="9.5" width="13" height="7" rx="1.6" fill="currentColor"/><path d="M24 11v4" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/>', 26)}</span></div><div class="body"></div><button class="home" aria-label="ホームへもどる"></button></div></div>`;
@@ -49,24 +49,26 @@ export class Phone {
   }
   close() {
     if (!this.open) return;
-    this.open = false; clearInterval(this.timer); this.root.hidden = true; this.button.setAttribute('aria-expanded', 'false'); this.on.closed();
+    this.open = false; this.on.look(null); clearInterval(this.timer); this.root.hidden = true; this.button.setAttribute('aria-expanded', 'false'); this.on.closed();
   }
   launch(id) { if (id === 'sheet') { this.close(); this.on.compose(); } else this.draw(id); }
   /** 図鑑に新しい魚がのったら、アイコンに印を付ける */
   news() { this.seen = false; this.button.classList.add('new'); }
 
   draw(app, more) {
-    const was = this.app === app ? this.roll()?.scrollTop : 0; this.app = app; if (app !== 'bag') this.pick = null; this.root.classList.toggle('wide', !!app);
+    const list = this.app === 'book' && !this.fish, now = this.roll()?.scrollTop ?? 0; if (list) this.shelf = now; else if (app !== 'book') this.shelf = 0;
+    const fish = app === 'book' && more ? more : null, was = fish ? 0 : app === 'book' ? this.shelf : this.app === app ? now : 0; this.app = app; this.fish = fish; this.on.look(null); if (app !== 'bag') this.pick = null; this.root.classList.toggle('wide', !!app);
     if (app === 'book') { this.seen = true; this.button.classList.remove('new'); }
-    const title = APPS.find(([k]) => k === app)?.[1], page = app && this[app](more);
+    const title = APPS.find(([k]) => k === app)?.[1], page = app && this[app](more), back = fish ? 'book' : '';
     this.root.querySelector('.screen').dataset.app = app ?? '';
-    this.body.innerHTML = app ? `<header>${this.direct ? '' : '<button data-back="" aria-label="もどる">‹</button>'}<h2>${title}</h2><button data-close aria-label="閉じる">×</button></header><div class="page ${app}">${page}</div>`
+    this.body.innerHTML = app ? `<header>${this.direct ? '' : `<button data-back="${back}" aria-label="${fish ? '一覧へもどる' : 'もどる'}">‹</button>`}<h2>${title}</h2><button data-close aria-label="閉じる">×</button></header><div class="page ${app}${fish ? ' one' : ''}">${page}</div>`
       : `<div class="apps">${APPS.map(([k, name]) => `<button data-app="${k}"><span class="icon ${k}">${ICONS[k]}${k === 'book' && !this.seen ? '<b></b>' : ''}</span>${name}</button>`).join('')}</div>`;
     if (was) this.roll().scrollTop = was;
+    const stage = this.body.querySelector('.stage'); if (stage) this.on.look(fish, stage);
   }
 
   /** 一覧のうち、上下に動く所。選び直しても、見ていた場所のままにする */
-  roll() { return this.body.querySelector('.index') ?? this.body.querySelector('.page'); }
+  roll() { return this.body.querySelector('.page'); }
 
   // ---------- アプリの中身 ----------
   caught() { return FISH.map((f) => [f, this.box.get(f.id)]).filter(([, r]) => r); }
@@ -85,10 +87,11 @@ export class Phone {
     return `<div class="list">${this.on.spots().map(([id, name, about]) => `<button data-go="${id}"${id === here ? ' disabled' : ''}><span class="spot" style="background:${SPOTS[id][0]}">${SPOTS[id][1]}</span><span><b>${name}</b><small>${id === here ? 'いまいる場所' : about}</small></span></button>`).join('')}</div>`;
   }
   sky() { const now = this.on.hour(); return `<div class="hours">${this.on.hours().map(([id, name]) => `<button data-hour="${id}" class="${id}" aria-pressed="${id === now}">${name}</button>`).join('')}</div><p class="hint">草原の空と明かりが変わります</p>`; }
-  /** 左に一覧、右に選んだ魚 */
-  book(id = (this.caught()[0]?.[0] ?? FISH[0]).id) {
-    const f = FISH.find((k) => k.id === id), r = this.box.get(id), got = this.caught().length, img = `<div class="big${r ? '' : ' unknown'}"><img src="${ASSETS + f.image}" alt="${r ? f.name : ''}"></div>`;
-    const about = r ? `${img}<div class="about"><h3>${f.name}</h3><p>${f.text}</p><dl><div><dt>最高記録</dt><dd>${r.best.toFixed(1)} cm</dd></div><div><dt>釣った数</dt><dd>${r.n}匹</dd></div><div><dt>すみか</dt><dd>${f.place}</dd></div><div><dt>初めて釣った日</dt><dd>${r.first}</dd></div></dl></div>` : `${img}<div class="about"><h3>？？？</h3><p>まだ釣ったことがない魚です。${f.place}で釣れるようです。</p></div>`;
-    return `<section class="index"><p class="count">魚　${got} / ${FISH.length} 種類</p><div class="cards">${FISH.map((k) => { const q = this.box.get(k.id); return `<button data-fish="${k.id}" aria-pressed="${k.id === id}" class="${q ? '' : 'unknown'}"><img src="${ASSETS + k.image}" alt="" loading="lazy"><b>${q ? k.name : '？？？'}</b></button>`; }).join('')}</div></section><section class="entry">${about}</section>`;
+  /** 魚の絵を並べた一覧。id を渡すと、その魚を大きく見せる */
+  book(id) {
+    if (!id) return `<p class="count">魚　${this.caught().length} / ${FISH.length} 種類</p><div class="cards">${FISH.map((k) => { const q = this.box.get(k.id); return `<button data-fish="${k.id}" class="${q ? '' : 'unknown'}"><img src="${ASSETS + k.image}" alt="" loading="lazy"><b>${q ? k.name : '？？？'}</b></button>`; }).join('')}</div>`;
+    const f = FISH.find((k) => k.id === id), r = this.box.get(id), img = `<img src="${ASSETS + f.image}" alt="${r ? f.name : ''}">`;
+    return r ? `<div class="big stage"><canvas></canvas>${img}<span class="turn">${svg('<path d="M9 18c3-4 9-6 15-6 9 0 16 4 16 9s-7 9-16 9c-3 0-6-.4-8.500-1.200" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><path d="m21 23-7 5.500 6.500 6" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>')}横になぞると回ります</span></div><div class="about"><h3>${f.name}</h3><p>${f.text}</p><dl><div><dt>最高記録</dt><dd>${r.best.toFixed(1)} cm</dd></div><div><dt>釣った数</dt><dd>${r.n}匹</dd></div><div><dt>すみか</dt><dd>${f.place}</dd></div><div><dt>初めて釣った日</dt><dd>${r.first}</dd></div></dl></div>`
+      : `<div class="big unknown">${img}</div><div class="about"><h3>？？？</h3><p>まだ釣ったことがない魚です。${f.place}で釣れるようです。</p></div>`;
   }
 }
