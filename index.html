@@ -20,7 +20,7 @@
 <meta property="og:image" content="https://in-on.github.io/music/public/assets/cover-5.jpg">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="claude:search" content="一人称視点で歩き回れる小さな3D音楽ホール。木の壁、赤い客席、グランドピアノのあるステージ、ロビーを見てまわり、扉を開けたりピアノを弾いたりできる。暖色の照明の写真風の見た目。3D concert hall walkthrough, first-person, three.js.">
-<link rel="stylesheet" href="./src/style.css?v=61b877dd">
+<link rel="stylesheet" href="./src/style.css?v=837e1aaf">
 <!-- GitHub Pagesのように、ビルドせずそのまま配信したときに使うThree.js。版は package.json と揃える -->
 <script type="importmap">
 { "imports": {
@@ -55,7 +55,7 @@
   "./src/materials.js": "./src/materials.js?v=8d579ab9",
   "./src/meadow.js": "./src/meadow.js?v=6892ad12",
   "./src/mic.js": "./src/mic.js?v=9a134fcf",
-  "./src/mysongs.js": "./src/mysongs.js?v=019e123f",
+  "./src/mysongs.js": "./src/mysongs.js?v=888a8e9a",
   "./src/nature.js": "./src/nature.js?v=9e22567c",
   "./src/notes.js": "./src/notes.js?v=edebde54",
   "./src/phone.js": "./src/phone.js?v=901d2515",
@@ -149,6 +149,7 @@
     </div>
     <div id="dreams" class="panel" role="group" aria-label="妄想モードの曲を選ぶ" hidden>
       <p id="dreamhint" class="hint">どのボタンを押しても、お手本どおりの音で曲が進みます。リズムよく押すだけで演奏できます。</p>
+      <div id="owndreams" hidden><h2>自分の曲</h2><div id="dreammine"></div><h2>お手本の曲</h2></div>
       <div id="dreamlist"></div>
     </div>
     <div id="keys" class="panel" role="group" aria-label="調を選ぶ" hidden>
@@ -208,6 +209,6 @@
     <div><dt>右下のボタン</dt><dd>ピアノ・扉・釣り・ジャンプ</dd></div>
   </dl>
 </div>
-<script type="module" src="./src/main.js?v=153d5519"></script>
+<script type="module" src="./src/main.js?v=786d6879"></script>
 </body>
 </html>

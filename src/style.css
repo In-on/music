@@ -95,6 +95,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #play #tones button { padding: 4px 2px; }
 #tones small { white-space: nowrap; } #tones small b { margin-right: .6em; }
 #dreams { width: 440px; }
+#songs { width: 440px; }
+#owndreams h2 { margin: 12px 0 0; }
 .best { margin-left: 8px; font-size: 14px; color: var(--brass); white-space: nowrap; font-variant-numeric: tabular-nums; }
 /* 採点の結果 */
 #result { right: auto; top: 50%; left: 50%; transform: translate(-50%, -50%); width: 660px; max-width: calc(100% - 20px); max-height: calc(var(--short) - 16px); padding: 16px 20px; text-align: center; z-index: 3; border: 1px solid #d9a85c; background: radial-gradient(circle at 72% 38%, #6b2a1c, #35120e 48%, #1a0a08 100%); box-shadow: 0 0 0 4px rgb(26 10 8 / .9), 0 0 0 5px rgb(217 168 92 / .55), 0 0 60px rgb(255 190 90 / .35); }
@@ -127,8 +129,8 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #result .row :is(button, a) { flex: 1; padding: 6px 4px; }
 #result #post { flex: 1.3; display: grid; place-items: center; min-height: 48px; border-radius: 6px; font-size: 16px; text-decoration: none; pointer-events: auto; touch-action: manipulation; background: #000; color: #fff; border: 1px solid #ffd98a; box-shadow: 0 0 12px rgb(255 200 100 / .5); }
 #songs #all { width: 100%; }
-:is(#list, #dreamlist, #mine) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-:is(#list, #dreamlist, #mine) p { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
+:is(#list, #dreamlist, #dreammine, #mine) > div { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+:is(#list, #dreamlist, #dreammine, #mine) p { flex: 1; margin: 0; font-size: 16px; font-weight: 700; }
 .panel h2 { font-size: 14px; margin-bottom: 8px; }
 .panel .row { display: flex; align-items: center; gap: 8px; }
 .panel .row + h2 { margin-top: 14px; }
@@ -176,7 +178,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #songs .mine { display: flex; align-items: center; justify-content: space-between; }
 #songs h2 { margin: 0; }
 #songs .ready { margin: 16px 0 8px; }
-#mine p { min-width: 0; overflow-wrap: anywhere; }
+:is(#mine, #dreammine) p { min-width: 0; overflow-wrap: anywhere; }
 #mine .none { font-size: 13px; font-weight: 400; color: var(--dim); }
 
 /* 譜面を作る画面 */
