@@ -16,6 +16,9 @@ export function groupNotes(notes, tap) {
   return out;
 }
 
+/** 「聴く」で、選んでから最初の音が鳴るまでの秒数。ピアニストが手を運んで構える時間 */
+export const LEAD = 2;
+
 export class Dream {
   /** on: { now() 音の時計(秒), strike(midi, vel, いつ) → {release(いつ), cancel()}, show(何番目, 全部で), tapped() 押されて進んだ, end(最後まで行ったか) } */
   constructor(on) { this.on = on; this.song = null; }
@@ -31,7 +34,7 @@ export class Dream {
     this.held = [];               // 鳴っている音 {end: 終わる拍, voice}
     this.wait = [];               // このまとまりの、まだ鳴っていない音
     this.on.show(0, this.groups.length);
-    if (listen) { this.due = this.on.now() + 0.7; this.auto(); }
+    if (listen) { this.due = this.on.now() + LEAD; this.auto(); }
   }
 
   stop() {

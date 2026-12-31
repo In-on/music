@@ -275,6 +275,7 @@ async function boot() {
     gap = 0;
     rest = [];
     loading = false;
+    avatar.poise(null);
     keepAwake(false);
     light([], []);
     $('pads').classList.remove('guided', 'dreaming', 'watch');
@@ -341,6 +342,7 @@ async function boot() {
       return;
     }
     if (!loading || dreamed !== s) return;
+    avatar.poise(s.notes);       // 音を開いている間に、手を最初の鍵へ運んでおく
     await Promise.race([sound.prepare(s.notes.map((n) => n.midi)), new Promise((ok) => setTimeout(ok, 4000))]);
     if (!loading || dreamed !== s) return;
     loading = false;
