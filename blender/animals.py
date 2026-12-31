@@ -4,7 +4,7 @@
 """
 import os, sys, argparse
 from mathutils.kdtree import KDTree
-A = argparse.ArgumentParser(); A.add_argument('out'); A.add_argument('--only', default='cat,rabbit,panda,line'); A.add_argument('--samples', type=int, default=48); A.add_argument('--scale', type=int, default=100); A.add_argument('--coats', action='store_true')
+A = argparse.ArgumentParser(); A.add_argument('out'); A.add_argument('--only', default='cat,rabbit,panda,line'); A.add_argument('--samples', type=int, default=48); A.add_argument('--scale', type=int, default=100); A.add_argument('--coats', action='store_true'); A.add_argument('--eyes', action='store_true')
 opt = A.parse_args(sys.argv[sys.argv.index('--') + 1:])
 sys.argv = [sys.argv[0], '--', opt.out, '--game', 'x']      # ペンギンはゲームと同じ、何も着ていない形
 exec(open(os.path.join(os.path.dirname(os.path.abspath(__file__)), 'penguin.py'), encoding='utf8').read().split('# ---- マント')[0])
@@ -78,9 +78,9 @@ def torso(wide=1.06, tall=.97, fat=1.0):
     V, F = grid(P, True); return V, F, np.zeros(len(V))
 def hit(ob, x, z, out=0):
     ok, p, n, _ = ob.ray_cast((x, -3, z), (0, 1, 0)); return np.array(p) + np.array(n) * out, np.array(n)
-def face(ob, tag, eye=(.196, 1.105), size=(.055, .024, .066), nose=(.034, .020, .024), nz=1.035, pink=(236, 140, 142), mouth=.052, shine=1, line=None):
+def face(ob, tag, eye=(.196, 1.105), size=(.055, .024, .066), nose=(.034, .020, .024), nz=1.035, pink=(236, 140, 142), mouth=.052, shine=1, line=None, eyes=True):
     got = []
-    for s in (-1, 1):
+    for s in (-1, 1) if eyes else ():
         c, n = hit(ob, s * eye[0], eye[1], -.006); got.append(ellipsoid(f'{tag}_eye', c, size, M_eye, n))
         c, n = hit(ob, s * eye[0] - .012, eye[1] + size[2] * .44, 0); n0 = hit(ob, s * eye[0], eye[1])[1]; got.append(ellipsoid(f'{tag}_shine', c + n0 * .0165, np.array((.0150, .005, .0165)) * shine, M_shine, n0, 20, 12))
     c, n = hit(ob, 0, nz, 0); got.append(ellipsoid(f'{tag}_nose', c, nose, material(tag + '_nose', pink, rough=.35, coat=.25), n, 30, 18))
@@ -90,6 +90,52 @@ def face(ob, tag, eye=(.196, 1.105), size=(.055, .024, .066), nose=(.034, .020, 
         L_ = spline([hit(ob, x, z, .0015)[0] for x, z in q], 40); T = np.gradient(L_, axis=0); T /= np.linalg.norm(T, axis=1)[:, None]; e = np.cross(T, (0, 1, .1)); e /= np.linalg.norm(e, axis=1)[:, None]; g = np.cross(T, e); a = np.linspace(0, 2 * np.pi, 8, endpoint=False)
         V, F = grid(L_[:, None] + .0052 * (np.cos(a)[None, :, None] * e[:, None] + np.sin(a)[None, :, None] * g[:, None]), True); got.append(mesh(f'{tag}_mouth', V, F, line or M_line))
     return got
+
+# ---- いろいろな目。顔の丸みに貼った、少しふくらんだ1枚の面に描く
+def gloss():
+    m = material('eye_paint', rough=.22, coat=.25); N, L = m.node_tree.nodes, m.node_tree.links; a = N.new('ShaderNodeAttribute'); a.attribute_name = 'col'; b = N['Principled BSDF']; b.inputs['Specular IOR Level'].default_value = .25; L.new(a.outputs[0], b.inputs['Base Color']); return m
+M_gloss = gloss()
+def eye(ob, at, w, h, tilt=0, point=0, lid=None, rim=.10, rimc=(38, 26, 32), iris=None, iris2=None, pupil=(.5, .5), pupilc=(20, 14, 20), lights=((-.30, .38, .20),), lash=0, white=None):
+    '''at: 中心(x, z)、w h: 半分の幅と高さ、tilt: 外の端を上げる角度、point: 目じり・目がしらのとがり、lid: まぶたの高さ(-1..1)
+    iris iris2: 瞳の上と下の色(なければ全部黒)、pupil: 黒目の幅と高さ(瞳に対して)、lights: 光(x, y, 大きさ)、white: 白目を見せるときの瞳の大きさ'''
+    got = []; R_, S_ = 60, 128; ph = np.linspace(0, 2 * np.pi, S_, endpoint=False); rr = np.linspace(0, 1, R_)[:, None]
+    for s in (-1, 1):
+        c, n_ = np.cos(ph), np.sin(ph); bx = c; by = n_ * (1 - point * np.abs(c) ** 2.2)
+        if lid is not None: by = np.minimum(by, lid + .10 * (1 - bx ** 2))
+        X_, Y_ = bx * rr, by * rr; q = math.radians(tilt); u, v = X_ * w, Y_ * h; x = s * (at[0] + u * math.cos(q) - v * math.sin(q)); z = at[1] + u * math.sin(q) + v * math.cos(q); P = np.zeros((R_, S_, 3))
+        for i in range(R_):
+            for j in range(S_): p, n = hit(ob, x[i, j], z[i, j]); P[i, j] = p + n * (-.004 + .024 * math.sqrt(max(0, 1 - rr[i, 0] ** 2.4)))
+        edge = 1 - rr * np.ones_like(X_); C = np.zeros((R_ * S_, 3)) + np.asarray(rimc, float); X1, Y1 = X_.ravel(), Y_.ravel(); E1 = edge.ravel()
+        if iris is not None:
+            if white: C = mix(C, (250, 247, 244), smooth(rim * .7, rim, E1)); d = np.hypot(X1 * w, (Y1 - .02) * h) / (white * min(w, h)); inside = smooth(1.03, .97, d) * smooth(rim * .7, rim, E1); C = mix(C, rimc, inside); inside *= smooth(.93, .85, d); px, py = X1 * w / (white * min(w, h)), Y1 * h / (white * min(w, h))
+            else: inside = smooth(rim * .7, rim * 1.1, E1); px, py = X1, Y1
+            t = smooth(.75, -.75, Y1)[:, None]; col = np.asarray(iris, float) * (1 - t) + np.asarray(iris2 or iris, float) * t; C = C * (1 - inside[:, None]) + col * inside[:, None]
+            C = mix(C, pupilc, smooth(1.10, .95, np.hypot(px / pupil[0], py / pupil[1])) * (inside > .01))
+        for lx, ly, lr in lights:         # 光は左右とも同じ側
+            C = mix(C, (255, 255, 255), smooth(1.12, .92, np.hypot((X1 * w * s - lx * w), (Y1 - ly) * h * .9) / (lr * w)))
+        V, F = grid(P, True, s < 0); e = mesh('eye_paint', V, F, M_gloss); e.data.color_attributes.new('col', 'FLOAT_COLOR', 'POINT').data.foreach_set('color', np.c_[lin(np.clip(C, 0, 255)), np.ones(len(V))].astype(np.float32).ravel()); got.append(e)
+        for i in range(lash):             # まつ毛
+            g = math.radians(28 + 24 * i); a0 = (math.cos(g) * w * .97, math.sin(g) * h * .97); a1 = (a0[0] + (.034 - .005 * i) * math.cos(g * .8), a0[1] + (.030 - .003 * i) * math.sin(g * .8) + .006); got.append(stroke(ob, [(s * (at[0] + a0[0] * (1 - k) + a1[0] * k), at[1] + a0[1] * (1 - k) + a1[1] * k) for k in (0, .5, 1)], .0062))
+    return got
+def stroke(ob, pts, r, mat=None):
+    c = np.array([hit(ob, x, z, .002)[0] for x, z in spline(pts, 30)]); V, F, _ = limb(np.c_[c, np.full(30, r)], 10, 40); return mesh('stroke', V, F, mat or M_line)
+def closed(ob, at, w, h, r=.0105):
+    '''閉じた目。h が + なら、にっこり(山の形)、- なら、うっとり(谷の形)'''
+    return [stroke(ob, [(s * at[0] + w * k, at[1] + h * (1 - k * k) - h / 2) for k in np.linspace(-1, 1, 9)], r) for s in (-1, 1)]
+G3 = ((-.32, .40, .24), (.30, -.42, .13)); PAIR = {
+    'cat': [('今の目', None),
+        ('つり目・緑の瞳', lambda o: eye(o, (.202, 1.110), .084, .076, 13, .40, iris=(120, 176, 84), iris2=(206, 226, 120), pupil=(.34, .80), lights=((-.26, .36, .20),))),
+        ('大きな丸い瞳・金色', lambda o: eye(o, (.200, 1.108), .076, .080, 0, 0, iris=(214, 138, 40), iris2=(255, 214, 104), pupil=(.60, .64), lights=G3)),
+        ('アーモンド形の黒目', lambda o: eye(o, (.198, 1.106), .072, .062, 14, .34, iris=(34, 24, 30), iris2=(112, 72, 56), pupil=(.01, .01), lights=G3)),
+        ('眠そうな半目', lambda o: eye(o, (.200, 1.108), .074, .074, -9, 0, lid=.30, rim=.13, iris=(120, 176, 84), iris2=(206, 226, 120), pupil=(.46, .66), lights=((-.30, .02, .17),))),
+        ('にっこり', lambda o: closed(o, (.200, 1.108), .060, .058))],
+    'rabbit': [('今の目', None),
+        ('大きなうるうる茶色', lambda o: eye(o, (.202, 1.108), .070, .088, 0, 0, iris=(62, 36, 32), iris2=(176, 108, 74), pupil=(.52, .55), lights=((-.28, .42, .28), (.32, -.40, .15), (-.34, -.12, .09)))),
+        ('ルビー色の瞳', lambda o: eye(o, (.202, 1.108), .066, .080, 0, 0, iris=(204, 58, 88), iris2=(255, 150, 160), pupil=(.42, .48), pupilc=(98, 16, 42), rimc=(96, 30, 46), lights=G3)),
+        ('たれ目・まつ毛', lambda o: eye(o, (.202, 1.104), .064, .072, -14, .10, iris=(40, 26, 32), iris2=(124, 80, 70), pupil=(.01, .01), lights=G3, lash=3)),
+        ('小さなつぶらな目', lambda o: eye(o, (.215, 1.092), .036, .042, 0, 0, iris=(40, 28, 32), iris2=(74, 50, 48), pupil=(.01, .01), lights=((-.28, .36, .28),))),
+        ('うっとり', lambda o: closed(o, (.202, 1.100), .058, -.044))]}
+
 def paws(foot=(.118, .165, .078), toes=3, arm=.098, spread=0):
     out = []
     for s in (-1, 1):
@@ -116,7 +162,7 @@ COATS = {
     'siam': dict(base=(250, 236, 214), white='', point=(108, 80, 72), eye=(96, 160, 224)),
     'gray': dict(base=(156, 166, 186), white='', eye=(120, 196, 140)),
 }
-def cat(coat='chatora'):
+def cat(coat='chatora', eyes=True):
     K = COATS[coat]; w = lambda q: .158 * (1 - q) ** .82 + .020 * (1 - q ** 6)
     tail = limb([(0, .36, .20, .075), (.02, .58, .15, .072), (.10, .74, .27, .070), (.15, .77, .50, .068), (.10, .73, .72, .066), (.02, .78, .86, .060)])
     P = [('body', torso(1.09, .95))] + [('ear', ear(s, (.262, .01, 1.335), (.392, -.01, 1.665), w, .060, turn=.18)) for s in (-1, 1)] + paws() + [('tail', tail)]
@@ -143,14 +189,14 @@ def cat(coat='chatora'):
         if 'p' in white: C = mix(C, W, (n == 'foot') * smooth(-.24, -.28, y)); C = mix(C, W, arm * smooth(.445, .42, z + jag))
         if 'e' in white: C = mix(C, W, t * smooth(.86, .90, u))
         dim = np.mean(K['base']) < 100; C = mix(C, (206, 140, 146) if dim or 'point' in K else (255, 190, 184), (n == 'ear') * u); return blush(C, X, k=.22 if dim else .5)
-    ob = build('cat', P, paint); got = [ob] + face(ob, 'cat', nz=1.030, pink=(214, 122, 128) if np.mean(K['base']) < 100 or 'point' in K else (236, 140, 142), line=material('line_light', (186, 160, 168), rough=.6) if coat == 'kuro' else None)
-    if 'eye' in K:            # 目に色を付ける。黒目のまわりに輪を見せる
+    ob = build('cat', P, paint); got = [ob] + face(ob, 'cat', nz=1.030, pink=(214, 122, 128) if np.mean(K['base']) < 100 or 'point' in K else (236, 140, 142), line=material('line_light', (186, 160, 168), rough=.6) if coat == 'kuro' else None, eyes=eyes)
+    if 'eye' in K and eyes:            # 目に色を付ける。黒目のまわりに輪を見せる
         m = material('iris', K['eye'], rough=.25, coat=.3)
         for s in (-1, 1): c, n = hit(ob, s * .196, 1.105, -.012); got.append(ellipsoid('cat_iris', c, (.070, .024, .080), m, n))
     return got
 
 # ---- うさぎ: ミルク色。耳の先と背中がうすいベージュ
-def rabbit():
+def rabbit(eyes=True):
     w = lambda q: (.070 + .040 * math.sin(math.pi * min(1, q * .86 + .06))) * (1 - max(0, (q - .72) / .28) ** 2.2) ** .5 + .004
     P = [('body', torso(1.05, .96))] + [('ear', ear(s, (.135, .05, 1.42), (.245 if s > 0 else .285, .13, 2.03), w, .046, bend=-.05 if s > 0 else .05, turn=.12)) for s in (-1, 1)] + paws((.112, .195, .076)) + [('tail', ball((0, .485, .27), (.135, .125, .13)))]
     P += [('body', ball((s * .046, -.425, 1.002), (.070, .056, .054))) for s in (-1, 1)] + [('body', ball((0, -.405, .955), (.05, .045, .032)))]
@@ -158,7 +204,7 @@ def rabbit():
         x, y, z = X.T; W, T_ = (250, 241, 231), (226, 192, 160); C = np.tile(np.asarray(W, float), (len(X), 1)); a = np.degrees(np.arctan2(np.abs(x), -y)); b = n == 'body'; j = .03 * wave(X, 19)
         C = mix(C, T_, (n == 'ear') * smooth(1.68, 1.98, z + j) * .95); C = mix(C, (255, 183, 182), (n == 'ear') * u * .92)
         C = mix(C, (240, 222, 214), b * .5 * np.exp(-((z - .82) / .07) ** 2)); return blush(C, X, k=.68)
-    ob = build('rabbit', P, paint); return [ob] + face(ob, 'rabbit', nose=(.029, .018, .021), nz=1.034, pink=(244, 150, 156), mouth=.046)
+    ob = build('rabbit', P, paint); return [ob] + face(ob, 'rabbit', nose=(.029, .018, .021), nz=1.034, pink=(244, 150, 156), mouth=.046, eyes=eyes)
 
 # ---- パンダ: 目のまわり・耳・手足・肩が黒
 def panda():
@@ -194,6 +240,13 @@ def shoot(name, stands, w, h, at, dist, el=7):
     el = math.radians(el); d = Vector((0, -math.cos(el), math.sin(el))); cam.location = Vector(at) + d * dist; cam.rotation_euler = d.to_track_quat('Z', 'Y').to_euler(); sc.render.resolution_x, sc.render.resolution_y = w, h
     sc.render.filepath = f'{opt.out}/{name}.png'; bpy.ops.render.render(write_still=True); print('INFO', name)
     for k in extra: bpy.data.objects.remove(k)
+if opt.eyes:                  # 目の候補を並べる
+    for q in PENGUIN: q.hide_render = True
+    for tag, make, z in (('cat', cat, 1.17), ('rabbit', rabbit, 1.30)):
+        plain = make(eyes=False); now = make(); sets = [now if f is None else plain + f(plain[0]) for _, f in PAIR[tag]]
+        for q in [q for v in sets for q in v]: q.hide_render = True
+        for i in (0, 3): shoot(f'eye_{tag}{i // 3}', [(v, x, az) for v, x, az in zip(sets[i:i + 3], (-1.22, 0, 1.22), (12, 5, -8))], 1800, 760 if tag == 'cat' else 960, (0, 0, z), 8.6)
+    sys.exit()
 if opt.coats:                 # ねこの模様を並べる。4匹ずつ、前と後ろ
     for q in PENGUIN: q.hide_render = True
     keys = list(COATS); made = {k: cat(k) for k in keys}
