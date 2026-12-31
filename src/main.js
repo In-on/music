@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Audience } from './audience.js';
 import { Avatar, Stage } from './avatar.js';
+import { find } from './animals.js';
 import { Composer } from './compose.js';
 import { Tour } from './tour.js';
 import { Breeze } from './breeze.js';
@@ -127,7 +128,7 @@ async function boot() {
   const avatar = new Avatar({ env: { hall: meadow.scene.environment } }, piano, quality), stage = new Stage(), notes = new Notes(meadow.stand, phone);
   const outdoors = () => avatar.settleIn(meadow.scene, meadow.scene.environment, true, meadow.hour === 'night' ? .85 : .62);
   avatar.show(true);
-  const avatarReady = avatar.load(BASE).then(() => { outdoors(); avatar.follow(walker); return renderer.compileAsync(avatar.root, camera, meadow.scene); }).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
+  const avatarReady = avatar.load(BASE, find(store.getItem('animal')).id).catch((e) => { console.warn(e); return avatar.load(BASE); }).then(() => { outdoors(); avatar.follow(walker); return renderer.compileAsync(avatar.root, camera, meadow.scene); }).catch((e) => console.warn('キャラクターを読み込めませんでした', e));
   let target = null;
   // 採点モード。home は元のボタンの配置、greeted はステージに出て拍手をもらったか
   let contest = null, audience = null;
@@ -657,7 +658,7 @@ async function boot() {
       busy = true; $('veil').textContent = '';
       await veil(true); jumpTo(to); busy = false; await veil(false);
     },
-    hours: () => Object.entries(HOURS).map(([id, h]) => [id, h.name]), hour: () => meadow.hour, setHour,
+    hours: () => Object.entries(HOURS).map(([id, h]) => [id, h.name]), hour: () => meadow.hour, setHour, who: () => avatar.who, be,
     compose: () => compose(), look,
     take: (id) => {
       if (busy || piano.active || fishing.on) return;
@@ -740,6 +741,15 @@ async function boot() {
   }
   $('travel').addEventListener('click', () => { $('travel').blur(); travel('meadow'); });
   meadow.onHour = () => { if (place === 'meadow') { outdoors(); renderer.toneMappingExposure = meadow.exposure; } };
+  /** どうぶつを変える。読み込めたときだけ、次に開いたときのために覚えておく */
+  async function be(id) {
+    const a = find(id);
+    if (a.id === avatar.who) return;
+    boast.stop();
+    try { if (!await avatar.load(BASE, a.id)) return; } catch (e) { console.warn(e); note('読み込めませんでした。通信を確かめて、もう一度選んでください'); return; }
+    store.setItem('animal', a.id);
+    note(`${a.name}${a.coat ? `(${a.coat})` : ''}になりました`);
+  }
   async function setHour(name) {
     if (busy || name === meadow.hour) return;
     busy = true;

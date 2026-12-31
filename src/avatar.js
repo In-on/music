@@ -3,8 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { makeHat } from './hat.js';
 import { BIG } from './land.js';
+import { KINDS, COLORS, hang } from './animals.js';
 
-// ピアノを弾くペンギン。形は blender/penguin.py、動きは全部ここで付ける。
+// ピアノを弾くキャラクター。形は blender/penguin.py と blender/animals.py、動きは全部ここで付ける。
 // モデルの向き: 顔が +z、本人の左が +x。大きさは SIZE 倍して椅子にのせ、+x(ピアノ)を向かせる
 const DRESSED = false;           // 帽子とケープを着せるか。いまは何も着ていない
 const SIZE = 0.46;
@@ -17,6 +18,7 @@ const BONES = {
   eyeL: ['head', [0.19, 1.118, 0.40]], eyeR: ['head', [-0.19, 1.118, 0.40]],
   ballL: ['chest', [0.03, 0.665, 0.485]], ballR: ['chest', [-0.03, 0.665, 0.485]],
   footL: ['hip', [0.235, 0.07, 0.24]], footR: ['hip', [-0.235, 0.07, 0.24]],
+  earL: ['head', [0.26, 1.35, 0]], earR: ['head', [-0.26, 1.35, 0]], tip: ['tail', [0, 0.4, -0.7]],      // ペンギンにはない
 };
 const NAMES = Object.keys(BONES), ID = Object.fromEntries(NAMES.map((n, i) => [n, i]));
 const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -71,6 +73,7 @@ class Spring {
 const RINGS = 26, SEG = 16;
 const shape = (pts, t) => { let i = pts.findIndex(([a]) => a > t); if (i < 0) i = pts.length - 1; const [a, x] = pts[i - 1], [b, y] = pts[i]; return x + (y - x) * ramp(a, b, t); };
 const WIDE = [[0, .070], [.25, .100], [.5, .126], [.74, .136], [.86, .118], [.94, .086], [.985, .046], [1, .008]], THICK = [[0, .066], [.3, .060], [.7, .048], [.93, .034], [1, .005]];
+const WING = { wide: WIDE, thick: THICK, up: 0 };
 
 export class Avatar {
   constructor(world, piano, quality) {
@@ -94,22 +97,100 @@ export class Avatar {
     this.hold = new Map();       // midi -> その鍵を弾いた手
     this.lean = new Spring(5.5, .8); this.slide = new Spring(5, .9); this.nod = new Spring(9, .45); this.bow = new Spring(7, .55);
     this.turn = new Spring(5, .8); this.tilt = new Spring(4, .7); this.ball = new Spring(7, .16); this.ball2 = new Spring(7.6, .16); this.sway = new Spring(4, .4);
+    this.earP = new Spring(9, .24); this.earS = new Spring(8, .28); this.flick = 0; this.next = 3; this.which = 1;      // 耳の前後と左右のゆれ、ときどきぴくっとする耳
+    this.kind = null; this.paw = WING; this.eyeMats = []; this.made = [];
     this.lid = 0; this.blink = 2; this.pedal = new Spring(16, .8);
     this.v = Array.from({ length: 9 }, () => new THREE.Vector3());
   }
 
-  async load(base) {
-    const gltf = await new GLTFLoader().loadAsync(base + 'models/penguin.glb');
-    const groups = new Map(), jewel = [];
-    const add = (mat, g, from) => {
-      const n = g.attributes.position.count, p = g.attributes.position, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
-      for (let i = 0; i < n; i++) follow(from, p.getX(i), p.getY(i), p.getZ(i)).forEach(([b, w], k) => { si[i * 4 + k] = ID[b]; sw[i * 4 + k] = w; });
-      g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
-      g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
-      if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
-      if (!groups.has(mat.name)) groups.set(mat.name, { mat, geos: [] });
-      groups.get(mat.name).geos.push(g);
+  /** who は animals.js の id。読み込めてから、いまの姿と入れ替える。続けて選ばれたら、最後に選んだ方だけになる */
+  async load(base, who = 'penguin') {
+    const turn = this.turnTo = {}, build = who === 'penguin' ? await this.penguin(base) : await this.animal(base, who);
+    if (this.turnTo !== turn) return false;
+    this.clear();
+    build();
+    this.who = who;
+    this.update(.016);
+    return true;
+  }
+
+  /** いまの姿を片づける */
+  clear() {
+    this.ready = false;
+    for (const m of this.made) { m.removeFromParent(); m.geometry?.dispose(); }
+    for (const m of this.mats ?? []) { m.map?.dispose(); m.normalMap?.dispose(); m.dispose(); }
+    this.bones?.[0].removeFromParent(); this.skeleton?.dispose();
+    this.made = []; this.mats = []; this.eyeMats = [];
+  }
+
+  /** ねこ・うさぎ・パンダ。模型は種類ごと、色は模様ごとの絵 */
+  async animal(base, who) {
+    const name = who.split('-')[0], kind = KINDS[name], pic = async (f) => { const t = await new THREE.TextureLoader().loadAsync(`${base}animals/${f}.webp`); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
+    const [gltf, coat, eyes] = await Promise.all([new GLTFLoader().loadAsync(`${base}animals/${name}.glb`), pic(who), pic(who + '-eyes')]);
+    return () => {
+      const groups = new Map(), at = { tail: kind.tail, earL: kind.ear[0], earR: [-kind.ear[0][0], ...kind.ear[0].slice(1)] }; if (kind.tip) at.tip = kind.tip;
+      const mats = { body: { name: 'animal_body', map: coat, roughness: .74 }, eye: { name: 'eyes', map: eyes, roughness: .24 }, nose: { name: 'nose', roughness: .4 }, line: { name: 'line', roughness: .6 } };
+      gltf.scene.updateMatrixWorld(true);
+      gltf.scene.traverse((o) => {
+        if (!o.isMesh) return;
+        const part = o.material.name.replace(/\.\d+$/, ''), key = /^eye/.test(part) ? 'eye' : mats[part] ? part : 'body', g = o.geometry.clone().applyMatrix4(o.matrixWorld);
+        for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv'].includes(k)) g.deleteAttribute(k);
+        if (key === 'eye') { g.computeBoundingBox(); at[part] = g.boundingBox.getCenter(new THREE.Vector3()).toArray(); }
+        const color = COLORS[who]?.[key]; mats[key].color ??= key === 'nose' || key === 'line' ? (color === undefined ? o.material.color : new THREE.Color(color)) : new THREE.Color(1, 1, 1);
+        this.weigh(groups, mats[key], g, (x, y, z) => hang(kind, part, x, y, z));
+        o.geometry.dispose();
+      });
+      this.kind = kind; this.paw = kind.paw;
+      this.assemble(groups, at);
+      this.eyeMats = this.mats.filter((m) => m.name === 'avatar_eyes');
+      this.wingMat = this.mats.find((m) => m.name === 'avatar_animal_body');      // 絵の左はしの細い帯が、左右の腕の色
+      this.wings = this.hands.map((h) => this.wing((i, j) => [h.side < 0 ? .0125 : .0375, i]));
+      this.ready = true;
     };
+  }
+
+  /** 形を材質ごとに集め、骨との結びつきを付ける。bind は点の場所から [[骨, 重み], …] */
+  weigh(groups, mat, g, bind) {
+    const n = g.attributes.position.count, p = g.attributes.position, si = new Uint16Array(n * 4), sw = new Float32Array(n * 4);
+    for (let i = 0; i < n; i++) bind(p.getX(i), p.getY(i), p.getZ(i)).forEach(([b, w], k) => { si[i * 4 + k] = ID[b]; sw[i * 4 + k] = w; });
+    g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4));
+    g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4));
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+    if (!groups.has(mat.name)) groups.set(mat.name, { mat, geos: [] });
+    groups.get(mat.name).geos.push(g);
+  }
+
+  /** 骨を組み、形を骨に結ぶ。at は、動物ごとに違う骨の場所 */
+  assemble(groups, at = {}) {
+    const where = (n) => at[n] ?? BONES[n][1];
+    this.bones = NAMES.map(() => new THREE.Bone());
+    this.rest = {};
+    NAMES.forEach((n, i) => {
+      const [parent] = BONES[n], up = parent ? where(parent) : [0, 0, 0];
+      this.rest[n] = where(n).map((v, k) => v - up[k]);
+      this.bones[i].position.set(...this.rest[n]);
+      (parent ? this.bones[ID[parent]] : this.root).add(this.bones[i]);
+    });
+    this.root.updateWorldMatrix(true, true);
+    const inverse = this.root.matrixWorld.clone().invert(), skeleton = this.skeleton = new THREE.Skeleton(this.bones, this.bones.map((b) => inverse.clone().multiply(b.matrixWorld).invert()));
+    for (const { mat, geos } of groups.values()) {
+      if (this.quality !== 'hi' && /^fur_[1357]$/.test(mat.name)) continue;      // スマホでは毛の層を半分にして軽くする
+      const m = new THREE.SkinnedMesh(mergeGeometries(geos), this.material(mat));
+      m.frustumCulled = false;
+      m.bind(skeleton, new THREE.Matrix4());
+      m.name = mat.name;
+      m.renderOrder = mat.name.startsWith('fur_') ? 1 + +mat.name.slice(4) * .01 : 0;
+      this.root.add(m); this.made.push(m);
+    }
+    // 骨の行列は世界の座標で計算されるので、模型の座標に戻す
+    this.unroot = inverse;
+  }
+
+  async penguin(base) {
+    const gltf = await new GLTFLoader().loadAsync(base + 'models/penguin.glb');
+    return () => {
+    const groups = new Map(), jewel = [];
+    const add = (mat, g, from) => this.weigh(groups, mat, g, (x, y, z) => follow(from, x, y, z));
     gltf.scene.updateMatrixWorld(true);
     gltf.scene.traverse((o) => {
       if (!o.isMesh) return;
@@ -141,47 +222,26 @@ export class Avatar {
       add(mat, g, from);
     });
     if (DRESSED) for (const { mat, geo } of makeHat(groups.get('cape').mat, jewel)) add(mat, geo, 'hat');
-    // 骨を組む
-    this.bones = NAMES.map(() => new THREE.Bone());
-    this.rest = {};
-    NAMES.forEach((n, i) => {
-      const [parent, at] = BONES[n], up = parent ? BONES[parent][1] : [0, 0, 0];
-      this.rest[n] = at.map((v, k) => v - up[k]);
-      this.bones[i].position.set(...this.rest[n]);
-      (parent ? this.bones[ID[parent]] : this.root).add(this.bones[i]);
-    });
-    this.root.updateMatrixWorld(true);
-    const inverse = this.root.matrixWorld.clone().invert();
-    const skeleton = new THREE.Skeleton(this.bones, this.bones.map((b) => inverse.clone().multiply(b.matrixWorld).invert()));
-    for (const { mat, geos } of groups.values()) {
-      if (this.quality !== 'hi' && /^fur_[1357]$/.test(mat.name)) continue;      // スマホでは毛の層を半分にして軽くする
-      const m = new THREE.SkinnedMesh(mergeGeometries(geos), mat.done ? mat : this.material(mat));
-      m.frustumCulled = false;
-      m.bind(skeleton, new THREE.Matrix4());
-      m.name = mat.name;
-      m.renderOrder = mat.name.startsWith('fur_') ? 1 + +mat.name.slice(4) * .01 : 0;
-      this.root.add(m);
-    }
-    // 骨の行列は世界の座標で計算されるので、模型の座標に戻す
-    this.unroot = inverse;
+    this.kind = null; this.paw = WING;
+    this.assemble(groups);
     // 羽は体と同じ材質にし、同じ高さの背中の模様を貼る。どこから見ても体と同じ色になる
     const skin = groups.get('penguin_body'), { position: bp, uv: bu } = skin.geos[0].attributes, back = [];
     for (let i = 0; i < bp.count; i++) if (bu.getX(i) < .001) back.push([bp.getY(i), bu.getY(i)]);
     back.sort((a, b) => a[0] - b[0]);
     this.wingMat = this.material(skin.mat);
-    this.wings = this.hands.map(() => this.wing((y) => back.find(([h]) => h >= y)?.[1] ?? 1));
+    this.wings = this.hands.map(() => this.wing((u, j) => [.03 + .06 * Math.abs(j / SEG * 2 - 1), back.find(([h]) => h >= .80 - .55 * u)?.[1] ?? 1]));
     this.ready = true;
-    this.update(0.016);
+    };
   }
 
   /** 会場の光は焼き込みなので、映り込み用の画像を環境光に使い、舞台の照明をひとつ足す */
   material(src) {
-    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body|hat_silk/.test(src.name);
+    const rich = this.quality === 'hi' && /cape|hood|capelet|penguin_body|animal_body|hat_silk/.test(src.name);
     const m = rich ? new THREE.MeshPhysicalMaterial() : new THREE.MeshStandardMaterial();
     m.name = 'avatar_' + src.name;
     for (const k of ['map', 'normalMap', 'roughness', 'metalness', 'side', 'alphaTest', 'emissiveIntensity']) if (src[k] !== undefined && src[k] !== null) m[k] = src[k];
     m.color.copy(src.color);
-    m.emissive.copy(src.emissive);
+    if (src.emissive) m.emissive.copy(src.emissive);
     if (m.map) m.map.anisotropy = 4;
     if (m.normalMap) m.normalScale.copy(src.normalScale);
     if (rich) { m.sheen = .35; m.sheenColor.set(0x8fb0ff); m.sheenRoughness = .5; }
@@ -189,7 +249,8 @@ export class Avatar {
     const fur = src.name.startsWith('fur_');
     if (fur) { m.emissiveIntensity = .05; m.side = THREE.FrontSide; }
     m.envMap = this.env;
-    m.userData.shine = m.envMapIntensity = /gold|gem/.test(src.name) ? 1.8 : 1.75;
+    m.userData.shine = /gold|gem/.test(src.name) ? 1.8 : /^(animal_body|eyes|nose|line)$/.test(src.name) ? 1.05 : 1.75; m.envMapIntensity = m.userData.shine * (this.shine ?? 1);
+    if (this.open.value) m.defines.ENV_OPEN = 1;
     m.onBeforeCompile = (sh) => {
       sh.uniforms.uOpen = this.open;
       sh.fragmentShader = sh.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uOpen;').replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
@@ -201,11 +262,11 @@ export class Avatar {
     return m;
   }
 
-  /** 羽(手)。毎回、肩から鍵盤までの曲線に沿って形を作り直す */
-  wing(tall) {
+  /** 羽(手)。毎回、肩から鍵盤までの曲線に沿って形を作り直す。paint は、付け根からの割合と周の番号から、絵の中の場所を返す */
+  wing(paint) {
     const g = new THREE.BufferGeometry(), n = RINGS * SEG, uv = [], index = [];
     for (let i = 0; i < RINGS; i++) for (let j = 0; j < SEG; j++) {
-      uv.push(.03 + .06 * Math.abs(j / SEG * 2 - 1), tall(.80 - .55 * i / (RINGS - 1)));
+      uv.push(...paint(i / (RINGS - 1), j));
       if (i < RINGS - 1) { const a = i * SEG + j, b = i * SEG + (j + 1) % SEG; index.push(a, a + SEG, b, b, a + SEG, b + SEG); }
     }
     g.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3).setUsage(THREE.DynamicDrawUsage));
@@ -214,7 +275,7 @@ export class Avatar {
     g.setIndex(index);
     const m = new THREE.Mesh(g, this.wingMat);
     m.frustumCulled = false;
-    this.root.add(m);
+    this.root.add(m); this.made.push(m);
     return m;
   }
 
@@ -248,6 +309,7 @@ export class Avatar {
     this.energy += (Math.min(1, vel) - this.energy) * .12;
     this.nod.kick(.30 * vel, 1.2);
     this.bow.kick(.22 * vel, .9);
+    this.earP.kick(-1.1 * vel, 3); this.earS.kick((Math.random() - .5) * 1.4 * vel, 2);
     this.ball.kick((Math.random() - .5) * 2.2 * vel, 4);
     this.ball2.kick((Math.random() - .5) * 2.2 * vel, 4);
     if (h === l) this.pedal.kick(1.2, 2.4);
@@ -273,6 +335,22 @@ export class Avatar {
     this.root.rotation.set(0, Math.PI / 2, 0);
     this.root.position.set(SEAT.x, SEAT.y, SEAT.z);
     if (this.ready) { this.root.updateMatrixWorld(true); this.unroot.copy(this.root.matrixWorld).invert(); }
+  }
+
+  /** 耳としっぽ。頭の動きに少し遅れてゆれ、ときどき片耳をぴくっとさせる。pitch tilt は頭の傾き、go は歩く勢い */
+  quirk(dt, pitch, tilt, go) {
+    const { kind } = this; if (!kind) return;
+    const b = (n) => this.bones[ID[n]], t = this.time, fold = Math.max(0, this.carry?.up ?? 0) * kind.fold, soft = kind.soft;
+    this.earP.to = -pitch * .8 - go * .22; this.earS.to = -tilt * .9;
+    this.earP.update(dt); this.earS.update(dt);
+    this.next -= dt; if (this.next < 0) { this.next = 2.5 + Math.random() * 5; this.flick = 1; this.which = Math.random() < .5 ? -1 : 1; }
+    this.flick = Math.max(0, this.flick - dt * 2.6);
+    for (const [n, side] of [['earL', 1], ['earR', -1]]) { const f = this.which === side ? Math.sin(this.flick * Math.PI * 4) * this.flick * .22 : 0; b(n).rotation.set(Math.max(-1.1, Math.min(.5, this.earP.x)) * soft - fold, 0, this.earS.x * soft + side * -(f + .10 * fold)); }
+    if (kind.tip) {                    // ねこのしっぽは、ゆっくり大きく。歩くと立てる
+      const w = Math.sin(t * 1.5), s = .8 + .5 * this.energy;
+      b('tail').rotation.set(.16 * go, .20 * w * s, -this.lean.x * .4); b('tip').rotation.set(.16 * Math.sin(t * 1.1) + .10 * go, .10 * w, .34 * Math.sin(t * 1.5 - .9) * s);
+    } else { const w = Math.sin(t * 17) * Math.max(0, Math.sin(t * .8) - .72) * .9; b('tail').rotation.set(0, w, 0); }
+    for (const m of this.eyeMats) m.color.setScalar(1 - .82 * this.lid * this.lid);      // 目をつぶると、暗い線になる
   }
 
   /** 歩く・走る・跳ぶ。よちよち左右にゆれ、羽を少し広げる */
@@ -302,6 +380,8 @@ export class Avatar {
     b('ballL').rotation.set(-.04 + this.ball.x * .25, 0, this.ball.x * .8); b('ballR').rotation.set(-.04 + this.ball2.x * .25, 0, this.ball2.x * .8);
     for (const [n, e] of [['footL', 1], ['footR', -1]]) { const f = b(n), q = Math.max(0, Math.cos(this.legs) * e) * go, r = this.rest[n]; f.position.set(r[0], r[1] + q * .10 + this.lift * .02, r[2] + s * e * -.13 * go); f.rotation.set(-q * .35 + this.lift * .55, 0, 0); }
     for (const n of ['eyeL', 'eyeR']) b(n).scale.set(1 + this.lid * .06, 1 - this.lid * .90, 1);
+    this.earP.kick(Math.sin(this.legs * 2) * go * dt * 26, 5);
+    this.quirk(dt, head.rotation.x, head.rotation.z + this.lean.x, go + this.lift);
     this.root.updateMatrixWorld(true);
     this.unroot.copy(this.root.matrixWorld).invert();
     // 走ると羽を横へ広げてパタパタ、跳んでいる間はもっと速く羽ばたく
@@ -325,7 +405,7 @@ export class Avatar {
     if (this.walker) { this.stroll(dt); return; }
     const steps = Math.max(1, Math.ceil(dt / .012));
     for (let i = 0; i < steps; i++) this.move(dt / steps);
-    this.pose();
+    this.pose(dt);
   }
 
   move(dt) {
@@ -362,7 +442,7 @@ export class Avatar {
     this.lid += ((this.blink < 0 || dreamy ? 1 : 0) - this.lid) * (1 - Math.exp(-dt * (dreamy ? 9 : 34)));
   }
 
-  pose() {
+  pose(dt) {
     const b = (n) => this.bones[ID[n]], t = this.time, breathe = Math.sin(t * 1.5) * .006;
     const hip = b('hip'), chest = b('chest'), head = b('head');
     hip.position.set(this.rest.hip[0] + this.slide.x, this.rest.hip[1], this.rest.hip[2]);
@@ -377,6 +457,7 @@ export class Avatar {
     b('footL').rotation.set(.38 + .05 * Math.sin(t * 1.7), 0, 0);
     b('footR').rotation.set(.38 + this.pedal.x, 0, 0);
     for (const n of ['eyeL', 'eyeR']) b(n).scale.set(1 + this.lid * .06, 1 - this.lid * .90, 1);
+    this.quirk(Math.min(dt, .05), this.nod.x + this.bow.x, this.tilt.x + this.lean.x, 0);
     this.root.updateMatrixWorld(true);
     this.hands.forEach((h, i) => this.reach(h, this.wings[i], chest));
   }
@@ -386,7 +467,7 @@ export class Avatar {
     // 肩から、ケープのすその下(E)を通って鍵盤へ。E までは体と一緒に動くので、腕がケープを突き抜けない
     const local = (v, x, y, z) => v.set(side * x, y - BONES.chest[1][1], z).applyMatrix4(chest.matrixWorld).applyMatrix4(this.unroot);
     if (this.rested) { local(S, .36, .82, -.01); local(E, .50, .72, .0); } else { local(S, .30, .78, .0); local(E, .47, .68, .15); }
-    if (this.rested) { T.set(...this.rested); C.set(side * (.40 + Math.abs(T.x) * .28), this.carry ? T.y * .80 + .08 : .30 + T.y * .75, this.carry ? T.z * .72 : .02 + T.z * .4); if (this.carry) C.x = side * Math.max(.50, Math.abs(T.x) * 1.1); } else T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
+    if (this.rested) { T.set(...this.rested); C.set(side * (.40 + Math.abs(T.x) * .28), this.carry ? T.y * .80 + .08 : .30 + T.y * .75, this.carry ? T.z * .72 : .02 + T.z * .4); if (this.carry) C.x = side * Math.max(.50, Math.abs(T.x) * 1.1); } else T.set(h.x.x, (KEY_Y - SEAT.y) / SIZE + .022 + this.paw.up + h.y.x, (KEY_X - SEAT.x) / SIZE + h.z.x);
     if (!this.rested) C.set(side * .47 * .55 + T.x * .45, T.y + .07 + h.y.x * .2, E.z + (T.z - E.z) * .52);
     const pos = mesh.geometry.attributes.position, nor = mesh.geometry.attributes.normal;
     const press = h.press * .05;
@@ -398,7 +479,7 @@ export class Avatar {
       if (this.rested) Q.set(side, .25, 0); else Q.set(side * .55 * (1 - ramp(0, .5, u)), 1, 0);      // 羽の平らな面を向ける方。たらすときは外
       F.crossVectors(D, Q).normalize();
       N.crossVectors(F, D).normalize();
-      const w = shape(WIDE, u + 1e-4), k = shape(THICK, u + 1e-4);
+      const w = shape(this.paw.wide, u + 1e-4), k = shape(this.paw.thick, u + 1e-4);
       for (let j = 0; j < SEG; j++) {
         const g = j / SEG * Math.PI * 2, x = Math.cos(g), y = Math.sin(g), at = i * SEG + j;
         pos.setXYZ(at, P.x + F.x * x * w + N.x * y * k, P.y + F.y * x * w + N.y * y * k, P.z + F.z * x * w + N.z * y * k);

@@ -36,7 +36,7 @@ export class Boast {
     if (t > LONG || avatar.walker !== w || !avatar.root.visible || w.speed > .5 || w.air) { this.stop(); return; }
     const p = pose(t), len = seen(this.cm) / 100 * 1.35 / .644, reach = clamp(len * .26, .16, .30), y = .70 + 1.02 * p.up, z = .69 - .57 * p.up, x = .07 * p.sway;
     const to = w.yaw + .10 * p.sway; w.face += Math.atan2(Math.sin(to - w.face), Math.cos(to - w.face)) * (1 - Math.exp(-dt * 11));      // カメラの方を向く
-    avatar.carry = { L: [x + reach + .10 * p.up, y - .05 - .05 * p.sway, z], R: [x - reach - .10 * p.up, y - .05 + .05 * p.sway, z], lean: -.05 * p.up + .10 * p.crouch, nod: -.16 * p.up, hop: p.hop, side: .07 * p.sway };
+    avatar.carry = { L: [x + reach + .10 * p.up, y - .05 - .05 * p.sway, z], R: [x - reach - .10 * p.up, y - .05 + .05 * p.sway, z], lean: -.05 * p.up + .10 * p.crouch, nod: -.16 * p.up, hop: p.hop, side: .07 * p.sway, up: p.up };
     this.hold = [x, y, z]; this.p = p;
   }
   /** ペンギンが動いたあとで、手の上に魚をのせる */
