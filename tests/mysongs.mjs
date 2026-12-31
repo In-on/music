@@ -1,7 +1,8 @@
 // 自分で作る譜面の自動テスト: npm test
 import assert from 'node:assert/strict';
 import { stepFor } from '../src/tour.js';
-import { MySongs, Sheet, clean, isEmpty, keysOf, room, toPlay, used } from '../src/mysongs.js';
+import { Dream, groupNotes } from '../src/dream.js';
+import { MySongs, Sheet, clean, isEmpty, keysOf, room, toDream, toPlay, used } from '../src/mysongs.js';
 const ok = (name, cond) => { console.log(cond ? 'OK  ' : 'NG  ', name); assert(cond, name); };
 const kept = {}, store = { getItem: (k) => kept[k] ?? null, setItem: (k, v) => { kept[k] = v; return true; } };
 const box = new MySongs(store), song = box.make('simple'), s = new Sheet(song);
@@ -34,6 +35,16 @@ const t = new Sheet(box.make('full'));
 t.rest(1); t.put(-12, 1); t.rest(.5); t.put(13, .5); t.put(24, 2);
 const p = toPlay(t.song);
 ok('弾く形: 休符は間になり、入力を待って止まらない', p.steps.map((x) => `${x.notes}:${x.beats}:${x.hold}`).join(' ') === '-12:1.5:1 13:0.5:0.5 24:2:2' && p.layout === 'full');
+{ // 3オクターブの譜面を妄想モードで弾く
+  const want = p.steps.map((x) => x.notes.map((n) => 60 + n).join()).join(' '), d = toDream(t.song), g = groupNotes(d.notes, d.tap);
+  ok('妄想モード: 書いた音が同じ順に鳴り、始めの休符で待たない', g.map((x) => x.notes.map((n) => n.midi).join()).join(' ') === want && g[0].t === 0 && g.map((x) => x.t).join() === '0,1.5,2');
+  ok('妄想モード: どの音にも強さと長さがある', d.notes.every((n) => n.vel > .2 && n.vel <= 1.15 && n.dur > 0));
+  const fast = { ...t.song, bpm: 160, beat: 3, pages: [[{ d: .25, n: [0, 4] }, { d: .25, n: [2] }, { d: .5, n: [4] }, { d: 1, n: [5] }, { d: 1, n: [7, 13] }]] }, f = toDream(fast), h = groupNotes(f.notes, f.tap);
+  ok('妄想モード: 速い所はまとめて進み、音は抜けない', h.length === 3 && h.every((x, i) => !i || (x.t - h[i - 1].t) * 60 / 160 >= .3) && h.flatMap((x) => x.notes.map((n) => n.midi)).join() === '60,64,62,64,65,67,73');
+  const rang = [], ended = [], dream = new Dream({ now: () => rang.now ?? 0, strike: (m) => (rang.push(m), { release() {}, cancel() {} }), show() {}, end: (x) => ended.push(x) });
+  dream.start(d, false); for (let i = 0; i < 9; i++) { rang.now = i; dream.tap(); } clearTimeout(dream.timer);
+  ok('妄想モード: 押した回数だけ進み、最後まで弾ける', rang.join() === '48,73,84');
+}
 ok('空の曲は保存しない', box.put(song) && !new MySongs(store).all.length);
 t.song.title = 'テスト'; box.put(t.song); box.put(t.song);
 ok('保存して読み直せる', JSON.stringify(new MySongs(store).all) === JSON.stringify([t.song]));

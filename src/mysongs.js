@@ -1,3 +1,5 @@
+import { perform } from './express.js';
+
 // 自分で作った曲。1ページは2小節。1つ1つの音符は {d: 長さ(拍), n: [真ん中のドからの半音]}。n が空なら休符
 const BARS = 2, KEPT = 'mysongs', MOST = 200;
 export const LENGTHS = [.25, .5, .75, 1, 1.5, 2, 3, 4];
@@ -34,6 +36,20 @@ export function toPlay(song) {
     else if (steps.length) steps.at(-1).beats += d;
   }
   return { title: song.title, by: '自分で作った曲', bpm: song.bpm, layout: song.layout, steps };
+}
+
+/**
+ * 妄想モードで弾ける形にする。どのボタンでも1回押すごとに、書いた音がそのまま鳴る。
+ * 押す間が .3 秒より短くなる速い所は、1回でまとめて進み、細かい音は自動で続く
+ */
+export function toDream(song) {
+  const notes = [];
+  let t = 0;
+  for (const { d, n } of song.pages.flat()) {
+    if (notes.length || n.length) { for (const k of n) notes.push({ t, midi: 60 + k, dur: d }); t += d; }
+  }
+  const tap = [.25, .5, 1].find((x) => x * 60 / song.bpm >= .3) ?? 1;
+  return { title: song.title, by: '自分で作った曲', bpm: song.bpm, tap, own: true, notes: perform(notes, { dyn: [[0, .6]], beats: song.beat }) };
 }
 
 /** 端末への保存 */
