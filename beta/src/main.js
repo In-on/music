@@ -15,7 +15,7 @@ import { Fishing } from './fishing.js';
 import { Phone } from './phone.js';
 import { C, DOCK, FACE, FURNITURE, GATE, HOME as TREE, LAKE, RIVER, ROOM, STUMP, WATER, height, lakeAway, pathAway, riverAway } from './land.js';
 import { Meadow } from './meadow.js';
-import { MySongs, toPlay } from './mysongs.js';
+import { MySongs, isEmpty, toDream, toPlay } from './mysongs.js';
 import { Notes } from './notes.js';
 import { Piano } from './piano.js';
 import { Player } from './player.js';
@@ -348,8 +348,26 @@ async function boot() {
     if (!listen) $('now').textContent = `${s.title}　${contest ? 'お手本の速さや間を思い出して弾いてください' : '好きなボタンをリズムよく押してください'}`;
   }
   let loading = false;           // 妄想モードの音を準備している間
+  const box = new MySongs(store);      // 自分で作った曲
   $('dream').addEventListener('click', () => panel($('dreams').hidden ? 'dreams' : null));
   const rows = new Map();        // 曲名 -> 一覧の行
+  /** 自分で3オクターブの譜面を作った曲も、妄想モードの一覧に並べる。採点モードには出さない */
+  function listOwn() {
+    const own = box.all.filter((s) => s.layout === 'full' && !isEmpty(s));
+    $('owndreams').hidden = !!contest || !own.length;
+    $('dreammine').replaceChildren(...own.map((s) => {
+      const li = document.createElement('div'), p = document.createElement('p');
+      p.textContent = s.title;
+      li.append(p);
+      for (const [text, listen] of [['▶ 聴く', true], ['弾く', false]]) {
+        const b = Object.assign(document.createElement('button'), { textContent: text });
+        b.setAttribute('aria-label', s.title + (listen ? 'を聴く' : 'を妄想モードで弾く'));
+        b.addEventListener('click', () => playDream(toDream(s), listen));
+        li.append(b);
+      }
+      return li;
+    }));
+  }
   for (const s of DREAMS) {
     const li = document.createElement('div');
     li.innerHTML = `<p>${s.title}<b class="best"></b><small>${s.by}</small></p><button aria-label="${s.title}を聴く">▶ 聴く</button><button class="go">弾く</button>`;
@@ -361,6 +379,7 @@ async function boot() {
   }
   /** 曲名の横の最高点と、ボタンの言葉を今の状態に合わせる */
   function listScores() {
+    listOwn();
     for (const [title, li] of rows) {
       const top = best.get(title), go = li.querySelector('.go');
       li.querySelector('.best').textContent = top === null ? '' : `最高${top}点`;
@@ -457,16 +476,16 @@ async function boot() {
     $('list').append(li);
   }
   // 自分で作った曲
-  const box = new MySongs(store);
   function listMine() {
+    listOwn();
     $('mine').replaceChildren(...box.all.map((s) => {
       const li = document.createElement('div'), p = document.createElement('p'), ready = toPlay(s);
       p.textContent = s.title;
       p.append(Object.assign(document.createElement('small'), { textContent: s.layout === 'full' ? '3オクターブ' : '15音' }));
       li.append(p);
-      for (const [text, act] of [['▶ 聴く', () => play(ready, true)], ['弾く', () => play(ready, false)], ['直す', () => compose(s.id)]]) {
+      for (const [text, act] of [['▶ 聴く', () => play(ready, true)], ['弾く', () => play(ready, false)], ...(s.layout === 'full' ? [['✦ 妄想', () => { setLayout('full', false); playDream(toDream(s), false); }]] : []), ['直す', () => compose(s.id)]]) {
         const b = Object.assign(document.createElement('button'), { textContent: text, disabled: text !== '直す' && !ready.steps.length });
-        b.setAttribute('aria-label', s.title + 'を' + text.replace('▶ ', ''));
+        b.setAttribute('aria-label', s.title + 'を' + (text === '✦ 妄想' ? '妄想モードで弾く' : text.replace('▶ ', '')));
         b.addEventListener('click', act);
         li.append(b);
       }
