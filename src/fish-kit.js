@@ -10,7 +10,7 @@
 //
 // Units are metres. A fish faces +Z with its back up (+Y), centred on the body. Inside the glb the snout is +X.
 
-// 妄想ピアノでの変更: 目とえらは動かさない(eye / gill を null に)、遠く用の軽い模型は読まない、使い終わった魚を片付ける dropFish を足した。
+// 妄想ピアノでの変更: 目とえらは動かさない(eye / gill を null に)、遠く用の軽い模型は読まない、使い終わった魚を片付ける dropFish を足した。アロワナの絵は金色に塗り替えた物(tools/gold-arowana.py)を読む。
 // 元: https://cda-social.github.io/aquarium/models-gallery.html
 
 import * as THREE from "three";
@@ -518,7 +518,7 @@ var FILES = {
 	hatchet: "hatchet",
 	pearlgourami: "pearlgourami",
 	madara: "madara",
-	asianarowana: "asianarowana",
+	asianarowana: "goldarowana",
 	guppy: "guppy",
 	neonrainbow: "neonrainbow",
 	managatsuo: "managatsuo",
@@ -17672,7 +17672,7 @@ var HEAD_FILES = {
 		]
 	},
 	"asianarowana": {
-		file: "asianarowana",
+		file: "goldarowana",
 		box: [
 			0,
 			254,

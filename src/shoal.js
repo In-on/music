@@ -8,7 +8,7 @@ import { ASSETS } from './site.js';
 const KEEP = 5;                                  // 模型を手もとに残しておく種類の数。画像が大きいので、古い物から手放す
 let kit = null; const loads = new Map(), shown = new Set();
 /** 図鑑の id と、模型の名前がちがう魚 */
-export const MODEL = { trout: 'nijimasu' };
+export const MODEL = { trout: 'nijimasu', goldarowana: 'asianarowana' };
 /** 1種類の模型を読み込む。読めなければ、次に呼ばれたときにやり直す */
 function load(id) {
   if (!loads.has(id)) loads.set(id, (async () => {
