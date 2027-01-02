@@ -3,8 +3,8 @@ import { DrumSound } from './drum-sound.js';
 import { halo } from './nature.js';
 
 // 音楽室のドラム。いすに座り、画面のまるいボタンか、キーか、ドラムそのものに触れてたたく。
-// 太鼓の形は blender/school.py、場所は classroom.json の drums。シンバルとスティックは、動くのでここで作る
-/** たたける物。part は classroom.json の名前、x y は画面の中の位置(%)、size は大きさ、key はキー、hand はふだん使う手(-1 右手、1 左手)、pan は左右 */
+// 太鼓の形は blender/school.py、場所は musicroom.json の drums。シンバルとスティックは、動くのでここで作る
+/** たたける物。part は musicroom.json の名前、x y は画面の中の位置(%)、size は大きさ、key はキー、hand はふだん使う手(-1 右手、1 左手)、pan は左右 */
 export const PADS = [
   { id: 'crash', part: 'crash', name: 'クラッシュ', x: 15, y: 17, size: .92, keys: ['KeyW', 'KeyU'], hand: 1, pan: -.35 },
   { id: 'hat', part: 'hat', name: 'ハイハット', x: 7.5, y: 50, size: 1, keys: ['KeyA', 'KeyJ'], hand: 1, pan: -.4 },
