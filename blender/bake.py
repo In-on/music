@@ -235,11 +235,12 @@ def env():
         print('ENV', name, flush=True)
 
 
-args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [*SIZE, 'env']
-if any(a != 'env' for a in args):
-    bake([a for a in args if a != 'env'])
-if 'env' in args:
-    env()
-tops = {n: json.load(open(os.path.join(WORK, f'lm_{n}.json'))) for n in SIZE if os.path.exists(os.path.join(WORK, f'lm_{n}.json'))}
-json.dump(tops, open(os.path.join(OUT, 'lightmaps.json'), 'w'))
-print('BAKE OK')
+if __name__ == '__main__':
+    args = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else [*SIZE, 'env']
+    if any(a != 'env' for a in args):
+        bake([a for a in args if a != 'env'])
+    if 'env' in args:
+        env()
+    tops = {n: json.load(open(os.path.join(WORK, f'lm_{n}.json'))) for n in SIZE if os.path.exists(os.path.join(WORK, f'lm_{n}.json'))}
+    json.dump(tops, open(os.path.join(OUT, 'lightmaps.json'), 'w'))
+    print('BAKE OK')

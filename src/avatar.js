@@ -520,7 +520,7 @@ export class Stage {
     const [az, el, d, x, y, z] = this.now, a = az * Math.PI / 180, e = el * Math.PI / 180;
     const wide = Math.max(1, 1.25 / camera.aspect), D = d * .93 * wide, cx = SEAT.x + x, cy = 1.27 + y * .85, cz = SEAT.z + z;
     camera.position.set(cx + Math.cos(a) * Math.cos(e) * D, cy + Math.sin(e) * D, Math.max(-8.35, cz + Math.sin(a) * Math.cos(e) * D));
-    camera.lookAt(cx, cy, cz);
+    camera.lookAt(cx, cy, cz); (this.aim ??= new THREE.Vector3()).set(cx, cy, cz);
     if (camera.fov !== 46) { camera.fov = 46; camera.updateProjectionMatrix(); }
   }
 

@@ -6,7 +6,8 @@ const WADE = .34;                                // 水につかる深さ
 const NEAR = 1.5, FAR = 9;
 
 export class Walker {
-  /** room は部屋の中を歩くとき。{reach 歩ける半径, wall カメラが出られる半径, top カメラの高さの上限}。中心は (0, 0)、床は 0 */
+  /** room は部屋の中を歩くとき。{reach 歩ける半径, wall カメラが出られる半径, top カメラの高さの上限}。中心は (0, 0)、床は 0。
+   *  四角い部屋は {half 横幅の半分, z: [奥, 手前], top}。solids の四角には box と plain(草原のピアノのように回さない)を付ける */
   constructor({ solids, boxes = [], room = null }, spawn, yaw = 0) {
     this.room = room; this.middle = room ? { x: 0, z: 0 } : C; this.edge = room?.reach ?? REACH;
     this.solids = [...solids, ...boxes.map((b) => ({ ...b, box: true }))];
@@ -33,7 +34,7 @@ export class Walker {
     let g = this.room ? 0 : Math.max(land(p.x, p.z), WATER - WADE);      // 深い水では、体が半分うく
     for (const b of this.solids) {
       if (b.y1 > p.y + STEP || b.y1 < g) continue;
-      const [x, z] = b.box ? unturn(p.x, p.z) : [p.x, p.z];
+      const [x, z] = b.box && !b.plain ? unturn(p.x, p.z) : [p.x, p.z];
       if (b.box ? x > b.x0 - .06 && x < b.x1 + .06 && z > b.z0 - .06 && z < b.z1 + .06 : (p.x - b.x) ** 2 + (p.z - b.z) ** 2 < (b.r + .04) ** 2) g = b.y1;
     }
     return g;
@@ -45,7 +46,7 @@ export class Walker {
       let hit = false;
       for (const b of this.solids) {
         if (b.y1 <= p.y + STEP || b.y0 >= p.y + BODY) continue;
-        let cx, cz, r = RADIUS, [x, z] = b.box ? unturn(p.x, p.z) : [p.x, p.z];      // 四角はピアノと椅子。ピアノと同じ向きにして比べる
+        let cx, cz, r = RADIUS, [x, z] = b.box && !b.plain ? unturn(p.x, p.z) : [p.x, p.z];      // 四角はピアノと椅子。ピアノと同じ向きにして比べる
         if (b.box) { cx = Math.max(b.x0, Math.min(x, b.x1)); cz = Math.max(b.z0, Math.min(z, b.z1)); } else { cx = b.x; cz = b.z; r += b.r; }
         const dx = x - cx, dz = z - cz, d = Math.hypot(dx, dz);
         if (d >= r) continue;
@@ -54,11 +55,12 @@ export class Walker {
           const e = [x - b.x0, b.x1 - x, z - b.z0, b.z1 - z], m = e.indexOf(Math.min(...e));
           if (m === 0) x = b.x0 - r; else if (m === 1) x = b.x1 + r; else if (m === 2) z = b.z0 - r; else z = b.z1 + r;
         } else x += r;
-        [p.x, p.z] = b.box ? turn(x, z) : [x, z];
+        [p.x, p.z] = b.box && !b.plain ? turn(x, z) : [x, z];
       }
       if (!hit) break;
     }
     if (!this.room) this.shore();
+    if (this.room?.half) { const { half, z } = this.room; p.x = Math.max(RADIUS - half, Math.min(half - RADIUS, p.x)); p.z = Math.max(z[0] + RADIUS, Math.min(z[1] - RADIUS, p.z)); return; }
     // 草原の端では、森の手前でそっと止める
     const { middle: c } = this, u = p.x - c.x, w = p.z - c.z, r = Math.hypot(u, w), edge = this.room ? this.edge : limit(u, w);
     if (r > edge) { p.x = c.x + u / r * edge; p.z = c.z + w / r * edge; }
@@ -126,9 +128,12 @@ export class Walker {
     let free = this.zoom;
     for (let q = .5; q <= this.zoom; q += .16) {
       const x = tx + dx * q, y = ty + dy * q, z = tz + dz * q;
-      if (this.solids.some((b) => !b.box && b.r > .3 && y < b.y1 && y > b.y0 && (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + .22) ** 2)) { free = Math.max(.7, q - .25); break; }
+      if (this.solids.some((b) => !b.box && b.r > .3 && y < b.y1 && y > b.y0 && (x - b.x) ** 2 + (z - b.z) ** 2 < (b.r + .22) ** 2) || this.solids.some((b) => b.tall && y < b.y1 && y > b.y0 && x > b.x0 - .22 && x < b.x1 + .22 && z > b.z0 - .22 && z < b.z1 + .22)) { free = Math.max(.7, q - .25); break; }
     }
-    if (this.room) {                               // 部屋では、壁と天井の内側まで
+    if (this.room?.half) {                         // 四角い部屋
+      const { half, z, top } = this.room, cut = (d, from, lo, hi) => { if (Math.abs(d) > 1e-3) free = Math.min(free, ((d > 0 ? hi : lo) - from) / d); };
+      cut(dx, tx, .2 - half, half - .2); cut(dz, tz, z[0] + .2, z[1] - .2); cut(dy, ty, -9, top); free = Math.max(.5, free);
+    } else if (this.room) {                               // 部屋では、壁と天井の内側まで
       const { wall, top } = this.room, a = dx * dx + dz * dz, b = tx * dx + tz * dz;
       if (a > 1e-6) free = Math.min(free, (-b + Math.sqrt(Math.max(0, b * b - a * (tx * tx + tz * tz - wall * wall)))) / a);
       if (dy > 1e-3) free = Math.min(free, (top - ty) / dy);
@@ -138,8 +143,9 @@ export class Walker {
       const u = tx - C.x, w = tz - C.z, a = dx * dx + dz * dz, b = u * dx + w * dz, R = LIVE + .4; if (a > 1e-6) free = Math.max(1.2, Math.min(free, (-b + Math.sqrt(Math.max(0, b * b - a * (u * u + w * w - R * R)))) / a));
     }
     this.reach += (free - this.reach) * (1 - Math.exp(-dt * (free < this.reach ? 18 : 4)));
-    const x = tx + dx * this.reach, z = tz + dz * this.reach, over = this.room ? 0 : Math.hypot(x - C.x, z - C.z) < STUMP + .3 ? TOP : land(x, z);
-    camera.position.set(x, Math.max(ty + dy * this.reach, over + .22, this.room ? 0 : WATER + .3), z);
+    let x = tx + dx * this.reach, z = tz + dz * this.reach; if (this.room?.half) { const { half, z: [a, b] } = this.room; x = Math.max(.14 - half, Math.min(half - .14, x)); z = Math.max(a + .14, Math.min(b - .14, z)); }      // 近づくのが遅れても、壁は抜けない
+    const over = this.room ? this.solids.reduce((m, b) => (b.wide && x > b.x0 - .15 && x < b.x1 + .15 && z > b.z0 - .15 && z < b.z1 + .15 ? Math.max(m, b.y1) : m), 0) : Math.hypot(x - C.x, z - C.z) < STUMP + .3 ? TOP : land(x, z);
+    camera.position.set(x, Math.max(this.room?.half ? Math.min(this.room.top, ty + dy * this.reach) : ty + dy * this.reach, over + .22, this.room ? 0 : WATER + .3), z);
     camera.lookAt(tx, ty, tz);
   }
 }

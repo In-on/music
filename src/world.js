@@ -6,7 +6,8 @@ import { ASSETS as BASE } from './site.js';
 
 const GLB = ['hall', 'stage', 'curtain', 'rails', 'lights', 'piano', 'seat', 'plants', 'door', 'lobby', 'backstage'];
 export const BENCH_EDGE = -1.12, BENCH_SHIFT = .12;      // この x より手前が椅子。寄せる長さ(m)
-const SEAT_GRID = 13, KEY_GRID = 10;
+export const KEY_GRID = 10;
+const SEAT_GRID = 13;
 
 /** 椅子を、弾きやすいようにピアノへ寄せる */
 export function pullBench(node) {

@@ -48,6 +48,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `blender/materials.py` `scene.py` `bake.py` 材質、照明、光の焼き込み
 - `blender/penguin.py` ピアノを弾くペンギンのモデル。`blender -b -P blender/penguin.py -- 出力フォルダー --game public/assets/models/penguin.glb --views hero` で作り直す(`build.ps1` には含まれない)
 - `blender/meadow.py` `blender/meadow_tex.py` 草原の切り株、木、岩、橋、風車などのモデルとテクスチャ。`blender -b -P blender/meadow.py` で作り直す(`build.ps1` には含まれない)
+- `blender/school.py` `blender/school_tex.py` 学校の体育館と音楽室。`blender -b -P blender/school.py -- gym bake`(`music` も同じ)で、形・光(`light/*/gym*.webp` など)・広さと当たり判定(`public/assets/school.json`)を作り直す
 - `blender/preview.py` Blender側での試し描き
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用
@@ -56,6 +57,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `src/shoal.js` 釣った魚の姿。43種類は、なちゃっと水族館の Fish Kit(https://cda-social.github.io/aquarium/models-gallery.html 、CC0 1.0)の模型 `public/assets/fish/kit` と動き `src/fish-kit.js` を使う。目とえらは動かさない。大きいので、魚が決まったときに1種類ずつ読み込む。種類と説明は `angling.js` の `FISH`。表面のツヤは `src/fish-gloss.js`(体とえらぶただけに付ける)。アロワナは、見本の絵の金色のうろこを `tools/gold-arowana.py` で模型に写し取った
 - `src/guests.js` 魚ではない獲物(アオリイカと赤エビ)。同じ作者の Squid & Shrimp Kit(CC0 1.0)の `src/squid-kit.js` `src/shrimp-kit.js` と `public/assets/fish/kit/squid` `shrimp` を使う
 - `src/crown.js` 王冠。大物が釣れたとき、5回に1回(`Angler.CROWN`)つく。お試し版では、図鑑と王冠を最初から全部ひらいておく(`site.js` の `OPEN`)
+- `src/venue.js` 歩けて、ピアノを弾ける体育館と音楽室(`VENUES`)。スマホの行き先から移動する。覚えておくのは最後に入った1つだけ
 - `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` Xへの投稿、`audience.js` 採点モードの観客と拍手)
 
 公開は2段階。作業は `beta` ブランチでし、`npm run beta` で自分用のお試し版(https://in-on.github.io/music/beta/ 、`main` の `beta/`)だけを更新する。みんな用(https://in-on.github.io/music/)は、`npm run release` をするまで変わらない。お試し版は端末への保存も別にしてある(`src/site.js`)。画像や音は共通なので、変えるときは新しい名前のファイルにする。
