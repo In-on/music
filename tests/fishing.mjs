@@ -59,7 +59,7 @@ ok('いろいろな種類が釣れる', new Set(got.map((f) => f.id)).size >= FI
   const caught = (water) => new Set(Array.from({ length: 900 }, (_, k) => Angler.choose(random(k + 1), null, water).id)), lives = (water) => FISH.filter((f) => f.place.includes(water)).map((f) => f.id), lake = caught('妄想の湖'), river = caught('川');
   ok('湖と川で、それぞれの魚が釣れる', lives('妄想の湖').every((f) => lake.has(f)) && lake.size === lives('妄想の湖').length && lives('川').every((f) => river.has(f)) && river.size === lives('川').length && river.size === 11, `湖 ${lake.size}、川 ${river.size}`);
 }
-ok('魚の模型がある', FISH.every((f) => existsSync(new URL(`../public/assets/fish/kit/${{ seabass: 'suzuki', trout: 'nijimasu' }[f.id] ?? f.id}.glb`, import.meta.url))));
+ok('魚の模型がある', FISH.every((f) => existsSync(new URL(`../public/assets/fish/kit/${{ seabass: 'suzuki', trout: 'nijimasu', goldarowana: 'arowana_gold' }[f.id] ?? f.id}.glb`, import.meta.url))));
 { const g = new Angler(() => {}, random(4)); g.press(); g.release(); while (g.state !== 'wait') g.update(1 / 60); g.late = true; for (let i = 0; i < 60 * 14; i++) g.update(1 / 60); const held = g.state === 'wait' && g.nibbled === 0; g.late = false; for (let i = 0; i < 60 && !g.nibbled; i++) g.update(1 / 60); ok('魚の姿が読み込めるまで、つつき始めない', held && g.nibbled === 1); }
 ok('大きさが幅の中で、大物はたまに出る', got.every((f) => f.cm >= kindOf(f).cm[0] && f.cm <= kindOf(f).cm[1]) && FISH.every((k) => k.big > k.cm[0] && k.big < k.cm[1]) && bigs > 20 && bigs < 120, `大物 ${bigs}匹`);
 { const g = new Angler(); g.press(); g.release(); g.press(); g.release(); g.update(.1); ok('投げている間に押しても、変わらない', g.state === 'cast'); }
