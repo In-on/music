@@ -54,7 +54,6 @@ function walk(t) {
   const i = SWAP.findLastIndex((s) => t >= s - TURN / 2), k = i < 0 ? 1 : clamp((t - SWAP[i] + TURN / 2) / TURN), line = high - .02 + 1.02 * soft(k); under.constant = line; over.constant = -line;
   cast.forEach((a, n) => { const now = n === i + 1, before = n === i && k < 1; a.update(DT); a.root.visible = now || before; clip(a, k >= 1 ? null : now ? under : before ? over : null); });
   ring.visible = glow.visible = k < 1; if (k < 1) { ring.position.set(p.x, line, p.z); glow.position.copy(ring.position); const w = (.72 + .40 * Math.sin(Math.PI * Math.min(1, k * .9 + .1))); ring.scale.set(w, 1, w); glow.scale.copy(ring.scale); ring.material.opacity = Math.sin(Math.PI * k) ** .5; glow.material.opacity = .28 * ring.material.opacity; for (let q = 0; q < 5; q++) { const a = Math.random() * 7; stars.add({ x: p.x + Math.cos(a) * .36 * w, y: line, z: p.z + Math.sin(a) * .36 * w }, [Math.cos(a) * .45, .25 + Math.random() * .7, Math.sin(a) * .45], .45 + Math.random() * .4); } }
-  if (i >= 0 && walk.rang !== i) { walk.rang = i; H.fishing.noise.chime([[76, 79, 84], [77, 81, 86], [79, 84, 88]][i], .07, .10); }
   stars.update(DT, 1.2, -9); shade();
 }
 const shade = () => { const a = walker.at, lift = walker.up ?? 0; blob.position.set(a.x, tall(a.x, a.z) + .012, a.z); blob.scale.setScalar(.95 * (1 - .3 * lift)); blob.material.opacity = .55 * (1 - lift); };
