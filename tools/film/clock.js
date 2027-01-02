@@ -1,6 +1,6 @@
 // 撮影用の時計。ゲームより先に読み込み、音・待ち時間・乱数を、1コマずつ進む時計に合わせる
 (() => {
-  const F = window.FILM = { now: 0, on: false, jobs: [], seconds: 90 }, set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window); let id = 1e8, seed = 20270102;
+  const F = window.FILM = { now: 0, on: false, jobs: [], seconds: 130 }, set = window.setTimeout.bind(window), clear = window.clearTimeout.bind(window); let id = 1e8, seed = 20270102;
   window.setTimeout = (f, ms = 0, ...a) => { if (!F.on) return set(f, ms, ...a); F.jobs.push({ id: ++id, at: F.now + ms / 1000, f: () => f(...a) }); return id; };
   window.clearTimeout = (k) => { if (k > 1e8) F.jobs = F.jobs.filter((j) => j.id !== k); else clear(k); };
   F.tick = () => { for (let n = 0; n < 5000; n++) { const j = F.jobs.filter((q) => q.at <= F.now + 1e-6).sort((a, b) => a.at - b.at)[0]; if (!j) return; F.jobs.splice(F.jobs.indexOf(j), 1); j.f(); } };
