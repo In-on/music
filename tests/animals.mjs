@@ -11,7 +11,8 @@ function parts(name) {
   return j.meshes.flatMap((m) => m.primitives.map((p) => { const a = j.accessors[p.attributes.POSITION], v = j.bufferViews[a.bufferView], o = bin + (v.byteOffset ?? 0) + (a.byteOffset ?? 0); return [j.materials[p.material].name.replace(/\.\d+$/, ''), Array.from({ length: a.count }, (_, i) => [0, 4, 8].map((k) => b.readFloatLE(o + i * 12 + k)))]; }));
 }
 
-ok('どうぶつは11種類で、同じ id はない', ANIMALS.length === 11 && new Set(ANIMALS.map((a) => a.id)).size === 11);
+ok('どうぶつは4種類で、同じ id はない', ANIMALS.length === 4 && new Set(ANIMALS.map((a) => a.id)).size === 4);
+ok('前に選んだほかの模様のねこは、茶トラになる', ['cat-kiji', 'cat-siam', 'cat-chatora'].every((id) => find(id).id === 'cat-chatora'));
 ok('全部に、選ぶ画面の絵がある', ANIMALS.every((a) => existsSync(at(face(a.id)))));
 ok('ペンギン以外の全部に、毛と目の絵がある', ANIMALS.slice(1).every((a) => ['', '-eyes'].every((e) => existsSync(at(`animals/${a.id}${e}.webp`)))));
 ok('知らない id なら、ペンギンになる', find('dragon').id === 'penguin' && find(null).id === 'penguin' && find('rabbit').name === 'うさぎ');
