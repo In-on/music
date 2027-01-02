@@ -17,14 +17,18 @@ export function pose(t) {
 export class Boast {
   constructor({ avatar, noise, warm }) { this.avatar = avatar; this.warm = warm; this.noise = noise; this.on = false; }
 
+  /** 図鑑で見ている間に、その魚を先に用意しておく */
+  prepare(id, crown) { if (this.on) return; this.fish ??= new Catch(this.warm); this.fish.top(crown); this.fish.wear(id); }
+
   /** walker はいま歩いている人。cm は、いちばん大きい記録。crown は、王冠サイズを釣ったことがあるか */
   start(walker, id, cm, crown = false) {
     this.stop(); const { avatar } = this, home = avatar.root.parent, kind = FISH.find((k) => k.id === id); if (!home || !avatar.root.visible || !kind) return false;
     this.fish ??= new Catch(this.warm); this.fish.top(crown); this.fish.wear(id); this.stars ??= new Burst(60, { size: .13, color: 0xffd76a, blending: 2, fog: false }); this.drops ??= new Burst(30, { size: .06, color: 0xeaf6ff, opacity: .95 }); home.add(this.fish.root, this.stars.mesh, this.drops.mesh);
     Object.assign(this, { on: true, t: 0, held: 0, p: null, walker, cm, want: walker.want, lit: 0 }); walker.want = Math.min(walker.want, 3.1) + Math.max(0, seen(cm) - .8) * 1.1; walker.vel.x = walker.vel.z = 0;
-    const [b, s] = $('boast').children; b.textContent = 'じゃーん！'; s.textContent = `${kind.name}　${cm.toFixed(1)} cm`; $('boast').hidden = false; this.noise.play('dab', .30, 1.05); this.noise.chime([72, 76, 79, 84], .085, .09);
+    this.kind = kind; if (this.fish.ready) this.cheer(); else { const [b, s] = $('boast').children; b.textContent = ''; s.textContent = `${kind.name}を取り出しています…`; $('boast').hidden = false; }
     return true;
   }
+  cheer() { const [b, s] = $('boast').children; b.textContent = 'じゃーん！'; s.textContent = `${this.kind.name}　${this.cm.toFixed(1)} cm`; $('boast').hidden = false; this.held = -1; this.noise.play('dab', .30, 1.05); this.noise.chime([72, 76, 79, 84], .085, .09); }
   stop() {
     if (!this.on) return;
     this.on = false; this.avatar.carry = null; this.fish.root.visible = false; for (const b of [this.stars, this.drops]) { b.mesh.visible = false; for (const q of b.bits) q.life = 0; } this.walker.want = this.want; $('boast').hidden = true;
@@ -32,8 +36,11 @@ export class Boast {
 
   update(dt) {
     if (!this.on) return;
-    if (this.fish.wait) { if ((this.held = (this.held ?? 0) + dt) > 10) this.stop(); return; }      // 魚の姿を読み込んでから始める
-    if (!this.fish.ready) { this.stop(); return; }
+    if (this.held >= 0) {                          // 魚の姿を読み込んでから始める。歩いている間は、止まるまで待つ
+      this.held += dt; if (this.held > 25 || (!this.fish.wait && !this.fish.ready)) { this.stop(); this.failed?.(); return; }
+      if (this.fish.wait || this.walker.speed > .5 || this.walker.air) return;
+      this.cheer();
+    }
     const { avatar, walker: w, fish } = this; this.t += dt; const { t } = this;
     if (t > LONG || avatar.walker !== w || !avatar.root.visible || w.speed > .5 || w.air) { this.stop(); return; }
     const p = pose(t), size = shown(this.cm), fat = Math.max(0, size - .6), reach = clamp(size / .644 * .24, .16, .40), y = .70 + (1.02 + .20 * fat) * p.up, z = .69 + .22 * fat - (.57 + .22 * fat) * p.up, x = .07 * p.sway;
