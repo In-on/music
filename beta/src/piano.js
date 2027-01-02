@@ -7,6 +7,7 @@ export class Piano {
   constructor(world, sound) {
     this.at = world.layout.piano;
     this.keys = world.keys;
+    this.sight = null;           // いま目の前にある鍵盤。ほかの場所のピアノの前では、そちらを入れる
     this.sound = sound;
     this.active = false;
     this.octave = 0;             // 表示する音域。0 が真ん中のド付近
@@ -77,7 +78,7 @@ export class Piano {
   pick(x, y, camera) {
     this.ray.setFromCamera({ x, y }, camera);
     let best = null;
-    for (const row of this.keys) {
+    for (const row of this.sight ?? this.keys) {
       const h = this.ray.intersectObject(row.mesh, false)[0];
       if (h && (!best || h.distance < best.d)) best = { d: h.distance, midi: row.items[h.instanceId].midi };
     }

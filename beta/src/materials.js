@@ -22,6 +22,8 @@ patch('envmap_physical_pars_fragment', 'vec3 getIBLRadiance(', `
   vec3 boxProject( vec3 dir ) {
     #ifdef ENV_LOBBY
       const vec3 lo = vec3( -3.6, 0.0, 9.2 ), hi = vec3( 3.6, 3.1, 13.2 ), at = vec3( 0.0, 1.6, 11.2 );
+    #elif defined( ENV_ROOM )
+      const vec3 lo = ENV_LO, hi = ENV_HI, at = ENV_AT;
     #elif defined( ENV_BACK )
       const vec3 lo = vec3( -9.6, 0.5, -11.9 ), hi = vec3( -4.15, 3.7, -7.5 ), at = vec3( -6.9, 2.1, -9.7 );
     #else
@@ -38,7 +40,7 @@ patch('envmap_physical_pars_fragment', 'vec4 envMapColor = textureLod( envMap, e
   'reflectVec = boxProject( reflectVec );\n vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );');
 
 // 1枚が覆う実寸(m)。blender/textures.py の TILE と同じ値
-const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1 };
+const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1 };
 
 // tex: [色, 法線, 粗さ] のテクスチャ名 / c: 色(リニア) / r: 粗さ / m: 金属 / n: 凹凸の強さ / e: 発光
 // 色と粗さは blender/materials.py と揃える
@@ -74,6 +76,24 @@ const SPEC = {
   shade: { c: [0.8, 0.7, 0.6], r: 0.8, e: [2.6, 1.75, 1.0] },
   cove: { c: [0.8, 0.7, 0.6], r: 0.8, e: [2.6, 1.8, 1.08] },
   lamp: { c: [0.8, 0.8, 0.8], r: 0.5, e: [4.5, 3.6, 2.6] },
+  // 体育館と音楽室
+  gym: { tex: ['gym', 'stage', 'stage'], c: [1, 1, 1], r: 0.9, n: 0.5 },
+  birch: { tex: ['birch', 'wood', 'wood'], c: [1, 1, 1], r: 1, n: 0.6 },
+  school: { tex: ['school', 0, 0], c: [1, 1, 1], r: 0.8 },
+  paint_white: { tex: [0, 'plaster', 0], c: [0.8, 0.79, 0.75], r: 0.8, n: 0.5 },
+  paint_grey: { c: [0.36, 0.41, 0.42], r: 0.5 },
+  paint_cream: { c: [0.74, 0.68, 0.56], r: 0.7 },
+  line_w: { c: [0.86, 0.86, 0.84], r: 0.35 },
+  line_r: { c: [0.55, 0.07, 0.05], r: 0.35 },
+  line_b: { c: [0.05, 0.16, 0.42], r: 0.35 },
+  hoop: { c: [0.8, 0.18, 0.03], r: 0.45 },
+  mat_blue: { c: [0.05, 0.16, 0.36], r: 0.7 },
+  mat_green: { c: [0.06, 0.24, 0.16], r: 0.7 },
+  cloth_ivory: { tex: ['fabric', 'fabric', 0], c: [0.74, 0.68, 0.58], r: 0.9, n: 0.6, two: true },
+  copper: { c: [0.5, 0.21, 0.1], r: 0.3, m: 1 },
+  pane: { c: [0, 0, 0], r: 0.6, e: [1.35, 1.6, 1.85] },
+  pane_dusk: { c: [0, 0, 0], r: 0.6, e: [1.7, 1.25, 0.78] },
+  highbay: { c: [0, 0, 0], r: 0.5, e: [5, 4.6, 4] },
 };
 
 export class Materials {
@@ -124,10 +144,11 @@ export class Materials {
     if (r) m.roughnessMap = this.map(r, 'r');
     if (s.two) m.side = THREE.DoubleSide;
     if (s.e) m.emissive.setRGB(...s.e);
-    m.lightMap = this.light(group);
-    m.lightMapIntensity = Math.PI * this.tops[group] * (name === 'leaf' ? 1.8 : 1);   // 葉は裏からも光が透ける
+    if (group) m.lightMap = this.light(group);
+    if (group) m.lightMapIntensity = Math.PI * this.tops[group] * (name === 'leaf' ? 1.8 : 1);   // 葉は裏からも光が透ける
     m.envMap = this.env[group] ?? this.env.hall;
     if (name === 'piano') m.envMapIntensity = 0.8;     // 映り込みに本体の影が入らない分を抑える
+    if (this.room) { const v = (a) => `vec3( ${a.map((x) => x.toFixed(3)).join(', ')} )`; Object.assign(m.defines, { ENV_ROOM: '', ENV_LO: v(this.room.lo), ENV_HI: v(this.room.hi), ENV_AT: v(this.room.at) }); }
     if (group === 'lobby') m.defines.ENV_LOBBY = '';
     if (group === 'backstage') m.defines.ENV_BACK = '';
     if (grid) {
@@ -141,6 +162,9 @@ export class Materials {
     this.cache.set(key, m);
     return m;
   }
+
+  /** 映り込みに使う景色を、あとから入れる */
+  reflect(env) { for (const m of this.cache.values()) { m.envMap = env; m.needsUpdate = true; } }
 }
 
 export const glass = () => new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.05, transparent: true, opacity: 0.1, depthWrite: false });
