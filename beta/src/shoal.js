@@ -31,6 +31,7 @@ export function polish(object, id) {
   // Kit は <begin_vertex> を置きかえているので、fish-gloss が差しこむ場所を、目印として残す
   for (const m of mats) { const kit = m.onBeforeCompile; m.onBeforeCompile = function (sh, r) { kit.call(this, sh, r); sh.vertexShader = swap(sh.vertexShader, 'vec3 transformed = fishP;', 'vec3 transformed = fishP;\n// #include <begin_vertex>'); }; }
   const gloss = addFishGloss(object, { only, scales: !SMOOTH.has(id) });
+  if (id === 'goldarowana') gloss.look.x *= .4;          // 絵そのものに金属の細かい照りがあるので、凹凸は控えめにして、ざらつかせない
   for (const m of mats) {
     const all = m.onBeforeCompile, key = m.customProgramCacheKey();
     m.onBeforeCompile = function (sh, r) {

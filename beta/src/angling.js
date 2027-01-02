@@ -35,7 +35,7 @@ export const FISH = [
     text: '体の横に、灯りのようなオレンジ色の線が通る。おとなしく、群れで泳ぐのが好き。' },
   { id: 'piranha', name: 'ピラニア', rare: 1, cm: [20, 30], big: 27, image: 'fish/kit/piranha.webp', place: '妄想の湖',
     text: 'するどい歯で知られる、赤いおなかの魚。本当は臆病で、群れになって身を守っている。' },
-  { id: 'goldarowana', name: 'アロワナ 金色', rare: 1, cm: [50, 70], big: 64, image: 'fish/kit/goldarowana.webp', place: '妄想の湖',
+  { id: 'goldarowana', name: 'アロワナ 金色', rare: 1, cm: [50, 70], big: 64, image: 'fish/kit/arowana_gold.webp', place: '妄想の湖',
     text: '大きなうろこが金色にかがやく、古代魚のなかま。水面から飛びはねて虫をとる。オスが口の中で、卵と子どもを守る。' },
   { id: 'wakin', name: '金魚', rare: 1, cm: [12, 20], big: 17.6, image: 'fish/kit/wakin.webp', place: '妄想の湖',
     text: 'いちばんなじみのある金魚で、和金ともよばれる。先祖はフナ。じょうぶで、およぐのも速い。' },
