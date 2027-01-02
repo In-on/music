@@ -24,7 +24,7 @@ import { Player } from './player.js';
 import { PianoSound } from './sound.js';
 import { Best, Score, pace } from './score.js';
 import { postUrl } from './share.js';
-import { ASSETS as BASE, store } from './site.js';
+import { ASSETS as BASE, store, OPEN } from './site.js';
 import { countUp, drawWeb, gleam } from './web.js';
 import { Steps } from './steps.js';
 import { SONGS, DREAMS, openDream } from './songs.js';
@@ -603,7 +603,7 @@ async function boot() {
 
   // ---- 草原と音楽ホールの行き来 ----
   // ---------- 妄想の湖での釣り ----------
-  const bag = new Bag(store);
+  const bag = new Bag(store, OPEN);
   const fishing = new Fishing({ meadow, avatar, walker, sound, bag, phone, closed: () => {
     for (const id of ['corner', 'compose', 'tray']) $(id).hidden = false;
     showPlace();
@@ -646,7 +646,7 @@ async function boot() {
   function look(id, stage) {
     if (!id) { if (showcase.on) { showcase.close(); still.remove(); still.width = still.height = 1; } return; }
     const v = renderer.domElement; scenery(); still.width = v.width; still.height = v.height; still.getContext('2d').drawImage(v, 0, 0);
-    $('mobile').prepend(still); showcase.open(id, stage);
+    $('mobile').prepend(still); showcase.open(id, stage, bag.get(id)?.crown > 0);
   }
   const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
     spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['river', '川の岸', RIVER.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ['hall', '音楽ホール', '客席と舞台のある建物']],
@@ -663,7 +663,7 @@ async function boot() {
     take: (id) => {
       if (busy || piano.active || fishing.on) return;
       if (place === 'hall') { note('ここでは取り出せません。草原か、木の中の部屋で取り出してください'); return; }
-      fishing.noise.prepare(); boast.start(player, id, bag.get(id).best);
+      fishing.noise.prepare(); boast.start(player, id, bag.get(id).best, bag.get(id).crown > 0);
     },
     opened: () => { input.unlock(); input.reset(); input.enabled = false; $('note').classList.remove('on'); },
     closed: () => { input.enabled = true; if (!phone) input.lock(); },

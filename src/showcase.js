@@ -26,17 +26,18 @@ export class Showcase {
   }
 
   /** stage は図鑑の中の枠。中に canvas と、読みこむまで見せておく絵が入っている */
-  open(id, stage) {
+  open(id, stage, crown = false) {
     if (!this.scene) this.prepare();
     Object.assign(this, { on: true, stage, cv: stage.querySelector('canvas'), yaw: 0, speed: 0, idle: true, t: 0, from: null, shown: false }); this.g = this.cv.getContext('2d'); this.fish.root.visible = false;
     stage.addEventListener('pointerdown', (e) => { if (this.from) return; e.preventDefault(); stage.setPointerCapture?.(e.pointerId); this.from = { id: e.pointerId, x: this.point(e)[0], at: e.timeStamp }; this.idle = false; this.speed = 0; stage.classList.add('held', 'known'); });
     stage.addEventListener('pointermove', (e) => { const f = this.from; if (f?.id !== e.pointerId) return; const x = this.point(e)[0], a = spin(x - f.x, stage.offsetWidth), dt = Math.max(.004, (e.timeStamp - f.at) / 1000); this.yaw += a; this.speed += (Math.max(-9, Math.min(9, a / dt)) - this.speed) * .5; f.x = x; f.at = e.timeStamp; });
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(k, (e) => { if (this.from?.id !== e.pointerId) return; if (e.timeStamp - this.from.at > 90) this.speed = 0; this.from = null; stage.classList.remove('held'); });
-    this.fish.wear(id).then((ok) => {
+    this.fish.top(crown); this.fish.wear(id).then((ok) => {
       if (!ok || !this.on || this.stage !== stage) return;
       // 体のまん中を軸にして回す
       const { root } = this.fish; root.visible = true; root.position.set(0, 0, 0); this.turn.rotation.y = 0; this.turn.updateMatrixWorld(true);
-      const b = new THREE.Box3().setFromObject(root), c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()); root.position.copy(c).negate(); this.r = Math.max(d.x, d.z) / 2; this.h = d.y; this.shown = true;
+      const b = new THREE.Box3().setFromObject(this.fish.skin), c = b.getCenter(new THREE.Vector3()), d = b.getSize(new THREE.Vector3()); if (crown) { b.expandByObject(this.fish.crown.body); c.y = b.getCenter(new THREE.Vector3()).y; d.y = b.max.y - b.min.y; }
+      root.position.copy(c).negate(); this.r = Math.max(d.x, d.z) / 2; this.h = d.y; this.shown = true;
     });
   }
   close() { this.on = false; this.stage = this.cv = this.g = this.from = null; }

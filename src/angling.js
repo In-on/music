@@ -91,6 +91,11 @@ export const FISH = [
     text: 'これでも魚のなかま。海そうに尾を巻きつけてくらす。オスがおなかの袋で、卵を育てる。' },
   { id: 'kusafugu', name: 'フグ', rare: 1, cm: [10, 15], big: 13.5, image: 'fish/kit/kusafugu.webp', place: '妄想の湖',
     text: 'あぶないと水をのんで、まんまるにふくらむ。これはクサフグで、毒があるので食べられない。' },
+  // ここから下は Squid & Shrimp Kit(guests.js)
+  { id: 'aoriika', name: 'アオリイカ', rare: 1, cm: [25, 45], big: 39, image: 'fish/kit/aoriika.webp', place: '妄想の湖',
+    text: '大きなひれを波うたせて泳ぐ、イカの王様。気分で体の色がころころ変わり、あぶないと墨をはいて、うしろへにげる。' },
+  { id: 'akaebi', name: '赤エビ', rare: 1, cm: [2, 3], big: 2.8, image: 'fish/kit/akaebi.webp', place: '妄想の湖',
+    text: '赤と白のしまがかわいい、とても小さなエビ。正しくはレッドビーシュリンプ。小さなはさみで、こけをつまんで食べる。' },
 ];
 
 /** レア度ごとの、引き合いの難しさ。1つ目がいちばん簡単。レアな魚を足すときに、続きを書き足す。時間は秒
@@ -135,10 +140,13 @@ export class Angler {
   /** 釣った魚を見終わって、もう一度かまえる */
   again() { if (this.state === 'show') this.reset(); }
 
+  /** 大物が釣れたとき、王冠サイズになる確率 */
+  static CROWN = .2;
   /** water は釣り場の名前。そこにすむ魚から選ぶ */
   static choose(rnd = Math.random, id = null, water = '') {
     const all = FISH.filter((k) => k.place.includes(water)), kind = FISH.find((k) => k.id === id) ?? all[Math.floor(rnd() * all.length)], [a, b] = kind.cm;
-    return { id: kind.id, cm: Math.round((a + (b - a) * rnd() ** 1.6) * 10) / 10 };
+    const cm = Math.round((a + (b - a) * rnd() ** 1.6) * 10) / 10;
+    return { id: kind.id, cm, crown: cm >= kind.big && rnd() < Angler.CROWN };
   }
   /** 大きさ 0〜1 */
   get heavy() { const [a, b] = FISH.find((k) => k.id === this.fish.id).cm; return (this.fish.cm - a) / (b - a); }
@@ -204,14 +212,19 @@ export class Angler {
 
 /** 持ち物と図鑑。釣った数、いちばん大きい記録、初めて釣った日を端末に残す */
 export class Bag {
-  constructor(store) {
-    this.store = store; this.all = {};
-    try { const d = JSON.parse(store.getItem('fish') ?? '{}'); for (const { id } of FISH) if (d?.[id]?.n > 0 && d[id].best > 0) this.all[id] = { n: Math.floor(d[id].n), best: +d[id].best, first: String(d[id].first ?? '') }; } catch { /* 壊れた記録は使わない */ }
+  /** open は、釣っていない魚と王冠も見せるか。釣った記録そのものは変えない */
+  constructor(store, open = false) {
+    this.store = store; this.open = open; this.all = {};
+    try { const d = JSON.parse(store.getItem('fish') ?? '{}'); for (const { id } of FISH) if (d?.[id]?.n > 0 && d[id].best > 0) this.all[id] = { n: Math.floor(d[id].n), best: +d[id].best, first: String(d[id].first ?? ''), crown: d[id].crown > 0 ? Math.floor(d[id].crown) : 0 }; } catch { /* 壊れた記録は使わない */ }
   }
-  get(id) { return this.all[id] ?? null; }
-  add({ id, cm }, day = new Date()) {
+  get(id) {
+    const own = this.all[id] ?? null, kind = this.open && FISH.find((k) => k.id === id);
+    return kind ? { n: 0, best: kind.cm[1], first: '', ...own, crown: Math.max(1, own?.crown ?? 0) } : own;
+  }
+  /** crown は、王冠サイズを釣った数 */
+  add({ id, cm, crown }, day = new Date()) {
     const old = this.all[id], first = !old, record = !!old && cm > old.best;
-    this.all[id] = { n: (old?.n ?? 0) + 1, best: Math.max(cm, old?.best ?? 0), first: old?.first || `${day.getFullYear()}.${day.getMonth() + 1}.${day.getDate()}` };
+    this.all[id] = { n: (old?.n ?? 0) + 1, best: Math.max(cm, old?.best ?? 0), first: old?.first || `${day.getFullYear()}.${day.getMonth() + 1}.${day.getDate()}`, crown: (old?.crown ?? 0) + (crown ? 1 : 0) };
     this.store.setItem('fish', JSON.stringify(this.all));
     return { first, record };
   }

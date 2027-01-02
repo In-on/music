@@ -184,7 +184,7 @@ export class Fishing {
   shine(text) { if (text) { this.wheel.size(); this.wheel.say(text, { pal: PINK }); } }
 
   got(f) {
-    const kind = FISH.find((k) => k.id === f.id), { first, record } = this.bag.add(f), big = f.cm >= kind.big, tag = first ? '初めて釣った！ 図鑑にのりました' : record ? '最高記録！' : big ? '大物！' : this.game.perfect ? 'フルコンボ！ 一度も外しませんでした' : '';
+    const kind = FISH.find((k) => k.id === f.id), { first, record } = this.bag.add(f), big = f.cm >= kind.big, tag = f.crown ? '王冠サイズ！ 図鑑に王冠がつきました' : first ? '初めて釣った！ 図鑑にのりました' : record ? '最高記録！' : big ? '大物！' : this.game.perfect ? 'フルコンボ！ 一度も外しませんでした' : '';
     this.caught?.(first);
     this.noise.got(big || first || record);
     for (let i = 0; i < 34; i++) { const a = i / 34 * Math.PI * 2, v = 1.1 + Math.random() * 1.1; this.stars.add(this.fish.root.position, [Math.cos(a) * v, .5 + Math.random() * 1.6, Math.sin(a) * v], .7 + Math.random() * .6); }
@@ -204,9 +204,9 @@ export class Fishing {
   /** 今回の魚の姿を用意する。間に合わない・読めないときは、いつでも出せるニジマスにする */
   async bring() {
     const { game, fish } = this, one = game.fish; game.late = true;
-    const ok = await Promise.race([fish.wear(one.id), new Promise((r) => setTimeout(r, 15000, false))]);
+    const ok = await Promise.race([(fish.top(one.crown), fish.wear(one.id)), new Promise((r) => setTimeout(r, 15000, false))]);
     if (game.fish !== one) return;
-    if (!ok) { game.fish = Angler.choose(Math.random, 'trout'); fish.wear('trout', true); }
+    if (!ok) { game.fish = Angler.choose(Math.random, 'trout'); fish.top(game.fish.crown); fish.wear('trout', true); }
     game.late = false;
   }
   /** 魚影が、さっと逃げる */
@@ -258,7 +258,7 @@ export class Fishing {
     this.dip = Math.max(0, (this.dip ?? 0) - dt);
 
     // 手と体。竿は右手で持ち、左手をそえる
-    const k = clamp(this.raise, 0, 1.45), len = seen(this.cm ?? 30) / 100 * 1.35 / .644, reach = clamp(len * .26, .08, .24);
+    const k = clamp(this.raise, 0, 1.45), len = seen(this.cm ?? 30) / .644, reach = clamp(len * .24, .08, .36);
     avatar.carry = held ? { L: [reach + .06, .655, .72], R: [-reach - .06, .655, .72], lean: -.07, nod: -.04 } : { R: [-.20 - .06 * k, .54 + .26 * k, .70 - .34 * Math.max(0, k - .55)], L: [.13, .46 + .22 * k, .70 - .30 * Math.max(0, k - .55)], lean: state === 'fight' ? -.08 - .10 * game.strain + (game.wild ? .03 * Math.sin(this.time * 38) : 0) : .03 - .10 * clamp(k - .6, 0, 1), nod: state === 'wait' ? .10 : 0 };
     // リールを巻く。左手が取っ手を回す
     const fight = state === 'fight', wind = fight ? (game.now ? 1 : game.wind > 0 ? .75 : 0) : 0, run = fight && !(game.leap > 0) && !wind && game.wild ? .8 : state === 'cast' && t > FLIGHT[0] ? 1 : 0;
@@ -321,13 +321,13 @@ export class Fishing {
   jump(dt) {
     const { fish, hook, game } = this, o = fish.root, k = clamp(1 - game.leap / Angler.LEAP); o.visible = game.leap > 0; if (!o.visible) return;
     const face = Math.atan2(this.walker.pos.x - hook.x, this.walker.pos.z - hook.z), s = this.spin, go = (k - .5) * .7;
-    o.scale.setScalar(seen(this.cm) / 100 * 1.6); o.position.set(hook.x + Math.cos(face) * go * s, WATER - .10 + 4 * (.62 + .25 * game.heavy) * k * (1 - k), hook.z - Math.sin(face) * go * s);
+    o.scale.setScalar(seen(this.cm) * 1.1); o.position.set(hook.x + Math.cos(face) * go * s, WATER - .10 + 4 * (.62 + .25 * game.heavy) * k * (1 - k), hook.z - Math.sin(face) * go * s);
     o.rotation.set(Math.sin(k * 13) * .45, face + (s > 0 ? 0 : Math.PI), (k - .5) * -2.1, 'YXZ'); fish.swim(dt, .7, 30); if (Math.random() < .8) this.drops.add(o.position, [(Math.random() - .5) * .9, .3, (Math.random() - .5) * .9], .9);
   }
 
   /** 釣り上げた魚。水から飛び出し、両手におさまる */
   lift(dt, t, state) {
-    const { fish, avatar, walker: w, hook } = this, size = seen(this.cm) / 100 * 1.35, hold = avatar.root.localToWorld(new V(0, .70, .69)), o = fish.root;
+    const { fish, avatar, walker: w, hook } = this, size = seen(this.cm), hold = avatar.root.localToWorld(new V(0, .70, .69 + .22 * Math.max(0, size - .6))), o = fish.root;
     o.scale.setScalar(size);
     if (state === 'land') {
       const k = clamp(t / Angler.LAND), q = ease(k); o.position.lerpVectors(hook, hold, q); o.position.y = hook.y + (hold.y - hook.y) * q + 1.05 * Math.sin(Math.PI * k) * (1 - .25 * k);
@@ -340,9 +340,9 @@ export class Fishing {
   drag(x, y) { this.turn.az = clamp(this.turn.az - x, -1.1, 1.1); this.turn.el = clamp(this.turn.el + y, -.22, .7); }
   shoot(dt, camera, held) {
     const { walker: w } = this, { state, t } = this.game, f = [Math.sin(this.heading), Math.cos(this.heading)], fight = state === 'fight' || state === 'bite', k = 1 - Math.exp(-dt * (held ? 4 : 2.6)), a = this.back + this.turn.az;
-    const far = held ? Math.min(this.far, 2.35) : Math.min(this.far, 3.7), ahead = held ? 0 : fight ? 1.15 : 1.35, el = (held ? .17 : .36) + this.turn.el;
+    const long = held ? Math.max(0, seen(this.cm) - .8) : 0, far = held ? Math.min(this.far, 2.35) + long * 1.25 : Math.min(this.far, 3.7), ahead = held ? 0 : fight ? 1.15 : 1.35, el = (held ? .17 : .36) + this.turn.el;
     this.camAz += Math.atan2(Math.sin(a - this.camAz), Math.cos(a - this.camAz)) * k; this.camEl += (el - this.camEl) * k; this.camD += (far - this.camD) * k;
-    const rx = Math.cos(this.camAz), rz = -Math.sin(this.camAz), shift = held ? -.42 : 0;      // 見せるときは、左に出る札をよけて右寄りに映す
+    const rx = Math.cos(this.camAz), rz = -Math.sin(this.camAz), shift = held ? -.42 - long * .28 : 0;      // 見せるときは、左に出る札をよけて右寄りに映す
     this.focus.lerp(this.look.set(w.pos.x + f[0] * ahead + rx * shift, w.pos.y + (held ? .56 : .40), w.pos.z + f[1] * ahead + rz * shift), k);
     const shake = state === 'fight' && this.game.wild ? .012 : 0, c = Math.cos(this.camEl) * this.camD, x = this.focus.x + Math.sin(this.camAz) * c, z = this.focus.z + Math.cos(this.camAz) * c;
     camera.position.set(x + shake * Math.sin(this.time * 41), Math.max(this.focus.y + Math.sin(this.camEl) * this.camD, Math.max(WATER, height(x, z)) + .28) + shake * Math.sin(this.time * 53), z); camera.lookAt(this.focus);

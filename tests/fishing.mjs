@@ -59,7 +59,7 @@ ok('いろいろな種類が釣れる', new Set(got.map((f) => f.id)).size >= FI
   const caught = (water) => new Set(Array.from({ length: 900 }, (_, k) => Angler.choose(random(k + 1), null, water).id)), lives = (water) => FISH.filter((f) => f.place.includes(water)).map((f) => f.id), lake = caught('妄想の湖'), river = caught('川');
   ok('湖と川で、それぞれの魚が釣れる', lives('妄想の湖').every((f) => lake.has(f)) && lake.size === lives('妄想の湖').length && lives('川').every((f) => river.has(f)) && river.size === lives('川').length && river.size === 11, `湖 ${lake.size}、川 ${river.size}`);
 }
-ok('魚の模型がある', FISH.every((f) => existsSync(new URL(`../public/assets/fish/kit/${{ seabass: 'suzuki', trout: 'nijimasu', goldarowana: 'arowana_gold' }[f.id] ?? f.id}.glb`, import.meta.url))));
+ok('魚の模型がある', FISH.every((f) => existsSync(new URL(`../public/assets/fish/kit/${{ seabass: 'suzuki', trout: 'nijimasu', goldarowana: 'arowana_gold', akaebi: 'shrimp/redbee', aoriika: 'squid/aori' }[f.id] ?? f.id}.${f.id === 'aoriika' ? 'json' : 'glb'}`, import.meta.url))));
 { const g = new Angler(() => {}, random(4)); g.press(); g.release(); while (g.state !== 'wait') g.update(1 / 60); g.late = true; for (let i = 0; i < 60 * 14; i++) g.update(1 / 60); const held = g.state === 'wait' && g.nibbled === 0; g.late = false; for (let i = 0; i < 60 && !g.nibbled; i++) g.update(1 / 60); ok('魚の姿が読み込めるまで、つつき始めない', held && g.nibbled === 1); }
 ok('大きさが幅の中で、大物はたまに出る', got.every((f) => f.cm >= kindOf(f).cm[0] && f.cm <= kindOf(f).cm[1]) && FISH.every((k) => k.big > k.cm[0] && k.big < k.cm[1]) && bigs > 20 && bigs < 120, `大物 ${bigs}匹`);
 { const g = new Angler(); g.press(); g.release(); g.press(); g.release(); g.update(.1); ok('投げている間に押しても、変わらない', g.state === 'cast'); }
@@ -69,6 +69,15 @@ const a = bag.add({ id: 'trout', cm: 30.5 }, day), b = bag.add({ id: 'trout', cm
 ok('初めてと最高記録が分かる', a.first && !a.record && !b.first && !b.record && c.record);
 const again = new Bag(store).get('trout');
 ok('記録が残る', again.n === 3 && again.best === 40.1 && again.first === '2026.12.30', JSON.stringify(again));
+{ // 王冠サイズ
+  const many = Array.from({ length: 40000 }, (_, k) => Angler.choose(random(k + 1))), isBig = (f) => f.cm >= FISH.find((k) => k.id === f.id).big, big = many.filter(isBig), rate = big.filter((f) => f.crown).length / big.length;
+  ok('王冠は大物だけに、5回に1回つく', many.every((f) => !f.crown || isBig(f)) && Math.abs(rate - .2) < .03, `大物 ${big.length}匹の ${(rate * 100).toFixed(1)}%`);
+  bag.add({ id: 'iwana', cm: 30, crown: false }, day); const none = new Bag(store).get('iwana').crown; bag.add({ id: 'iwana', cm: 44, crown: true }, day); bag.add({ id: 'iwana', cm: 31, crown: false }, day);
+  ok('王冠の記録が残り、前からの記録には付かない', none === 0 && new Bag(store).get('iwana').crown === 1 && again.crown === 0 && new Bag({ getItem: () => '{"trout":{"n":2,"best":30}}' }).get('trout').crown === 0);
+}
+{ // お試し版の全開放
+  const open = new Bag(store, true), all = FISH.map((f) => open.get(f.id)); ok('全開放すると、どの魚にも王冠がつき、釣った記録は変わらない', all.every((r) => r.best > 0 && r.crown > 0) && open.get('trout').best === 40.1 && open.get('trout').n === 3 && new Bag(store).get('madai') === null && open.add({ id: 'madai', cm: 50 }).first);
+}
 ok('壊れた記録でも始められる', new Bag({ getItem: () => '{x' }).get('trout') === null && new Bag({ getItem: () => 'null' }).get('trout') === null && new Bag({ getItem: () => '{"trout":{"n":"a"}}' }).get('trout') === null);
 { // 図鑑で魚を大きく見せる
   const { fit, spin } = await import('../src/showcase.js'), t = Math.tan(13 * Math.PI / 180);
