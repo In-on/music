@@ -31,7 +31,9 @@ f.format, f.codec, f.audio_codec, f.audio_bitrate, f.audio_mixrate = 'MPEG4', 'H
 f.constant_rate_factor, f.ffmpeg_preset, f.gopsize = 'MEDIUM', 'GOOD', int(fps)
 f.audio_channels = 'STEREO'
 if int(light):      # 720pに縮めて、決めた重さにおさめる
-    r.resolution_percentage = round(72000 / size[1])
+    k = 720 / size[1]
+    r.resolution_x, r.resolution_y = round(size[0] * k / 2) * 2, 720
+    st.transform.scale_x = st.transform.scale_y = k
     st.transform.filter = 'BOX'
     f.constant_rate_factor, f.video_bitrate, f.maxrate, f.buffersize = 'NONE', int(light), int(light) * 2, int(light) // 2
 r.filepath = out
