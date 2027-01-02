@@ -6,19 +6,19 @@ import { ASSETS as BASE } from './site.js';
 import { BIG, GRAND } from './land.js';
 import { KEY_GRID, pullBench } from './world.js';
 
-// 学校の体育館と音楽室。歩けて、舞台にグランドピアノがある。形と光は blender/school.py が作り、広さと当たり判定は school.json に入れる
+// 学校の体育館と音楽室。歩けて、舞台にグランドピアノがある。形と光は blender/school.py が作り、広さと当たり判定は {school,classroom}.json に入れる
 export const VENUES = {
   gym: { name: '学校の体育館', about: '舞台のある、広い体育館', to: '体育館へ', exposure: 1.0, pitch: -.14, shine: .62, under: (p) => (p.y > .1 ? 'stage' : 'wood') },
-  music: { name: '学校の音楽室', about: 'コンサートホールのような音楽室', to: '音楽室へ', exposure: 1.1, pitch: -.26, shine: .85, under: (p) => (p.z < -3 ? 'stage' : Math.abs(p.x) < .95 ? 'carpet' : 'wood') },
+  music: { file: 'classroom', plan: 'classroom.json', name: '学校の音楽室', about: 'ピアノとドラムのある教室', to: '音楽室へ', exposure: 1.0, pitch: -.16, shine: .75, under: (p) => (Math.abs(p.x - 3.1) < 1.6 && p.z < -2.4 && p.z > -5 ? 'carpet' : 'wood') },
 };
 
 export class Venue {
   constructor(id, renderer, quality) { Object.assign(this, { id, renderer, quality }, VENUES[id]); this.scene = new THREE.Scene(); this.scene.background = new THREE.Color(0x0c0a09); this.textures = []; }
 
   async load(onProgress = () => {}) {
-    const { id, scene, renderer, quality } = this, mgr = new THREE.LoadingManager(), failed = []; mgr.onProgress = (_, a, b) => onProgress(a / Math.max(b, 18)); mgr.onError = (u) => failed.push(u);
+    const { scene, renderer, quality } = this, id = this.file ?? this.id, mgr = new THREE.LoadingManager(), failed = []; mgr.onProgress = (_, a, b) => onProgress(a / Math.max(b, 18)); mgr.onError = (u) => failed.push(u);
     const json = (u) => fetch(BASE + u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); }), gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr), waits = [];
-    const [plan, layout, tops, room, grand] = await Promise.all([json('school.json'), json('layout.json'), json('light/lightmaps.json'), gl.loadAsync(`${BASE}models/${id}.glb`), gl.loadAsync(BASE + 'models/piano.glb')]), info = this.info = plan[id];
+    const [plan, layout, tops, room, grand] = await Promise.all([json(this.plan ?? 'school.json'), json('layout.json'), json('light/lightmaps.json'), gl.loadAsync(`${BASE}models/${id}.glb`), gl.loadAsync(BASE + 'models/piano.glb')]), info = this.info = plan[id];
     const mats = this.mats = new Materials({ env: {}, tops: { ...tops, ...info.light }, quality, room: info, aniso: Math.min(quality === 'hi' ? 8 : 4, renderer.capabilities.getMaxAnisotropy()),
       tex: (u) => { let t; waits.push(new Promise((ok) => { t = tl.load(BASE + u, ok, undefined, ok); })); t.flipY = false; this.textures.push(t); return t; } });
     for (const node of [...room.scene.children]) { node.traverse((o) => { if (o.isMesh) o.material = mats.get(o.material.name, node.name.endsWith('_pane') ? null : node.name); }); scene.add(node); }
@@ -61,8 +61,8 @@ export class Venue {
 
   /** 演奏中のカメラを、舞台の壁の内側へ収める */
   hold(camera, aim) {
-    const [x, , z] = this.info.piano, { x: a, z: b } = camera.position, back = this.info.z[0] + .35, side = this.id === 'gym' ? 5.9 : 6.2;
-    camera.position.set(Math.max(x - side, Math.min(x + side, a)), camera.position.y, Math.max(back, b)); if (camera.position.x !== a || camera.position.z !== b) camera.lookAt(aim);
+    const [x, , z] = this.info.piano, { x: a, z: b } = camera.position, back = this.info.z[0] + .35, [lo, hi] = this.id === 'gym' ? [x - 5.9, x + 5.9] : [.3 - this.info.half[0], this.info.half[0] - .3];
+    camera.position.set(Math.max(lo, Math.min(hi, a)), camera.position.y, Math.max(back, b)); if (camera.position.x !== a || camera.position.z !== b) camera.lookAt(aim);
   }
 
   dispose() { for (const t of this.textures) t.dispose(); this.shot?.dispose(); this.scene.traverse((o) => { if (o.parent?.name !== 'avatar') { o.geometry?.dispose?.(); } }); this.mats.cache.forEach((m) => m.dispose()); }
