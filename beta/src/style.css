@@ -297,7 +297,7 @@ dt { font-weight: 700; } dd { color: var(--dim); }
 #mobile header { flex: none; display: flex; align-items: center; height: 40px; padding: 0 6px; } #mobile h2 { font-size: 17px; } #mobile header button { width: 40px; height: 40px; background: none; color: #1f7d92; font-size: 32px; line-height: .8; padding: 0 0 5px; }
 #mobile .page { flex: 1; min-height: 0; overflow-y: auto; padding: 4px 22px 12px; font-size: 15px; line-height: 1.6; touch-action: pan-x pan-y; }
 #mobile h3 { margin: 10px 2px 6px; font-size: 13px; color: #6f6258; } #mobile h3:first-child { margin-top: 2px; } #mobile .hint { color: #6f6258; padding: 2px; }
-#mobile .list { height: 100%; padding: 4px; display: grid; grid-template-columns: repeat(2, 1fr); grid-auto-rows: minmax(104px, 1fr); gap: 12px; } #mobile .list button { display: grid; justify-items: center; align-content: center; gap: 7px; padding: 8px; border-radius: 18px; background: #fff; color: #2b241f; text-align: center; touch-action: manipulation; }
+#mobile .list { height: 100%; padding: 4px; display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: minmax(104px, 1fr); gap: 12px; } #mobile .list button { display: grid; justify-items: center; align-content: center; gap: 7px; padding: 8px; border-radius: 18px; background: #fff; color: #2b241f; text-align: center; touch-action: manipulation; }
 #mobile .list button:active { background: #e6ecdf; } #mobile .list button:disabled { background: #e4ddd0; cursor: default; }
 #mobile .spot { width: 56px; height: 56px; border-radius: 17px; display: grid; place-items: center; } #mobile .spot svg { width: 44px; height: 44px; }
 #mobile :is(.list, .item) b { display: block; font-size: 16px; line-height: 1.3; } #mobile :is(.list, .item) small { display: block; font-size: 12px; line-height: 1.4; color: #6f6258; }
@@ -349,12 +349,8 @@ body:has(#mobile:not([hidden])) :is(#tour, #tourring) { visibility: hidden; }   
 /* 図鑑は横に6個 */
 #mobile .page.book .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 5px 5px 10px; } #mobile .page.book .cards button { font-size: 12.5px; } #mobile .page.book .cards [data-fish] { padding: 24px 4px 9px; gap: 5px; } #mobile .page.book .crown { left: 7px; top: 6px; width: 25px; height: 20px; }
 
-/* 押せる所は、ふちを黄色く光らせる。音を弾くボタンは、オクターブの色で光るのでそのまま */
-:root { --glow: 0 0 0 2px #ffd24a, 0 0 11px 2px rgb(255 196 40 / .60); }
-button:not(#pads *, .keys *, #mobile .home, #mobile .apps *), #result .row a, #mobile .apps .icon { box-shadow: var(--glow); }
-#mobile header button { border-radius: 13px; background: #fffdf6; width: 36px; height: 36px; }
-#mobile header { padding: 0 8px; gap: 12px; }
-button:disabled:not(#pads *, .keys *) { box-shadow: none; }
+/* 歩いている画面のボタンだけ、ふちを黄色く光らせる */
+#compose, #tray button, #jump, #act, #travel, #contest { box-shadow: 0 0 0 2px #ffd24a, 0 0 11px 2px rgb(255 196 40 / .60); }
 
 /* ドラム。まるいボタンを、本物と同じ並びで左右に置き、真ん中はたたく姿が見えるようにあける */
 #drum { position: absolute; inset: 0; } #undrum { position: absolute; left: 50%; top: max(10px, var(--t)); transform: translateX(-50%); z-index: 1; }
@@ -362,3 +358,5 @@ button:disabled:not(#pads *, .keys *) { box-shadow: none; }
 #kit button { --D: calc(min(var(--short) * .27, var(--long) * .135, 170px) * var(--k)); position: absolute; left: var(--x); top: var(--y); width: var(--D); height: var(--D); transform: translate(-50%, -50%); border-radius: 50%; padding: 0; display: grid; place-items: center; pointer-events: auto; touch-action: none; user-select: none; -webkit-user-select: none; background: rgb(20 12 8 / .42); color: #fff; font-size: clamp(11px, calc(var(--D) * .15), 20px); font-weight: 700; line-height: 1.25; white-space: pre; text-shadow: 0 1px 4px #000; transition: transform .09s, background .12s; }
 #kit button span { text-align: center; pointer-events: none; }
 #kit button.on { transform: translate(-50%, -50%) scale(.93); background: rgb(255 214 92 / .72); transition: none; }
+#kit button { box-shadow: inset 0 0 0 1.5px rgb(255 255 255 / .55); }
+body:has(#drum:not([hidden])) #note { top: auto; bottom: max(8px, var(--b)); }

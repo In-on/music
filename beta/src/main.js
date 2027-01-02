@@ -667,7 +667,7 @@ async function boot() {
     $('mobile').prepend(still); const crown = bag.get(id)?.crown > 0; showcase.open(id, stage, crown).then(() => { if (showcase.on && showcase.stage === stage) boast.prepare(id, crown); });
   }
   const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
-    spots: () => [['hall', 'ホール', '客席と舞台のある音楽ホール'], ['piano', '森', '切り株の舞台と湖のある森'], ['gym', '体育館', VENUES.gym.about], ['music', '音楽室', VENUES.music.about]],
+    spots: () => [['hall', 'ホール', '客席と舞台のある音楽ホール'], ['piano', '森', '切り株の舞台と湖のある森'], ['gym', '体育館', VENUES.gym.about], ['music', '音楽室', VENUES.music.about], ['wedding', '結婚式場', VENUES.wedding.about]],
     here: () => (place === 'meadow' ? null : place),
     go: async (to) => {
       if (to === 'hall' || VENUES[to]) { travel(to); return; }
@@ -731,11 +731,11 @@ async function boot() {
       if (VENUES[to] && school?.id !== to) {
         const v = new Venue(to, renderer, quality); await v.load((f) => { $('veil').textContent = `${v.to}　${Math.min(99, Math.round(f * 100))}%`; });
         v.keys.forEach((row, i) => { row.mesh.instanceMatrix = piano.keys[i].mesh.instanceMatrix; });      // 鍵盤の動きは、どのピアノも共通
-        const { info } = v; pupil = new Walker({ solids: v.solids, room: { half: info.half[0], z: info.z, top: info.top } }, [info.spawn[0], info.spawn[2]]);
+        const { info } = v; pupil = new Walker({ solids: v.solids, room: { half: info.half[0], z: info.z, top: info.top, cam: info.cam } }, [info.spawn[0], info.spawn[2]]);
         await Promise.race([renderer.compileAsync(v.scene, camera), new Promise((r) => setTimeout(r, 5000))]);
         const old = school; school = v; if (from === old?.id) { avatar.root.removeFromParent(); notes.mesh.removeFromParent(); } old?.dispose();      // 覚えておくのは1つだけ
       }
-      place = to; room = VENUES[to] ? school : null; drums.attach(room);
+      place = to; room = VENUES[to] ? school : null; drums.attach(room); if (room?.shore || to === 'meadow') fishing.move(room, room ? pupil : walker);
       if (to === 'den') den.enter(); else den?.leave();
       const out = to === 'meadow';
       player = out ? walker : to === 'den' ? nook : room ? pupil : world.walker;
@@ -750,7 +750,7 @@ async function boot() {
         avatar.settleIn(den.scene, den.scene.environment, true, .8); avatar.follow(nook, den.scene);
         nook.teleport(0, 0, 1.7); nook.yaw = 0; nook.face = Math.PI; nook.pitch = -.16;
       } else if (room) {
-        const [x, y, z] = room.info.spawn; avatar.settleIn(room.scene, room.env, false, room.shine); avatar.follow(pupil, room.scene);
+        const [x, y, z] = room.info.spawn; avatar.settleIn(room.scene, room.env, !!room.open, room.shine); avatar.follow(pupil, room.scene);
         pupil.teleport(x, y, z); pupil.yaw = room.info.yaw ?? 0; pupil.face = pupil.yaw + Math.PI; pupil.pitch = room.pitch; pupil.reach = 1.5; pupil.want = pupil.zoom = 4.4;
       } else { avatar.settleIn(scene, world.env.hall, false); player.teleport(...layout.spawn); player.yaw = layout.spawnYaw; player.pitch = 0; }
       avatar.show(to !== 'hall');
@@ -875,7 +875,7 @@ async function boot() {
     const p = player.pos;
     const facing = (x, z) => -Math.sin(player.yaw) * (x - p.x) - Math.cos(player.yaw) * (z - p.z) > 0;
     target = null;
-    if (place === 'den') { if (Math.hypot(p.x - ROOM.door[0], p.z - ROOM.door[1]) < 1.25) target = 'out'; } else if (room) { if (!piano.active) target = drums.near(p) ? 'drums' : piano.near(room.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z))) ? 'piano' : room.atDoor(p) ? 'out' : null; } else if (!piano.active) {
+    if (place === 'den') { if (Math.hypot(p.x - ROOM.door[0], p.z - ROOM.door[1]) < 1.25) target = 'out'; } else if (room) { if (!piano.active) target = drums.near(p) ? 'drums' : piano.near(room.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z))) ? 'piano' : room.atDoor(p) ? 'out' : room.shore && fishing.near(p) ? 'lake' : null; } else if (!piano.active) {
       if (piano.near(place === 'meadow' ? meadow.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)) : p) && (place === 'meadow' || facing(layout.piano.x + 0.4, layout.piano.z))) target = 'piano';
       else if (place === 'meadow') { if (Math.hypot(p.x - C.x - GATE.u, p.z - C.z - GATE.w) < 1.9) target = 'gate'; else if (Math.hypot(p.x - C.x - TREE.u - 2.3 * Math.sin(TREE.turn), p.z - C.z - TREE.w - 2.3 * Math.cos(TREE.turn)) < 1.4) target = 'tree'; else if (fishing.near(p)) target = 'lake'; } else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
     }
@@ -958,6 +958,7 @@ async function boot() {
       player.apply(camera, dt);
     }
     if (out) { fishing.water(dt); meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); scenery(); return; }
+    if (room?.shore) fishing.water(dt);
     if (room) { if (!drums.on) drums.update(dt); room.update(dt, pupil, camera); scenery(); return; }
     if (inside) { den.update(dt, nook, camera); scenery(); return; }
     scenery();
