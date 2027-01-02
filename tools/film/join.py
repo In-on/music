@@ -27,7 +27,7 @@ if hasattr(r.image_settings, 'media_type'):
 r.image_settings.file_format = 'FFMPEG'
 f = r.ffmpeg
 f.format, f.codec, f.audio_codec, f.audio_bitrate, f.audio_mixrate = 'MPEG4', 'H264', 'AAC', 256, 48000
-f.constant_rate_factor, f.ffmpeg_preset, f.gopsize = 'HIGH', 'GOOD', int(fps)
+f.constant_rate_factor, f.ffmpeg_preset, f.gopsize = 'MEDIUM', 'GOOD', int(fps)
 f.audio_channels = 'STEREO'
 r.filepath = out
 r.use_file_extension = False
