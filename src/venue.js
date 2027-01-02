@@ -7,11 +7,11 @@ import { ASSETS as BASE } from './site.js';
 import { BIG, GRAND } from './land.js';
 import { KEY_GRID, pullBench } from './world.js';
 
-// 学校の体育館と音楽室。歩けて、舞台にグランドピアノがある。形と光は blender/school.py が作り、広さと当たり判定は {school,classroom}.json に入れる
+// 学校の体育館と音楽室。歩けて、舞台にグランドピアノがある。形と光は blender/school.py が作り、広さと当たり判定は {school,musicroom}.json に入れる
 export const VENUES = {
   gym: { name: '学校の体育館', about: '舞台のある、広い体育館', to: '体育館へ', exposure: 1.0, pitch: -.14, shine: .62, under: (p) => (p.y > .1 ? 'stage' : 'wood') },
   wedding: { plan: 'wedding.json', name: '海の結婚式場', about: '海で釣りもできる、花の式場', to: '海の結婚式場へ', exposure: .94, pitch: -.10, shine: .7, open: true, under: (p) => (p.z < -12.1 ? 'wood' : 'stage') },
-  music: { file: 'classroom', plan: 'classroom.json', name: '学校の音楽室', about: 'ピアノとドラムのある教室', to: '音楽室へ', exposure: 1.0, pitch: -.16, shine: .75, under: (p) => (Math.abs(p.x - 3.1) < 1.6 && p.z < -2.4 && p.z > -5 ? 'carpet' : 'wood') },
+  music: { file: 'musicroom', plan: 'musicroom.json', name: '学校の音楽室', about: 'ピアノとドラムのある教室', to: '音楽室へ', exposure: 1.0, pitch: -.16, shine: .75, under: (p) => (Math.abs(p.x - 3.1) < 1.6 && p.z < -2.4 && p.z > -5 ? 'carpet' : 'wood') },
 };
 
 export class Venue {

@@ -40,7 +40,7 @@ patch('envmap_physical_pars_fragment', 'vec4 envMapColor = textureLod( envMap, e
   'reflectVec = boxProject( reflectVec );\n vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );');
 
 // 1枚が覆う実寸(m)。blender/textures.py の TILE と同じ値
-const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1, parquet: 2.4, tiles: .9, view: 1, board: 1, marblef: 2.8, marble: 2.2 };
+const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1, parquet: 2.4, tiles: .9, vista: 1, board: 1, marblef: 2.8, marble: 2.2 };
 
 // tex: [色, 法線, 粗さ] のテクスチャ名 / c: 色(リニア) / r: 粗さ / m: 金属 / n: 凹凸の強さ / e: 発光
 // 色と粗さは blender/materials.py と揃える
@@ -85,6 +85,7 @@ const SPEC = {
   paint_cream: { c: [0.74, 0.68, 0.56], r: 0.7 },
   line_w: { c: [0.86, 0.86, 0.84], r: 0.35 },
   line_r: { c: [0.55, 0.07, 0.05], r: 0.35 },
+  case_brown: { c: [0.16, 0.065, 0.028], r: 0.42 },
   line_b: { c: [0.05, 0.16, 0.42], r: 0.35 },
   hoop: { c: [0.8, 0.18, 0.03], r: 0.45 },
   mat_blue: { c: [0.05, 0.16, 0.36], r: 0.7 },
@@ -108,7 +109,7 @@ const SPEC = {
   parquet: { tex: ['parquet', 0, 0], c: [.95, .81, .65], r: .27 },
   tiles: { tex: ['tiles', 0, 0], c: [1, 1, 1], r: .95 },
   board: { tex: ['board', 0, 0], c: [1, 1, 1], r: .75 },
-  view: { tex: ['view', 0, 0], c: [0, 0, 0], r: 1, e: [1.05, 1.05, 1.05], lit: true },
+  view: { tex: ['vista', 0, 0], c: [0, 0, 0], r: 1, e: [1.05, 1.05, 1.05], lit: true },
   rail_out: { c: [0, 0, 0], r: 1, e: [.85, .87, .90] },
   sheer: { tex: ['fabric', 'fabric', 0], c: [.86, .82, .76], r: .95, n: .4, two: true },
   rug_grey: { tex: ['carpet', 'carpet', 0], c: [.62, .62, .70], r: 1, n: 1 },

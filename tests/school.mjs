@@ -3,9 +3,9 @@ import { existsSync, readFileSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import { Walker } from '../src/walker.js';
 
-const at = (u) => new URL('../public/assets/' + u, import.meta.url), plan = { ...JSON.parse(readFileSync(at('school.json'))), ...JSON.parse(readFileSync(at('classroom.json'))) }, ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
+const at = (u) => new URL('../public/assets/' + u, import.meta.url), plan = { ...JSON.parse(readFileSync(at('school.json'))), ...JSON.parse(readFileSync(at('musicroom.json'))) }, ok = (name, cond, more = '') => { console.log(cond ? 'OK  ' : 'NG  ', name, more); assert(cond, name); };
 const wide = (b) => (b.x1 - b.x0) * (b.z1 - b.z0) > 4 && b.y1 <= 1;
-for (const [id, name, rows] of [['gym', '体育館', 4], ['classroom', '音楽室', 2]]) {
+for (const [id, name, rows] of [['gym', '体育館', 4], ['musicroom', '音楽室', 2]]) {
   const r = plan[id], solids = r.boxes.map((b) => ({ ...b, box: true, plain: true, wide: wide(b) })), room = { half: r.half[0], z: r.z, top: r.top };
   const make = (x, y, z, yaw = 0) => { const w = new Walker({ solids, room }, [x, z]); w.teleport(x, y, z); w.yaw = yaw; return w; }, go = (w, mx, mz, sec, run) => { for (let i = 0; i < sec * 60; i++) w.update(1 / 60, mx, mz, run); return w.pos; };
   for (const f of [`models/${id}.glb`, ...Object.keys(r.light).flatMap((n) => [`light/hi/${n}.webp`, `light/lo/${n}.webp`])]) ok(`${name}: ${f} がある`, existsSync(at(f)));

@@ -48,7 +48,8 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `blender/materials.py` `scene.py` `bake.py` 材質、照明、光の焼き込み
 - `blender/penguin.py` ピアノを弾くペンギンのモデル。`blender -b -P blender/penguin.py -- 出力フォルダー --game public/assets/models/penguin.glb --views hero` で作り直す(`build.ps1` には含まれない)
 - `blender/meadow.py` `blender/meadow_tex.py` 草原の切り株、木、岩、橋、風車などのモデルとテクスチャ。`blender -b -P blender/meadow.py` で作り直す(`build.ps1` には含まれない)
-- `blender/school.py` `blender/school_tex.py` 学校の体育館と音楽室(絵は `blender/class_tex.py`)。`blender -b -P blender/school.py -- gym bake`(音楽室は `classroom`)で、形・光(`light/*/gym*.webp` など)・広さと当たり判定(`public/assets/school.json` と `classroom.json`)を作り直す
+- `tools/film/` 紹介動画を撮る道具。`npx vite --port 5180` のあと `node tools/film/shoot.mjs 出力先`、`blender -b -P tools/film/join.py -- 出力先 動画.mp4`
+- `blender/school.py` `blender/school_tex.py` 学校の体育館と音楽室(絵は `blender/class_tex.py`、窓の外のグラウンドは `blender/view_land.py`)。`blender -b -P blender/school.py -- gym bake`(音楽室は `classroom`)で、形・光(`light/*/gym*.webp` など)・広さと当たり判定(`public/assets/school.json` と `classroom.json`)を作り直す
 - `blender/preview.py` Blender側での試し描き
 - `public/assets/models` GLB。テクスチャは容量を抑えるため共通の `textures` に分けてあり、Three.jsが材質名で結び付ける
 - `public/assets/light` 焼き込んだ光。`hi` はPC用、`lo` はスマホ用

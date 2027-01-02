@@ -8,7 +8,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 OUT = os.path.join(HERE, '..', 'public', 'assets', 'textures')
 
 # 名前 -> 1枚が覆う実寸(m)。Three.js側の materials.js と同じ値にすること
-TILE = dict(floor=2.4, stage=2.4, wood=1.2, slat=(0.48, 1.92), fabric=0.16, carpet=0.6, plaster=1.5, leaf=1.0, parquet=2.4, tiles=0.9, view=1.0, board=1.0, marblef=2.8, marble=2.2,
+TILE = dict(floor=2.4, stage=2.4, wood=1.2, slat=(0.48, 1.92), fabric=0.16, carpet=0.6, plaster=1.5, leaf=1.0, parquet=2.4, tiles=0.9, view=1.0, vista=1.0, board=1.0, marblef=2.8, marble=2.2,
             gym=2.4, birch=1.2, school=1.0)      # 下の3つは school_tex.py
 
 

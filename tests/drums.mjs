@@ -15,7 +15,7 @@ ok('バス、フロア、タム低、タム高、スネア、ハイハットの�
 ok('ハイハットは短く、開くと長い', VOICES.hat.long < .2 && VOICES.open.long > .6);
 
 const src = readFileSync(new URL('../src/drums.js', import.meta.url), 'utf8'), PADS = new Function('return ' + src.match(/PADS = (\[[\s\S]*?\n\]);/)[1])();
-const { drums, boxes } = JSON.parse(readFileSync(new URL('../public/assets/classroom.json', import.meta.url))).classroom, keys = PADS.flatMap((q) => q.keys);
+const { drums, boxes } = JSON.parse(readFileSync(new URL('../public/assets/musicroom.json', import.meta.url))).musicroom, keys = PADS.flatMap((q) => q.keys);
 ok('ボタンは9個。全部に音と、たたく場所がある', PADS.length === 9 && PADS.every((q) => VOICES[q.id] && drums.parts[q.part]));
 ok('ひとつのキーが、ふたつの音に重ならない', new Set(keys).size === keys.length && !keys.includes('Escape'));
 for (const [w, h] of [[667, 375], [844, 390], [932, 430], [1180, 820]]) {      // 横向きのスマホとタブレットの大きさ
