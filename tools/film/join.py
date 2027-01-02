@@ -1,11 +1,12 @@
 """コマと音を1本の動画(mp4)にまとめる。
-blender -b -P tools/film/join.py -- コマのフォルダ 出力.mp4 [1秒のコマ数=60]"""
+blender -b -P tools/film/join.py -- コマのフォルダ 出力.mp4 [1秒のコマ数=60] [スマホ用に軽くするなら kbps]"""
 import os
 import sys
 
 import bpy
 
-src, out, fps = (sys.argv[sys.argv.index('--') + 1:] + ['60'])[:3]
+a = sys.argv[sys.argv.index('--') + 1:]
+src, out, fps, light = a + ['60', '0'][len(a) - 2:]
 src, out = os.path.abspath(src), os.path.abspath(out)
 names = sorted(f for f in os.listdir(src) if f.endswith('.jpg'))
 bpy.ops.wm.read_factory_settings(use_empty=True)
@@ -29,6 +30,10 @@ f = r.ffmpeg
 f.format, f.codec, f.audio_codec, f.audio_bitrate, f.audio_mixrate = 'MPEG4', 'H264', 'AAC', 256, 48000
 f.constant_rate_factor, f.ffmpeg_preset, f.gopsize = 'MEDIUM', 'GOOD', int(fps)
 f.audio_channels = 'STEREO'
+if int(light):      # 720pに縮めて、決めた重さにおさめる
+    r.resolution_percentage = round(72000 / size[1])
+    st.transform.filter = 'BOX'
+    f.constant_rate_factor, f.video_bitrate, f.maxrate, f.buffersize = 'NONE', int(light), int(light) * 2, int(light) // 2
 r.filepath = out
 r.use_file_extension = False
 bpy.ops.render.render(animation=True)
