@@ -59,6 +59,7 @@ GitHub Pages(Deploy from a branch / `main` / root)なら、`main` に送るだ�
 - `src/crown.js` 王冠。大物が釣れたとき、5回に1回(`Angler.CROWN`)つく。お試し版では、図鑑と王冠を最初から全部ひらいておく(`site.js` の `OPEN`)
 - `src/venue.js` 歩けて、ピアノを弾ける体育館と音楽室(`VENUES`)。スマホの行き先から移動する。覚えておくのは最後に入った1つだけ
 - `src/drums.js` `src/drum-sound.js` 音楽室のドラム。丸いボタン、ドラムに直接さわる、キーボードのどれでもたたける。音はその場で計算して作る
+- `src/sea.js` 海の結婚式場の空・海・花。釣り場としての海の形(`seaside`)もここ。建物は `blender/wedding.py`、花や布は `blender/soft.py`(頂点の色に光を焼く)、大理石は `blender/wed_tex.py`
 - `src/` 表示と操作(`player.js` 歩行、`input.js` 入力、`world.js` 読み込み、`materials.js` 材質、`door.js` 扉、`piano.js` `sound.js` 演奏、`steps.js` 足音、`hat.js` 帽子、`guide.js` `songs.js` 曲の練習、`dream.js` 妄想モード、`express.js` 強弱や間の付け方、`sparkle.js` ボタンのキラキラ、`avatar.js` 弾くペンギンの動きとカメラ、`notes.js` ピアノから流れ出る音符、`score.js` 採点、`web.js` 採点結果のグラフ、`share.js` Xへの投稿、`audience.js` 採点モードの観客と拍手)
 
 公開は2段階。作業は `beta` ブランチでし、`npm run beta` で自分用のお試し版(https://in-on.github.io/music/beta/ 、`main` の `beta/`)だけを更新する。みんな用(https://in-on.github.io/music/)は、`npm run release` をするまで変わらない。お試し版は端末への保存も別にしてある(`src/site.js`)。画像や音は共通なので、変えるときは新しい名前のファイルにする。

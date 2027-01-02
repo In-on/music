@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { Materials, cell } from './materials.js';
 import { halo } from './nature.js';
+import { Seaside } from './sea.js';
 import { ASSETS as BASE } from './site.js';
 import { BIG, GRAND } from './land.js';
 import { KEY_GRID, pullBench } from './world.js';
@@ -9,6 +10,7 @@ import { KEY_GRID, pullBench } from './world.js';
 // 学校の体育館と音楽室。歩けて、舞台にグランドピアノがある。形と光は blender/school.py が作り、広さと当たり判定は {school,classroom}.json に入れる
 export const VENUES = {
   gym: { name: '学校の体育館', about: '舞台のある、広い体育館', to: '体育館へ', exposure: 1.0, pitch: -.14, shine: .62, under: (p) => (p.y > .1 ? 'stage' : 'wood') },
+  wedding: { plan: 'wedding.json', name: '海の結婚式場', about: '海で釣りもできる、花の式場', to: '海の結婚式場へ', exposure: .94, pitch: -.10, shine: .7, open: true, under: (p) => (p.z < -12.1 ? 'wood' : 'stage') },
   music: { file: 'classroom', plan: 'classroom.json', name: '学校の音楽室', about: 'ピアノとドラムのある教室', to: '音楽室へ', exposure: 1.0, pitch: -.16, shine: .75, under: (p) => (Math.abs(p.x - 3.1) < 1.6 && p.z < -2.4 && p.z > -5 ? 'carpet' : 'wood') },
 };
 
@@ -18,10 +20,12 @@ export class Venue {
   async load(onProgress = () => {}) {
     const { scene, renderer, quality } = this, id = this.file ?? this.id, mgr = new THREE.LoadingManager(), failed = []; mgr.onProgress = (_, a, b) => onProgress(a / Math.max(b, 18)); mgr.onError = (u) => failed.push(u);
     const json = (u) => fetch(BASE + u).then((r) => { if (!r.ok) throw new Error(u); return r.json(); }), gl = new GLTFLoader(mgr), tl = new THREE.TextureLoader(mgr), waits = [];
-    const [plan, layout, tops, room, grand] = await Promise.all([json(this.plan ?? 'school.json'), json('layout.json'), json('light/lightmaps.json'), gl.loadAsync(`${BASE}models/${id}.glb`), gl.loadAsync(BASE + 'models/piano.glb')]), info = this.info = plan[id];
+    const [plan, layout, tops, room, grand] = await Promise.all([json(this.plan ?? 'school.json'), json('layout.json'), json('light/lightmaps.json'), gl.loadAsync(`${BASE}models/${id}.glb`), gl.loadAsync(BASE + 'models/piano.glb')]), soft = this.open && await gl.loadAsync(`${BASE}models/${id}_soft.glb`), info = this.info = plan[id];
     const mats = this.mats = new Materials({ env: {}, tops: { ...tops, ...info.light }, quality, room: info, aniso: Math.min(quality === 'hi' ? 8 : 4, renderer.capabilities.getMaxAnisotropy()),
       tex: (u) => { let t; waits.push(new Promise((ok) => { t = tl.load(BASE + u, ok, undefined, ok); })); t.flipY = false; this.textures.push(t); return t; } });
     for (const node of [...room.scene.children]) { node.traverse((o) => { if (o.isMesh) o.material = mats.get(o.material.name, node.name.endsWith('_pane') ? null : node.name); }); scene.add(node); }
+
+    if (info.sea) { let wave; waits.push(new Promise((ok) => { wave = tl.load(BASE + 'meadow/water_n.webp', ok, undefined, ok); })); this.textures.push(wave); this.shore = new Seaside(renderer, quality, info.sea); this.shore.build(scene, soft, wave); }
 
     // ピアノ。弾くどうぶつと音符も入れるので、ホールと同じ座標のまま、舞台の上へ置く
     const stand = this.stand = new THREE.Group(), [px, py, pz] = info.piano, by = Object.fromEntries(grand.scene.children.map((o) => [o.name, o])), m = new THREE.Matrix4(); pullBench(by.piano);
@@ -38,9 +42,9 @@ export class Venue {
     this.blob = new THREE.Mesh(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: halo(), color: 0x120b06, transparent: true, depthWrite: false })); this.blob.renderOrder = 3; scene.add(this.blob);
     await Promise.all(waits); if (failed.length) throw new Error('読み込めないファイル: ' + failed.join(', '));
     // 床やピアノへの映り込みは、できた部屋をその場で写して作る
-    const pm = new THREE.PMREMGenerator(renderer), tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; this.shot = pm.fromScene(scene, .01, .1, 60, { size: 256, position: new THREE.Vector3(...info.at) }); renderer.toneMapping = tone; pm.dispose();
+    const pm = new THREE.PMREMGenerator(renderer), tone = renderer.toneMapping; renderer.toneMapping = THREE.NoToneMapping; this.shore?.mild(true); this.shot = pm.fromScene(scene, .01, .1, this.open ? 400 : 60, { size: 256, position: new THREE.Vector3(...info.at) }); renderer.toneMapping = tone; pm.dispose(); this.shore?.mild(false);
     this.env = scene.environment = this.shot.texture; mats.reflect(this.env);
-    this.solids = info.boxes.map((b) => ({ ...b, box: true, plain: true, wide: (b.x1 - b.x0) * (b.z1 - b.z0) > 4 && b.y1 <= 1 }));
+    this.solids = info.boxes.map((b) => ({ ...b, ...(b.r ? {} : { box: true }), plain: true, wide: (b.x1 - b.x0) * (b.z1 - b.z0) > 4 && b.y1 <= 1 }));
   }
 
   /** 扉の前か */
@@ -53,6 +57,7 @@ export class Venue {
   }
 
   update(dt, walker, camera) {
+    this.shore?.update(dt);
     const aim = !this.busy && this.hides(camera.position, { x: walker.pos.x, y: walker.pos.y + .8, z: walker.pos.z }) ? .14 : 1;
     if (this.clear !== aim) { this.clear += (aim - this.clear) * (1 - Math.exp(-dt * 12)); if (Math.abs(aim - this.clear) < .01) this.clear = aim; for (const g of this.grand) g.opacity = this.clear; }
     const { pos } = walker, g = walker.floor(), k = 1 / (1 + (pos.y - g) * 1.2); this.blob.visible = !this.busy;
@@ -61,9 +66,10 @@ export class Venue {
 
   /** 演奏中のカメラを、舞台の壁の内側へ収める */
   hold(camera, aim) {
+    if (this.open) return;
     const [x, , z] = this.info.piano, { x: a, z: b } = camera.position, back = this.info.z[0] + .35, [lo, hi] = this.id === 'gym' ? [x - 5.9, x + 5.9] : [.3 - this.info.half[0], this.info.half[0] - .3];
     camera.position.set(Math.max(lo, Math.min(hi, a)), camera.position.y, Math.max(back, b)); if (camera.position.x !== a || camera.position.z !== b) camera.lookAt(aim);
   }
 
-  dispose() { for (const t of this.textures) t.dispose(); this.shot?.dispose(); this.scene.traverse((o) => { if (o.parent?.name !== 'avatar') { o.geometry?.dispose?.(); } }); this.mats.cache.forEach((m) => m.dispose()); }
+  dispose() { for (const t of this.textures) t.dispose(); this.shot?.dispose(); this.shore?.dispose(); this.scene.traverse((o) => { if (o.parent?.name !== 'avatar') { o.geometry?.dispose?.(); } }); this.mats.cache.forEach((m) => m.dispose()); }
 }

@@ -24,6 +24,7 @@ ASSETS = os.path.join(HERE, '..', 'public', 'assets')
 GRAND, BENCH = 1.62, .12            # ピアノの大きさ(land.js の GRAND)と、椅子を寄せる長さ(world.js)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 INFO, SPOTS = {}, {}
+SOFT, WORLD = [], {}                 # 頂点の色に光を焼く形(花や葉。wedding.py)、空の明るさ
 BLOCK = []                          # 影だけを落とす形(書き出さない)
 
 
@@ -801,6 +802,7 @@ def one(name, build, size, spp):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = materials.make()
     BLOCK.clear()
+    SOFT.clear()
     parts, panes = build()
     obs = []
     for b in [*parts, panes]:
@@ -816,6 +818,7 @@ def one(name, build, size, spp):
                               export_apply=True, export_animations=False, export_materials='EXPORT', export_texcoords=True, export_normals=True)
     if 'bake' not in ARGS:
         return
+    soft = [f() for f in SOFT]
     obs[-1].hide_render = True
     for m in mats.values():                              # 焼き込みでは、灯り自身は光らせない(光は別に置いてある)
         m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
@@ -825,6 +828,14 @@ def one(name, build, size, spp):
     lamps(name)
     sc = cycles(spp)
     sc.world = bpy.data.worlds.new('w')
+    if name in WORLD:
+        sc.world.use_nodes = True
+        sc.world.node_tree.nodes['Background'].inputs[0].default_value = (*WORLD[name][0], 1)
+        sc.world.node_tree.nodes['Background'].inputs[1].default_value = WORLD[name][1]
+    for s in soft:
+        s.bake(sc)
+    if soft:
+        type(soft[0]).export(soft, os.path.join(ASSETS, 'models', name + '_soft.glb'))
     for o, n in zip(obs[:-1], size):
         t = time.time()
         img = bpy.data.images.new('lm', n, n, alpha=False, float_buffer=True)
@@ -847,14 +858,19 @@ def one(name, build, size, spp):
         print(f'BAKED {o.name} {n}px top={top:.2f} {time.time() - t:.0f}s', flush=True)
 
 
-names = [n for n in ('gym', 'classroom') if n in ARGS] or ['gym', 'classroom']
-spp, full = int(os.environ.get('SPP', 256)), int(os.environ.get('SIZE', 4096))
-for n in names:                                          # 公開した後は同じ名前で書きかえられないので、音楽室は別のファイルにした
-    path = os.path.join(ASSETS, dict(gym='school.json', classroom='classroom.json')[n])
-    old = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
-    one(n, dict(gym=gym, classroom=classroom)[n], (full, full // 2), spp)
-    INFO[n].pop('lights', None)
-    INFO[n].setdefault('light', old.get(n, {}).get('light', {}))
-    old[n] = INFO[n]
-    json.dump(old, open(path, 'w', encoding='utf-8'), separators=(',', ':'))
-print('SCHOOL OK')
+def run(rooms, files):
+    """rooms 名前: 作る関数。files 名前: 広さと当たり判定を入れるファイル"""
+    spp, full = int(os.environ.get('SPP', 256)), int(os.environ.get('SIZE', 4096))
+    for n in [n for n in rooms if n in ARGS] or rooms:
+        path = os.path.join(ASSETS, files[n])
+        old = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+        one(n, rooms[n], (full, full // 2), spp)
+        INFO[n].pop('lights', None)
+        INFO[n].setdefault('light', old.get(n, {}).get('light', {}))
+        old[n] = INFO[n]
+        json.dump(old, open(path, 'w', encoding='utf-8'), separators=(',', ':'))
+    print('SCHOOL OK')
+
+
+if __name__ == '__main__':                               # 公開した後は同じ名前で書きかえられないので、音楽室は別のファイルにした
+    run(dict(gym=gym, classroom=classroom), dict(gym='school.json', classroom='classroom.json'))

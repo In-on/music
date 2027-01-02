@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Angler, FISH } from './angling.js';
 import { Burst } from './burst.js';
 import { shade } from './fish.js';
-import { C, DOCK, LAKE, RIVER, WATER, height, lakeAway, midstream, riverAway } from './land.js';
+import { C, DOCK, LAKE, RIVER, WATER as POOL, height, lakeAway, midstream, riverAway } from './land.js';
 import { dress } from './nature.js';
 import { Catch, seen } from './shoal.js';
 import { Splash } from './splash.js';
@@ -11,10 +11,10 @@ import { PINK, Wheel } from './wheel.js';
 const V = THREE.Vector3, UP = new V(0, 1, 0), $ = (id) => document.getElementById(id);
 const ROD = 1.62, RINGS = 15, SIDES = 7, THREAD = 18, FLIGHT = [.415, Angler.CAST], COME = 3.0;      // 竿の長さ、投げたウキが飛んでいる時間、つつき始める何秒前に魚影が現れるか
 const ease = (k) => k * k * (3 - 2 * k), clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
-// 釣り場。away は水ぎわからの距離(水の中はマイナス)、mid は水のまん中
+// 釣り場。level は水面の高さ(書かなければ湖と川の高さ)、scenic は背景に入れたい所。海は sea.js の seaside。away は水ぎわからの距離(水の中はマイナス)、mid は水のまん中
 const LAKESIDE = { name: LAKE.name, away: (x, z) => lakeAway(x - C.x, z - C.z), mid: () => [C.x + LAKE.u, C.z + LAKE.w], room: .85 };
 const RIVERSIDE = { name: RIVER.name, away: (x, z) => riverAway(x - C.x, z - C.z), mid: (x, z) => { const [u, w] = midstream(x - C.x, z - C.z); return [C.x + u, C.z + w]; }, room: .95 };
-let here = LAKESIDE; const away = (x, z) => here.away(x, z);
+let here = LAKESIDE, WATER = POOL; const away = (x, z) => here.away(x, z);
 
 /** 水面に広がる輪 */
 class Rings {
@@ -41,7 +41,7 @@ class Rings {
 export class Fishing {
   constructor({ meadow, avatar, walker, sound, bag, phone, closed }) {
     Object.assign(this, { meadow, avatar, walker, sound, bag, phone, closed });
-    this.on = false; this.noise = new Splash(sound); this.time = 0; this.game = new Angler((what, data) => this.hear(what, data)); this.wheel = new Wheel(); this.wheel.reached = () => this.noise.fill(this.wheel.shown);
+    this.on = false; this.spots = [LAKESIDE, RIVERSIDE]; this.noise = new Splash(sound); this.time = 0; this.game = new Angler((what, data) => this.hear(what, data)); this.wheel = new Wheel(); this.wheel.reached = () => this.noise.fill(this.wheel.shown);
     const scene = this.scene = meadow.scene, lam = (o) => dress(new THREE.MeshLambertMaterial({ vertexColors: true, ...o }));
     this.rings = new Rings(16); this.drops = new Burst(70, { size: .075, color: 0xeaf6ff, opacity: .95 }); this.stars = new Burst(46, { size: .15, color: 0xffd76a, blending: THREE.AdditiveBlending, fog: false });
     // 竹の竿。根もとは糸を巻いた持ち手で、節がある
@@ -110,11 +110,19 @@ export class Fishing {
   // ---------- 始める・やめる ----------
   /** 釣りができる場所にいるか。水ぎわか、桟橋の上 */
   near(p) { return !this.on && !this.walker.air && p.y > WATER - .02 && !!this.beside(p); }
-  beside(p) { return [LAKESIDE, RIVERSIDE].find((s) => s.away(p.x, p.z) < s.room && s.away(...s.mid(p.x, p.z)) < -.8); }      // 橋の真横では、糸を投げる所がない
+  /** 釣りをする世界を移る。room は海のある場所、null は森 */
+  move(room, walker) {
+    const spot = room?.shore?.spot, scene = spot ? room.scene : this.meadow.scene; this.walker = walker; this.spots = spot ? [spot] : [LAKESIDE, RIVERSIDE]; here = this.spots[0]; WATER = here.level ?? POOL; this.sea = !!spot;
+    if (scene === this.scene) return;
+    this.scene = scene; scene.add(this.shadow.m, this.rings.mesh, this.drops.mesh, this.stars.mesh, this.fish.root, ...this.gear); this.prey = null; this.shadow.show = 0;
+    // 式場には灯りを置いていないので、まわりの景色の明るさで見える材質に替える
+    for (const g of this.gear) g.traverse((o) => { if (!o.isMesh) return; o.userData.lake ??= o.material; if (o.userData.lake.isMeshLambertMaterial) { const { color, vertexColors } = o.userData.lake; o.userData.open ??= new THREE.MeshStandardMaterial({ color, vertexColors, roughness: .7 }); o.material = spot ? o.userData.open : o.userData.lake; } });
+  }
+  beside(p) { return this.spots.find((s) => s.away(p.x, p.z) < s.room && s.away(...s.mid(p.x, p.z)) < -.8); }      // 橋の真横では、糸を投げる所がない
 
   enter() {
     const { walker: w } = this, u = w.pos.x - C.x - DOCK.u, v = w.pos.z - C.z - DOCK.w, s = Math.sin(DOCK.turn), c = Math.cos(DOCK.turn), along = u * s + v * c, side = u * c - v * s;
-    here = this.beside(w.pos) ?? LAKESIDE; this.game.water = here.name;
+    here = this.beside(w.pos) ?? this.spots[0]; this.game.water = here.name;
     this.on = true; this.time = 0; this.told = null; this.game.reset(); w.vel.x = w.vel.z = 0; w.speed = 0;
     // 桟橋にいるときは、水に近い端へ寄る
     this.step = here === LAKESIDE && Math.abs(side) < DOCK.wide / 2 + .1 && Math.abs(along) < DOCK.long / 2 + .1 ? { x: C.x + DOCK.u - s * 1.08 - c * .12, z: C.z + DOCK.w - c * 1.08 + s * .12 } : null;
@@ -139,7 +147,7 @@ export class Fishing {
     for (const q of [.92, -.92, .6, -.6, 1.2, -1.2]) {
       const a = this.toward + Math.PI + q; let free = 3.7;
       for (let d = .8; d < 3.8; d += .15) { const x = p.x + Math.sin(a) * d, z = p.z + Math.cos(a) * d; if (this.walker.solids.some((b) => b.r > .05 && b.y1 > p.y + .5 && (b.x - x) ** 2 + (b.z - z) ** 2 < (b.r + .3) ** 2)) { free = d - .3; break; } }
-      const lx = C.x + 4 - p.x, lz = C.z - 6 - p.z, score = free * .6 - (Math.sin(a) * lx + Math.cos(a) * lz) / Math.hypot(lx, lz) - Math.abs(Math.abs(q) - .92) * .5;
+      const lx = (here.scenic?.[0] ?? C.x + 4) - p.x, lz = (here.scenic?.[1] ?? C.z - 6) - p.z, score = free * .6 - (Math.sin(a) * lx + Math.cos(a) * lz) / Math.hypot(lx, lz) - Math.abs(Math.abs(q) - .92) * .5;
       if (score > best) { best = score; this.back = a; this.far = free; }
     }
   }
@@ -221,7 +229,7 @@ export class Fishing {
   // ---------- 毎回の動き ----------
   /** いつも動く物。魚影、波紋、しぶき */
   water(dt) {
-    const { rings } = this, hour = this.meadow.hour, bright = hour === 'night' ? .5 : 1; this.wag += dt;
+    const { rings } = this, hour = this.sea ? 'day' : this.meadow.hour, bright = hour === 'night' ? .5 : 1; this.wag += dt;
     const f = this.shadow, g = this.game, { bob } = this;
     if (this.on && g.state === 'wait' && !this.prey && (g.nibbled || g.next - g.t < COME)) this.come();
     if (this.prey && g.state === 'fight') { f.x = this.hook.x; f.z = this.hook.z; f.show = 0; } else if (this.prey || f.show > .02) {
@@ -241,6 +249,8 @@ export class Fishing {
     f.m.position.set(f.x, WATER + .006, f.z); f.m.rotation.y = f.face; if (g.fish) f.m.scale.setScalar(.50 + .30 * g.heavy); f.m.material.uniforms.wag.value = f.phase; f.m.material.uniforms.dark.value = (hour === 'night' ? .34 : .50) * f.show; f.m.visible = f.show > .02;
     // 水の中を歩くと、輪ができる
     const p = this.walker.pos; if (!this.on && p.y < WATER - .04) { this.wade = (this.wade ?? 0) - dt * (.5 + this.walker.speed); if (this.wade < 0) { this.wade = .42; rings.add(p.x, p.z, .75, .4); } }
+    // 海では、桟橋に小さな波がときどき当たる
+    if (this.sea && !this.on) { this.lap = (this.lap ?? 2) - dt; if (this.lap < 0) { this.lap = 2.5 + Math.random() * 4; const far = Math.abs(away(p.x, p.z)); if (far < 6) this.noise.play('dab', .05 * (1 - far / 6), .6 + .3 * Math.random()); } }
     rings.update(dt, bright); this.drops.update(dt, 7.5, WATER); this.stars.update(dt, 2.2, -9);
   }
 
@@ -345,6 +355,6 @@ export class Fishing {
     const rx = Math.cos(this.camAz), rz = -Math.sin(this.camAz), shift = held ? -.42 - long * .28 : 0;      // 見せるときは、左に出る札をよけて右寄りに映す
     this.focus.lerp(this.look.set(w.pos.x + f[0] * ahead + rx * shift, w.pos.y + (held ? .56 : .40), w.pos.z + f[1] * ahead + rz * shift), k);
     const shake = state === 'fight' && this.game.wild ? .012 : 0, c = Math.cos(this.camEl) * this.camD, x = this.focus.x + Math.sin(this.camAz) * c, z = this.focus.z + Math.cos(this.camAz) * c;
-    camera.position.set(x + shake * Math.sin(this.time * 41), Math.max(this.focus.y + Math.sin(this.camEl) * this.camD, Math.max(WATER, height(x, z)) + .28) + shake * Math.sin(this.time * 53), z); camera.lookAt(this.focus);
+    camera.position.set(x + shake * Math.sin(this.time * 41), Math.max(this.focus.y + Math.sin(this.camEl) * this.camD, Math.max(WATER, here.ground ? here.ground(x, z) : height(x, z)) + .28) + shake * Math.sin(this.time * 53), z); camera.lookAt(this.focus);
   }
 }

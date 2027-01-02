@@ -40,7 +40,7 @@ patch('envmap_physical_pars_fragment', 'vec4 envMapColor = textureLod( envMap, e
   'reflectVec = boxProject( reflectVec );\n vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );');
 
 // 1枚が覆う実寸(m)。blender/textures.py の TILE と同じ値
-const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1, parquet: 2.4, tiles: .9, view: 1, board: 1 };
+const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1, parquet: 2.4, tiles: .9, view: 1, board: 1, marblef: 2.8, marble: 2.2 };
 
 // tex: [色, 法線, 粗さ] のテクスチャ名 / c: 色(リニア) / r: 粗さ / m: 金属 / n: 凹凸の強さ / e: 発光
 // 色と粗さは blender/materials.py と揃える
@@ -114,6 +114,15 @@ const SPEC = {
   rug_grey: { tex: ['carpet', 'carpet', 0], c: [.62, .62, .70], r: 1, n: 1 },
   tube: { c: [0, 0, 0], r: .5, e: [2.6, 2.45, 2.2] },
   highbay: { c: [0, 0, 0], r: 0.5, e: [5, 4.6, 4] },
+  // 海の結婚式場
+  marblef: { tex: ['marblef', 0, 0], c: [1, 1, 1], r: .13 },
+  marble: { tex: ['marble', 0, 0], c: [1, 1, 1], r: .32 },
+  stone_w: { tex: [0, 'plaster', 0], c: [.80, .77, .73], r: .8, n: .4 },
+  beam: { tex: ['birch', 'wood', 'wood'], c: [.80, .56, .34], r: 1, n: .7 },
+  deck: { tex: ['birch', 'wood', 'wood'], c: [.72, .55, .40], r: 1, n: .8 },
+  gilt: { c: [.74, .47, .17], r: .42, m: .45 },
+  glaze: { c: [.75, .9, .95], r: .05, a: .16 },
+  flame: { c: [0, 0, 0], r: .5, e: [3.4, 1.9, .7] },
 };
 
 export class Materials {
@@ -162,6 +171,7 @@ export class Materials {
     if (c) m.map = this.map(c, 'c');
     if (n) { m.normalMap = this.map(n, 'n'); m.normalScale.set(s.n, -s.n); }
     if (r) m.roughnessMap = this.map(r, 'r');
+    if (s.a) { m.transparent = true; m.opacity = s.a; m.depthWrite = false; }
     if (s.two) m.side = THREE.DoubleSide;
     if (s.e) m.emissive.setRGB(...s.e);
     if (s.lit) { m.emissiveMap = m.map; m.map = null; }      // 絵そのものが光る(窓の外の景色)
