@@ -635,10 +635,7 @@ async function boot() {
 
   // ---------- スマホ ----------
   // 行き先。[名前の id, 名前, 説明]。草原の中は、立つ場所と向き(舞台の中心から 右・手前)で決める
-  const SPOTS = {
-    piano: () => [1.6, 8.4, .20], lake: () => [-5.4, 13.2, 1.18], river: () => [15.6, 1.4, -1.02],
-    tree: () => [TREE.u + Math.sin(TREE.turn) * 5, TREE.w + Math.cos(TREE.turn) * 5, TREE.turn],
-  };
+  const SPOTS = { piano: () => [1.6, 8.4, .20] };
   // 図鑑の魚を3Dで見せる。その間は景色を描かず、最後の1枚を止め絵にしてうしろに敷く
   const showcase = new Showcase(renderer, point), still = document.createElement('canvas');
   still.className = 'still';
@@ -654,10 +651,10 @@ async function boot() {
     $('mobile').prepend(still); const crown = bag.get(id)?.crown > 0; showcase.open(id, stage, crown).then(() => { if (showcase.on && showcase.stage === stage) boast.prepare(id, crown); });
   }
   const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
-    spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['river', '川の岸', RIVER.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ...Object.entries(VENUES).map(([id, v]) => [id, v.name, v.about]), ['hall', '音楽ホール', '客席と舞台のある建物']],
+    spots: () => [['hall', 'ホール', '客席と舞台のある音楽ホール'], ['piano', '森', '切り株の舞台と湖のある森'], ['gym', '体育館', VENUES.gym.about], ['music', '音楽室', VENUES.music.about]],
     here: () => (place === 'meadow' ? null : place),
     go: async (to) => {
-      if (to === 'den' || to === 'hall' || VENUES[to]) { travel(to); return; }
+      if (to === 'hall' || VENUES[to]) { travel(to); return; }
       if (busy) return;
       if (place !== 'meadow') { await travel('meadow', () => jumpTo(to)); return; }
       busy = true; $('veil').textContent = '';
@@ -667,7 +664,7 @@ async function boot() {
     compose: () => compose(), look,
     take: (id) => {
       if (busy || piano.active || fishing.on) return;
-      if (place === 'hall') { note('ここでは取り出せません。草原か、木の中の部屋で取り出してください'); return; }
+      if (place === 'hall') { note('ホールでは取り出せません。森や体育館などで取り出してください'); return; }
       fishing.noise.prepare(); boast.start(player, id, bag.get(id).best, bag.get(id).crown > 0);
     },
     opened: () => { input.unlock(); input.reset(); input.enabled = false; $('note').classList.remove('on'); },
@@ -684,7 +681,7 @@ async function boot() {
     const out = place === 'meadow';
     $('contest').hidden = place !== 'hall';
     $('travel').hidden = out;                      // 草原からの移動は、スマホで選ぶ
-    $('travel').textContent = place === 'den' ? '外へ出る' : '草原へもどる';
+    $('travel').textContent = place === 'den' ? '外へ出る' : '森へもどる';
     $('jump').hidden = place === 'hall' || !phone;
   }
   let busy = false, den = null, nook = null, room = null;      // room は、いまいる体育館か音楽室
@@ -696,7 +693,7 @@ async function boot() {
     if (contest) toggleContest();
     input.reset();
     input.enabled = false;
-    $('veil').textContent = VENUES[to]?.to ?? { hall: '音楽ホールへ', den: '木の中へ', meadow: '草原へ' }[to];
+    $('veil').textContent = VENUES[to]?.to ?? { hall: '音楽ホールへ', den: '木の中へ', meadow: '森へ' }[to];
     const from = place;
     await veil(true);
     try {
@@ -950,7 +947,7 @@ async function boot() {
   renderer.setAnimationLoop(step);
 
   if (broken) return;
-  $('go').textContent = '草原に入る';
+  $('go').textContent = '森に入る';
   $('go').disabled = false;
   Wheel.rehearse().catch(() => {});                // 釣りの引き合いの絵を、始まりの画面のうちに準備する
   $('go').addEventListener('click', () => {

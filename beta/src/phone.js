@@ -17,11 +17,7 @@ const APPS = [['bag', '持ち物'], ['book', '図鑑'], ['who', 'どうぶつ'],
 const ROD = svg('<path d="M8 40 38 8" stroke="#b98a3c" stroke-width="3" stroke-linecap="round"/><path d="m8 40 7-7.5" stroke="#5a2414" stroke-width="5" stroke-linecap="round"/><path d="M38 8c3 8 2 15 1 22" fill="none" stroke="#8a93a0" stroke-width="1.2"/><circle cx="39" cy="32" r="3.6" fill="#fff" stroke="#c9b39d" stroke-width=".6"/><path d="M35.4 32a3.6 3.6 0 0 1 7.2 0Z" fill="#d8301c"/>');
 const FISHY = svg('<path d="M6 24c6-10 20-12 29-2l7-6c-1.500 5-1.500 11 0 16l-7-6C26 36 12 34 6 24Z" fill="#4fb3c4" stroke="#1f7588" stroke-width="1.800" stroke-linejoin="round"/><circle cx="14" cy="22" r="2" fill="#17343b"/><path d="M20 18c2 4 2 8 0 12" fill="none" stroke="#1f7588" stroke-width="1.600" stroke-linecap="round"/>');
 const SPOTS = {                                                  // 行き先の絵
-  piano: ['#3f7d3a', svg('<path d="M10 30h28v-9c0-6-6-4-8-9s-6-6-10-6-10 2-10 9Z" fill="#fff"/><path d="M13 30v10M35 30v10M24 30v8" stroke="#fff" stroke-width="3"/>')],
-  river: ['#4f8f5a', svg('<path d="M15 9c9 5-3 10 5 15s-4 9 3 15M29 9c9 5-3 10 5 15s-4 9 3 15" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')],
-  lake: ['#2f8f9d', svg('<path d="M10 20c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3M10 28c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3M10 36c4 0 5-3 9.3-3s5.4 3 9.4 3 5.3-3 9.3-3" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')],
-  tree: ['#6b8f2f', svg('<path d="M24 6a10 10 0 0 1 10 9 8 8 0 0 1-2 15H16a8 8 0 0 1-2-15 10 10 0 0 1 10-9Z" fill="#fff"/><path d="M20 28h8v14h-8Z" fill="#fff"/>')],
-  den: ['#a05f2c', svg('<path d="M15 41V22a9 9 0 0 1 18 0v19Z" fill="#fff"/><circle cx="29" cy="31" r="1.8" fill="#a05f2c"/>')],
+  piano: ['#3f7d3a', svg('<path d="M24 6a10 10 0 0 1 10 9 8 8 0 0 1-2 15H16a8 8 0 0 1-2-15 10 10 0 0 1 10-9Z" fill="#fff"/><path d="M20 28h8v14h-8Z" fill="#fff"/>')],
   gym: ['#3f6ea8', svg('<path d="M7 40V20Q24 6 41 20v20Z" fill="#fff"/><path d="M15 40V28h18v12Z" fill="#3f6ea8"/><path d="M15 28h18v4c-3 3-6 3-9 0-3 3-6 3-9 0Z" fill="#ffd27a"/>')],
   music: ['#a8642f', svg('<rect x="7" y="10" width="34" height="22" rx="2.5" fill="#fff"/><path d="M11 16h26M11 20h26M11 24h26" stroke="#a8642f" stroke-width="1.4"/><path d="M20 26v-10l9-2v10" fill="none" stroke="#a8642f" stroke-width="2.4"/><ellipse cx="18" cy="26.500" rx="3" ry="2.300" fill="#a8642f"/><ellipse cx="27" cy="24.500" rx="3" ry="2.300" fill="#a8642f"/><path d="M13 32l-3 9M35 32l3 9" stroke="#fff" stroke-width="3" stroke-linecap="round"/>')],
   hall: ['#8a2c3a', svg('<path d="M8 18 24 8l16 10v3H8Z" fill="#fff"/><path d="M12 23h4v13h-4zM22 23h4v13h-4zM32 23h4v13h-4zM9 38h30v3.500H9Z" fill="#fff"/>')],
@@ -92,7 +88,7 @@ export class Phone {
     const here = this.on.here();
     return `<div class="list">${this.on.spots().map(([id, name, about]) => `<button data-go="${id}"${id === here ? ' disabled' : ''}><span class="spot" style="background:${SPOTS[id][0]}">${SPOTS[id][1]}</span><span><b>${name}</b><small>${id === here ? 'いまいる場所' : about}</small></span></button>`).join('')}</div>`;
   }
-  sky() { const now = this.on.hour(); return `<div class="hours">${this.on.hours().map(([id, name]) => `<button data-hour="${id}" class="${id}" aria-pressed="${id === now}">${name}</button>`).join('')}</div><p class="hint">草原の空と明かりが変わります</p>`; }
+  sky() { const now = this.on.hour(); return `<div class="hours">${this.on.hours().map(([id, name]) => `<button data-hour="${id}" class="${id}" aria-pressed="${id === now}">${name}</button>`).join('')}</div><p class="hint">森の空と明かりが変わります</p>`; }
   who() { const now = this.on.who(); return `<div class="cards">${ANIMALS.map((a) => `<button data-who="${a.id}" aria-pressed="${a.id === now}"><img src="${ASSETS + face(a.id)}" alt=""><b>${a.name}</b><small>${a.coat ?? '&nbsp;'}</small></button>`).join('')}</div>`; }
   /** 魚の絵を並べた一覧。id を渡すと、その魚を大きく見せる */
   book(id) {

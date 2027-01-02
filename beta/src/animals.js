@@ -1,10 +1,11 @@
 // 選べるどうぶつ。模型と模様は blender/animals.py が public/assets/animals へ書き出す
 const cat = (id, name) => ({ id: 'cat-' + id, name: 'ねこ', coat: name });
 export const ANIMALS = [
-  { id: 'penguin', name: 'ペンギン' }, cat('chatora', '茶トラ'), cat('kiji', 'キジトラ'), cat('saba', 'サバトラ'), cat('hachi', 'ハチワレ'), cat('mike', '三毛'), cat('kuro', '黒猫'), cat('siam', 'シャム'), cat('gray', 'グレー'),
+  { id: 'penguin', name: 'ペンギン' }, cat('chatora', '茶トラ'),
   { id: 'rabbit', name: 'うさぎ' }, { id: 'panda', name: 'パンダ' },
 ];
-export const find = (id) => ANIMALS.find((a) => a.id === id) ?? ANIMALS[0];
+/** 前に選べたほかの模様のねこは、茶トラにする */
+export const find = (id) => ANIMALS.find((a) => a.id === id) ?? ANIMALS[String(id).startsWith('cat-') ? 1 : 0];
 export const face = (id) => `animals/${id}-face.webp`;
 
 const ramp = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };

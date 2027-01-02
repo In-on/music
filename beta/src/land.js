@@ -60,7 +60,7 @@ export const GATE = { u: -1.6, w: 15, turn: -.25 };
 export const HOME = { u: 13.8, w: -4.6, turn: -1.12, door: 1.66 };      // 中に入れる大木。橋の手前
 export const BRIDGE = { u: 20.55, w: 3.05, turn: .3 };
 /** 川。岸で釣りができる */
-export const RIVER = { name: '川', about: '川魚がすむ、草原のはしの流れ' };
+export const RIVER = { name: '川', about: '川魚がすむ、森のはしの流れ' };
 export const MILL = { u: 17, w: -72 };
 
 /** 妄想の湖。釣りができる池。歩ける範囲の境目(REACH)が、ちょうど真ん中を通る。dock は桟橋で、turn の向きに岸から水の上へ出る(岸の側が +) */
