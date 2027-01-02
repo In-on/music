@@ -35,6 +35,7 @@ import { HOURS } from './nature.js';
 import { Walker } from './walker.js';
 import { loadWorld } from './world.js';
 import { VENUES, Venue } from './venue.js';
+import { Drums } from './drums.js';
 
 const $ = (id) => document.getElementById(id);
 const query = new URLSearchParams(location.search);
@@ -595,12 +596,26 @@ async function boot() {
     showPlace();
     resize();
   }
+  /** ドラムのいすに座る・立つ */
+  function sitDrums() {
+    if (drums.on || busy) return;
+    boast.stop(); input.unlock(); input.reset(); room.busy = true; sound.start(); drums.sit();
+    for (const id of ['corner', 'compose', 'jump', 'tray', 'act']) $(id).hidden = true;
+    note(phone ? 'まるいボタンか、ドラムに触れるとたたけます' : 'スペース バス、S スネア、A ハイハット、Q 開く、W クラッシュ、E R タム、D フロア、T ライド');
+  }
+  function standDrums() {
+    const [x, y, z] = drums.plan.leave; drums.stand(); room.busy = false; avatar.follow(player, room.scene);
+    player.teleport(x, y, z); player.yaw = -.5; player.pitch = -.14; player.face = player.yaw + Math.PI; player.reach = 1.5;
+    for (const id of ['corner', 'compose', 'tray']) $(id).hidden = false;
+    showPlace();
+  }
   function act() {
     if (target === 'door') { if (!door.toggle(player.pos)) note('扉から少し離れると閉められます'); }
     else if (target === 'gate') travel('hall');
     else if (target === 'tree') travel('den');
     else if (target === 'out') travel('meadow');
     else if (target === 'piano') sit();
+    else if (target === 'drums') sitDrums();
     else if (target === 'lake') angle();
   }
 
@@ -612,6 +627,7 @@ async function boot() {
     showPlace();
     if (!phone) input.lock();
   } });
+  const drums = new Drums({ sound, avatar, button: $('drum'), kit: $('kit') }), seated = () => piano.active || drums.on;
   const boast = new Boast({ avatar, noise: fishing.noise, warm: meadow.warm });
   boast.failed = () => note('魚を取り出せませんでした。通信を確かめて、もう一度押してください');
   function angle() {
@@ -663,7 +679,7 @@ async function boot() {
     hours: () => Object.entries(HOURS).map(([id, h]) => [id, h.name]), hour: () => meadow.hour, setHour, who: () => avatar.who, be,
     compose: () => compose(), look,
     take: (id) => {
-      if (busy || piano.active || fishing.on) return;
+      if (busy || seated() || fishing.on) return;
       if (place === 'hall') { note('ホールでは取り出せません。森や体育館などで取り出してください'); return; }
       fishing.noise.prepare(); boast.start(player, id, bag.get(id).best, bag.get(id).crown > 0);
     },
@@ -688,7 +704,7 @@ async function boot() {
   let school = null, pupil = null;                               // 最後に読み込んだ体育館か音楽室と、そこを歩く人
   /** arrive は、着いて画面が明ける前にすること */
   async function travel(to, arrive) {
-    if (busy || piano.active || fishing.on || to === place) return;
+    if (busy || seated() || fishing.on || to === place) return;
     busy = true;
     if (contest) toggleContest();
     input.reset();
@@ -719,7 +735,7 @@ async function boot() {
         await Promise.race([renderer.compileAsync(v.scene, camera), new Promise((r) => setTimeout(r, 5000))]);
         const old = school; school = v; if (from === old?.id) { avatar.root.removeFromParent(); notes.mesh.removeFromParent(); } old?.dispose();      // 覚えておくのは1つだけ
       }
-      place = to; room = VENUES[to] ? school : null;
+      place = to; room = VENUES[to] ? school : null; drums.attach(room);
       if (to === 'den') den.enter(); else den?.leave();
       const out = to === 'meadow';
       player = out ? walker : to === 'den' ? nook : room ? pupil : world.walker;
@@ -735,7 +751,7 @@ async function boot() {
         nook.teleport(0, 0, 1.7); nook.yaw = 0; nook.face = Math.PI; nook.pitch = -.16;
       } else if (room) {
         const [x, y, z] = room.info.spawn; avatar.settleIn(room.scene, room.env, false, room.shine); avatar.follow(pupil, room.scene);
-        pupil.teleport(x, y, z); pupil.yaw = 0; pupil.face = Math.PI; pupil.pitch = room.pitch; pupil.reach = 1.5; pupil.want = pupil.zoom = 4.4;
+        pupil.teleport(x, y, z); pupil.yaw = room.info.yaw ?? 0; pupil.face = pupil.yaw + Math.PI; pupil.pitch = room.pitch; pupil.reach = 1.5; pupil.want = pupil.zoom = 4.4;
       } else { avatar.settleIn(scene, world.env.hall, false); player.teleport(...layout.spawn); player.yaw = layout.spawnYaw; player.pitch = 0; }
       avatar.show(to !== 'hall');
       (to === 'hall' ? scene : room ? room.stand : meadow.stand).add(notes.mesh);
@@ -775,7 +791,7 @@ async function boot() {
     await veil(false);
   }
   $('jump').addEventListener('pointerdown', (e) => { e.preventDefault(); hop(); });
-  function hop() { if (place !== 'hall' && !piano.active && !fishing.on && !busy) player.jump(); }
+  function hop() { if (place !== 'hall' && !seated() && !fishing.on && !busy) player.jump(); }
   /** 草原の足もと。足音の種類に使う */
   function under() {
     if (place === 'den') return Math.hypot(nook.pos.x / 1.12, nook.pos.z + .35) < 1.46 && nook.pos.y < .1 ? 'carpet' : 'stage';
@@ -787,24 +803,26 @@ async function boot() {
     return pathAway(x - C.x, z - C.z) < .8 ? 'path' : 'grass';
   }
 
+  const struck = new Set();                         // ドラムに触れている指。なぞっても、続けて鳴らない
   const input = new Input($('view'), $('stick'), {
     point,
-    look: (x, y) => { if (fishing.on) fishing.drag(x, y); else if (!piano.active) player.look(x, y); },
+    look: (x, y) => { if (fishing.on) fishing.drag(x, y); else if (!seated()) player.look(x, y); },
     act,
-    leave: () => { if (fishing.on) fishing.leave(); else stand(); },
+    leave: () => { if (fishing.on) fishing.leave(); else if (drums.on) standDrums(); else stand(); },
     blur: () => {
       // お手本はやめる。自分で弾いている曲は、戻ってから続きを弾ける
       if ((guide.song && guide.listen) || gap || (dream.song && dreamListen)) halt(); else if (dream.song) { dream.rest(); judge?.rest(); }
       piano.releaseAll(); for (const who of [...tapped.keys()]) untap(who);
     },
-    playing: () => piano.active || fishing.on,
+    playing: () => seated() || fishing.on,
     jump: () => hop(),
-    zoom: (k) => { if (place !== 'hall' && !piano.active && !fishing.on) player.dolly(k); },
+    zoom: (k) => { if (place !== 'hall' && !seated() && !fishing.on) player.dolly(k); },
     key: (code, down) => {
       if (fishing.on) {
         if (!/^(Space|KeyE|Enter)$/.test(code)) return false;
         fishing.key(down); return true;
       }
+      if (drums.on) return down ? drums.key(code) : false;
       if (code === 'KeyQ' && !piano.active) { if (down && !busy && !$('tray').hidden) mobile.show(); return true; }
       if (code === 'KeyB' && !piano.active) { if (down && !busy && !$('tray').hidden) mobile.show('bag'); return true; }
       if (!piano.active) {
@@ -820,6 +838,7 @@ async function boot() {
       return piano.keyboard(code, down, midiOf);
     },
     touchKey: (id, x, y) => {
+      if (drums.on) { if (x !== null && !struck.has(id)) { struck.add(id); drums.touch((x / view.w) * 2 - 1, 1 - (y / view.h) * 2, camera); } else if (x === null) struck.delete(id); return true; }
       if (!piano.active) return false;
       if (dream.song) return false;
       const midi = x === null ? null : piano.pick((x / view.w) * 2 - 1, 1 - (y / view.h) * 2, camera);
@@ -841,9 +860,10 @@ async function boot() {
   sound.onReopen = () => { dream.rest(); judge?.rest(); piano.releaseAll(); steps.prepare(); breeze.prepare(); audience?.prepare(sound); };
   // ジャンプの「ぽんっ」は跳んだ瞬間に鳴らす。スマホでは、走っている指があると2本目の指のクリックが届かないため。
   // ボタンを押したら「ぽんっ」と鳴らす。音を弾くボタンでは鳴らさない。録音が始まるときも、マイクに入るので鳴らさない
-  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys, #jump, #cast') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
+  addEventListener('click', (e) => { const b = e.target.closest?.('button'); if (b && !b.closest('#pads, .keys, #jump, #cast, #kit') && b.dataset.hear !== 'start' && !composer.mic.on) sound.pop(); });
   $('act').addEventListener('click', act);
   $('leave').addEventListener('click', stand);
+  $('undrum').addEventListener('click', standDrums);
   $('lower').addEventListener('click', () => shift(-1));
   $('higher').addEventListener('click', () => shift(1));
 
@@ -851,15 +871,15 @@ async function boot() {
   addEventListener('keydown', (e) => { if (mobile.open && (e.code === 'Escape' || e.code === 'KeyQ' || e.code === 'KeyB')) { e.preventDefault(); e.stopImmediatePropagation(); mobile.close(); } }, true);
 
   function updateTarget() {
-    if (fishing.on) { target = null; $('act').hidden = true; return; }
+    if (fishing.on || drums.on) { target = null; $('act').hidden = true; return; }
     const p = player.pos;
     const facing = (x, z) => -Math.sin(player.yaw) * (x - p.x) - Math.cos(player.yaw) * (z - p.z) > 0;
     target = null;
-    if (place === 'den') { if (Math.hypot(p.x - ROOM.door[0], p.z - ROOM.door[1]) < 1.25) target = 'out'; } else if (room) { if (!piano.active) target = piano.near(room.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z))) ? 'piano' : room.atDoor(p) ? 'out' : null; } else if (!piano.active) {
+    if (place === 'den') { if (Math.hypot(p.x - ROOM.door[0], p.z - ROOM.door[1]) < 1.25) target = 'out'; } else if (room) { if (!piano.active) target = drums.near(p) ? 'drums' : piano.near(room.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z))) ? 'piano' : room.atDoor(p) ? 'out' : null; } else if (!piano.active) {
       if (piano.near(place === 'meadow' ? meadow.stand.worldToLocal(new THREE.Vector3(p.x, p.y, p.z)) : p) && (place === 'meadow' || facing(layout.piano.x + 0.4, layout.piano.z))) target = 'piano';
       else if (place === 'meadow') { if (Math.hypot(p.x - C.x - GATE.u, p.z - C.z - GATE.w) < 1.9) target = 'gate'; else if (Math.hypot(p.x - C.x - TREE.u - 2.3 * Math.sin(TREE.turn), p.z - C.z - TREE.w - 2.3 * Math.cos(TREE.turn)) < 1.4) target = 'tree'; else if (fishing.near(p)) target = 'lake'; } else if (door.near(p) && facing(0, layout.door.z)) target = 'door';
     }
-    const label = target === 'piano' ? 'ピアノを弾く' : target === 'gate' ? '音楽ホールへ入る' : target === 'tree' ? '木の中へ入る' : target === 'out' ? '外へ出る' : target === 'lake' ? '釣りをする' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
+    const label = target === 'piano' ? 'ピアノを弾く' : target === 'drums' ? 'ドラムをたたく' : target === 'gate' ? '音楽ホールへ入る' : target === 'tree' ? '木の中へ入る' : target === 'out' ? '外へ出る' : target === 'lake' ? '釣りをする' : target === 'door' ? (door.open ? '扉を閉める' : '扉を開ける') : '';
     const text = label && (phone ? label : `E　${label}`);
     if ($('act').textContent !== text) $('act').textContent = text;
     $('act').hidden = !label;
@@ -872,7 +892,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, get room() { return room; }, boast, meadow, walker, fishing, mobile, showcase, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, get room() { return room; }, drums, sitDrums, standDrums, boast, meadow, walker, fishing, mobile, showcase, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 
@@ -898,8 +918,8 @@ async function boot() {
     const dt = Math.min(ms / 1000, 0.05);
     if (showcase.on) { showcase.update(dt); return; }
     if (started) {
-      const a = piano.active ? { x: 0, z: 0 } : input.axes();
-      if (!piano.active && !fishing.on) {
+      const a = seated() ? { x: 0, z: 0 } : input.axes();
+      if (!seated() && !fishing.on) {
         const { x, z } = player.pos;
         player.update(dt, a.x, a.z, a.run);
         const moved = Math.hypot(player.pos.x - x, player.pos.z - z);
@@ -931,13 +951,14 @@ async function boot() {
       if (out) { meadow.stand.localToWorld(camera.position); camera.quaternion.premultiply(meadow.stand.quaternion); } else if (room) { room.stand.localToWorld(camera.position); room.hold(camera, room.stand.localToWorld(stage.aim)); }
       sparkle.update(dt);
     } else if (fishing.on) fishing.update(dt, camera);
+    else if (drums.on) { drums.update(dt); avatar.update(dt); drums.place(); drums.view(camera); }
     else {
       boast.update(dt); if (out || inside) { avatar.update(dt); boast.place(dt); }
       if (!started) walker.yaw = .16 * Math.sin(now / 9000);      // 始まる前は、ゆっくり見わたす
       player.apply(camera, dt);
     }
     if (out) { fishing.water(dt); meadow.update(dt, camera, piano.active ? null : walker.pos, walker.air); scenery(); return; }
-    if (room) { room.update(dt, pupil, camera); scenery(); return; }
+    if (room) { if (!drums.on) drums.update(dt); room.update(dt, pupil, camera); scenery(); return; }
     if (inside) { den.update(dt, nook, camera); scenery(); return; }
     scenery();
   }

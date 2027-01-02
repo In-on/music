@@ -1,7 +1,7 @@
-"""学校の体育館と、コンサートホール風の音楽室。形を作り、光を焼き込む。
+"""学校の体育館と音楽室(教室)。形を作り、光を焼き込む。
 
-blender -b -P blender/school.py -- [gym] [music] [bake]      名前を省くと両方。bake を付けないと形だけ
-環境変数 SPP で焼き込みの細かさ。画面の座標は (x, z, -y)。歩ける場所と当たり判定は public/assets/school.json へ
+blender -b -P blender/school.py -- [gym] [classroom] [bake]      名前を省くと両方。bake を付けないと形だけ
+環境変数 SPP で焼き込みの細かさ。画面の座標は (x, z, -y)。歩ける場所と当たり判定は public/assets/{school,classroom}.json へ
 """
 import json
 import os
@@ -24,6 +24,7 @@ ASSETS = os.path.join(HERE, '..', 'public', 'assets')
 GRAND, BENCH = 1.62, .12            # ピアノの大きさ(land.js の GRAND)と、椅子を寄せる長さ(world.js)
 ARGS = sys.argv[sys.argv.index('--') + 1:] if '--' in sys.argv else []
 INFO, SPOTS = {}, {}
+BLOCK = []                          # 影だけを落とす形(書き出さない)
 
 
 def solid(room, x0, x1, y0, y1, z1, z0=0, tall=False):
@@ -380,237 +381,350 @@ def gym():
     return [a, g], p
 
 
-# ======================================================================== 音楽室
-def music():
-    R_ = 'music'
-    X, Y0, Y1, H = 8.0, -9.6, 9.0, 6.6
-    SH, FRONT = .40, 3.5
-    INFO[R_] = dict(half=[X - .14, 9], z=[-Y1 + .45, -Y0 - .1], top=H - .5, spawn=[0, .75, 8.3], piano=[.15, SH, -5.9], door=[0, 9.5], boxes=[], lo=[-X, 0, -Y1], hi=[X, H, -Y0], at=[0, 2.0, -1.5])
+# ======================================================================== 音楽室(学校の教室)
+def classroom():
+    R_ = 'classroom'
+    X, Y0, Y1, H = 6.6, -6.5, 6.5, 4.9
+    KX, KY = 3.1, 3.5                                    # ドラムセットの真ん中。たたく人は奥(+y)に座り、客席(-y)を向く
+    INFO[R_] = dict(half=[X - .14, Y1], z=[-Y1 + .1, -Y0 - .1], top=H - .25, spawn=[3.5, 0, 5.1], yaw=.42, piano=[-2.6, 0, -4.2], door=[4.5, 6.4], boxes=[], lo=[-X, 0, -Y1], hi=[X, H, -Y0], at=[-.6, 1.9, 1.2])
     SPOTS[R_] = []
-    a, p, g = Builder('music'), Builder('music_pane'), Builder('musicprops')
+    a, p, g, dark = Builder('classroom'), Builder('classroom_pane'), Builder('classroomprops'), Builder('dark')
+    UV = lambda x0, y0, x1, y1: (x0 / 2048, y0 / 1024, x1 / 2048, y1 / 1024)
 
-    # 客席の床。奥へ行くほど1段ずつ高い
-    TIERS = [(FRONT, -.2, 0), (-.2, -2.5, .25), (-2.5, -4.8, .5), (-4.8, Y0, .75)]
-    for i, (f, r, z) in enumerate(TIERS):
-        quad(a, [(-X, r, z), (X, r, z), (X, f, z), (-X, f, z)], 'floor', grain='x')
-        if z:
-            quad(a, [(X, f, z - .25), (-X, f, z - .25), (-X, f, z), (X, f, z)], 'wood_dark')
-            a.box(-X, X, f - .05, f + .015, z - .035, z + .004, 'wood', bevel=.008, seg=1, grain='x')
-            for s in (-1, 1):
-                a.box(*sorted((s * 1.05, s * X)), f - .012, f + .018, z - .06, z - .045, 'brass', bevel=0)
-            solid(R_, -X - 1, X + 1, Y0 - 1, f, z)
-        # 真ん中の赤いじゅうたん
-        quad(a, [(-.95, r, z + .008), (.95, r, z + .008), (.95, f + (.016 if z else 0), z + .008), (-.95, f + (.016 if z else 0), z + .008)], 'carpet_red')
-        if z:
-            quad(a, [(.95, f + .018, z - .25), (-.95, f + .018, z - .25), (-.95, f + .018, z + .008), (.95, f + .018, z + .008)], 'carpet_red')
-
-    # 舞台。前のふちは、ゆるい弧
-    edge = lambda x: FRONT - .75 * (1 - (x / X) ** 2)
-    n = 28
-    xs = [-X + 2 * X * i / n for i in range(n + 1)]
-    a.prism([(x, edge(x) - .02) for x in xs] + [(X, Y1), (-X, Y1)], SH - .04, SH, 'stage', bevel=.012, grain='x', jitter=False)
-    a.prism([(x, edge(x) + .02) for x in xs] + [(X, Y1), (-X, Y1)], 0, SH - .03, 'wood', bevel=0)
-    a.sweep([(x, edge(x) + .02) for x in xs], [(-.02, .30), (0, .30), (0, .325), (-.02, .325)], 'brass')
-    a.prism([(x * .42, edge(x * .42) - .34) for x in xs] + [(3.36, FRONT), (-3.36, FRONT)], 0, .2, 'stage', bevel=.012, grain='x', jitter=False)
-    for i in range(16):
-        x = -X + (i + .5) * X / 8
-        solid(R_, x - X / 16, x + X / 16, edge(x), Y1 + 1, SH)
-        if abs(x) < 3.3:
-            solid(R_, x - X / 16, x + X / 16, edge(x) - .33, Y1, .2)
-
-    # 横の壁。左は高い窓、右は肖像画の並ぶ木の壁
-    HOLES = [(-8.3 + i * 2.75, -6.5 + i * 2.75, 1.75, 5.05) for i in range(4)]
+    # 床・天井・壁
+    quad(a, [(-X, Y0, 0), (X, Y0, 0), (X, Y1, 0), (-X, Y1, 0)], 'parquet', grain='y')
+    quad(a, [(-X, Y0, H), (-X, Y1, H), (X, Y1, H), (X, Y0, H)], 'tiles', grain='y')
+    HOLES = [(-5.9, -.25, 1.42, 4.12), (.25, 5.9, 1.42, 4.12)]
+    side_wall(a, -1, X, Y0, Y1, 0, H, HOLES, 'wall_cream', deep=.26)
+    side_wall(a, 1, X, Y0, Y1, 0, H, [], 'wall_cream')
+    quad(a, [(-X, Y1, 0), (X, Y1, 0), (X, Y1, H), (-X, Y1, H)], 'wall_cream')
+    quad(a, [(X, Y0, 0), (-X, Y0, 0), (-X, Y0, H), (X, Y0, H)], 'wall_cream')
+    for q in ((-X, X, Y1 - .05, Y1), (-X, X, Y0, Y0 + .05)):
+        a.box(*q, 0, .14, 'door_tan', bevel=.012, seg=1, grain='x')
+        a.box(*q, H - .10, H, 'metal_grey', bevel=.012, seg=1, grain='x')
     for s in (-1, 1):
-        side_wall(a, s, X, Y0, Y1, 0, H, HOLES if s < 0 else [], 'plaster')
-        x0, x1 = sorted((s * (X - .06), s * X))
-        for i in range(9):
-            q = Y0 + i * (FRONT - Y0) / 8 if i < 8 else None
-            if q is None:
-                continue
-            w = (FRONT - Y0) / 8
-            a.box(x0, x1, q + .01, q + w - .01, 0, 1.62, 'wood', bevel=.008, seg=1)
-        a.box(*sorted((s * (X - .10), s * X)), Y0, FRONT, 1.60, 1.68, 'wood_dark', bevel=.012, grain='y')
-        if s > 0:                                        # 音をやわらげる縦格子
-            for q0, q1 in ((-9.4, -7.6), (2.1, 3.3)):
-                a.box(x0, x1, q0, q1, 1.68, 5.9, 'slat', bevel=0)
-        a.box(*sorted((s * (X - .14), s * X)), Y0, Y1, 5.95, 6.10, 'wood_dark', bevel=.02, grain='y')
-    for h in HOLES:
-        window(a, p, -1, X, *h, mat='pane_dusk', cols=2, rows=4, frame='wood_dark')
-        for e, sg in ((h[0] - .30, 1), (h[1] + .30, -1)):       # たばねたカーテン
-            drape(g, e, e + sg * .62, -X + .17, .95, 5.45, 'cloth_ivory', .17, .05, nx=26, along='y', gather=lambda v: .42 + .58 * min(1, abs(v - .36) / .5) ** .9)
-            g.box(-X + .08, -X + .27, *sorted((e - sg * .03, e + sg * .33)), 2.50, 2.60, 'gold', bevel=.02)
-        g.cyl((-X + .17, h[0] - .5, 5.50), (-X + .17, h[1] + .5, 5.50), .028, 'brass', seg=10)
-        for e in (h[0] - .5, h[1] + .5):
-            g.lathe([(0, -.05), (.045, -.02), (.045, .02), (0, .05)], 'brass', m=T(-X + .17, e, 5.50) @ R(90, 'X'), seg=12)
-    # 奥(入口)の壁と扉
-    quad(a, [(X, Y0, .75), (-X, Y0, .75), (-X, Y0, H), (X, Y0, H)], 'plaster')
-    for s in (-1, 1):
-        a.box(*sorted((s * 1.9, s * X)), Y0, Y0 + .06, .75, 5.9, 'slat', bevel=0)
-        g.box(*sorted((s * .015, s * 1.45)), Y0, Y0 + .08, .77, 3.35, 'wood', bevel=.015)
-        for z0, z1 in ((.95, 1.85), (2.0, 3.15)):
-            g.box(*sorted((s * .2, s * 1.25)), Y0 + .075, Y0 + .095, z0, z1, 'wood_dark', bevel=.015)
-        g.cyl((s * .11, Y0 + .15, 1.55), (s * .11, Y0 + .15, 2.25), .018, 'brass', seg=10)
-        for z in (1.6, 2.2):
-            g.cyl((s * .11, Y0 + .08, z), (s * .11, Y0 + .15, z), .012, 'brass', seg=8)
-        g.box(*sorted((s * 1.45, s * 1.66)), Y0, Y0 + .12, .75, 3.55, 'wood_dark', bevel=.02)
-    g.box(-1.66, 1.66, Y0, Y0 + .12, 3.35, 3.58, 'wood_dark', bevel=.02)
-    m = T(0, Y0 + .09, 4.45)
-    g.lathe([(.42, 0), (.46, .03), (.46, .06), (.40, .07)], 'wood_dark', m=m @ R(-90, 'X'), seg=32)
-    quad(g, [(.40, Y0 + .13, 4.05), (-.40, Y0 + .13, 4.05), (-.40, Y0 + .13, 4.85), (.40, Y0 + .13, 4.85)], 'school', (1824 / 2048, 512 / 1024, 1, 736 / 1024))
+        q = (*sorted((s * (X - .05), s * X)), Y0, Y1)
+        a.box(*q, 0, .14, 'door_tan', bevel=.012, seg=1, grain='y')
+        a.box(*q, H - .10, H, 'metal_grey', bevel=.012, seg=1, grain='y')
+    a.box(-X, -X + .55, Y0, Y1, H - .42, H, 'wall_cream', bevel=.02)                     # 窓の上の梁
+    a.box(X - .55, X, Y0, Y1, H - .42, H, 'wall_cream', bevel=.02)
+    for x0, x1, y0, y1 in ((-X, -X + .34, 6.05, Y1), (-X, -X + .34, Y0, -6.05), (X - .62, X, 2.55, 3.15)):      # 柱
+        a.box(x0, x1, y0, y1, 0, H - .40, 'wall_cream', bevel=.02)
+    solid(R_, X - .62, X + 1, 2.55, 3.15, 6, tall=True)
 
-    # 舞台の奥。真ん中に五線の黒板、そのまわりを、ふくらんだ木の反響板が囲む
-    quad(a, [(-X, Y1, 0), (X, Y1, 0), (X, Y1, H), (-X, Y1, H)], 'wood_dark')
-    BY = 8.55
-    a.box(-3.5, 3.5, BY, Y1, SH, 5.2, 'wood', bevel=.01)
-    g.box(-3.02, 3.02, BY - .07, BY, 1.52, 3.18, 'wood', bevel=.02, grain='x')
-    quad(g, [(-2.9, BY - .075, 1.64), (2.9, BY - .075, 1.64), (2.9, BY - .075, 3.06), (-2.9, BY - .075, 3.06)], 'school', (4 / 2048, 4 / 1024, 2044 / 2048, 508 / 1024))
-    g.box(-2.9, 2.9, BY - .17, BY - .06, 1.49, 1.53, 'wood_dark', bevel=.008, grain='x')
-    for x, c in ((-1.2, 'line_w'), (-1.05, 'hoop'), (1.4, 'line_w')):
-        g.cyl((x, BY - .12, 1.542), (x + .09, BY - .125, 1.542), .008, c, seg=8)
-    g.box(.2, .38, BY - .15, BY - .09, 1.53, 1.575, 'mat_blue', bevel=.008)
-    for i in range(6):                                   # 黒板の上の反響板
-        x = -2.9 + i * 1.16
-        pts = [(-.56, 0), (.56, 0)] + [(.56 - 1.12 * k / 8, .04 + .14 * sin(pi * k / 8)) for k in range(9)]
-        a.prism(pts, 3.45, 5.75, 'birch', bevel=.006, seg=1, m=T(x, BY, 0) @ R(180, 'Z'))
-    for s in (-1, 1):
+    # 窓。2段に分かれた引き違い窓。外には手すりと、木と空の絵
+    for y0, y1, h0, h1 in HOLES:
+        x0, x1 = -X - .19, -X - .11
+        zm = 3.12
+        for z, t in ((h0, .045), (zm, .05), (h1, .045)):
+            a.box(x0, x1, y0, y1, z - t, z + t, 'metal_grey', bevel=.008, seg=1, grain='y')
         for i in range(5):
-            t = (i + .5) / 5
-            x, y = s * (3.75 + 3.9 * t ** .8), BY - .02 - 4.3 * t ** 1.9
-            x2, y2 = s * (3.75 + 3.9 * (t + .02) ** .8), BY - .02 - 4.3 * (t + .02) ** 1.9
-            an = degrees(atan2(y2 - y, x2 - x)) + (0 if s < 0 else 180)
-            w = 1.22
-            pts = [(-w / 2, 0), (w / 2, 0)] + [(w / 2 - w * k / 8, .05 + .17 * sin(pi * k / 8)) for k in range(9)]
-            m = T(x, y, 0) @ R(an, 'Z')
-            a.prism(pts, SH, 5.75, 'birch', bevel=.006, seg=1, m=m)
-        for i in range(11):                              # 反響板の外側へは、歩いても、カメラも出ない
-            t = i / 10
-            solid(R_, *sorted((s * (3.75 + 3.9 * t ** .8 - .22), s * 9)), BY - .02 - 4.3 * t ** 1.9 - .30, 10, 7, tall=True)
+            y = y0 + (y1 - y0) * i / 4
+            a.box(x0 + (.03 if i % 2 else 0), x1 + (.03 if i % 2 else 0), y - .038, y + .038, h0, zm, 'metal_grey', bevel=.008, seg=1)
+            a.box(x0, x1, y - .032, y + .032, zm, h1, 'metal_grey', bevel=.008, seg=1)
+        a.box(-X - .02, -X + .13, y0 - .1, y1 + .1, h0 - .07, h0, 'paint_white', bevel=.012, grain='y')
+        g.cyl((-X + .16, y0 - .22, 4.30), (-X + .16, y1 + .22, 4.30), .022, 'chrome', seg=8)
+        for e, sg, w in ((y0 - .18, 1, .92), (y1 + .18, -1, .92)):                            # 白いうすいカーテン
+            drape(g, e, e + sg * w, -X + .16, 1.05, 4.28, 'sheer', .15, .045, nx=44, along='y', gather=lambda v: .55 + .45 * min(1, abs(v - .30) / .5) ** .9)
+            g.box(-X + .10, -X + .23, *sorted((e - sg * .02, e + sg * .54)), 1.98, 2.06, 'paint_cream', bevel=.02)
+    for z in (1.50, 1.80):
+        p.cyl((-X - 1.3, Y0 - 3, z), (-X - 1.3, Y1 + 3, z), .028, 'rail_out', seg=6)
+    for i in range(46):
+        y = Y0 - 3 + i * .42
+        p.cyl((-X - 1.3, y, .6), (-X - 1.3, y, 1.80), .012, 'rail_out', seg=5)
+    for k in range(-2, 3):                               # 鏡うつしにつないで、ななめからのぞいても切れないようにする
+        y0, y1 = -14 + k * 28, 14 + k * 28
+        quad(p, [(-X - 7, y0, -3.2), (-X - 7, y1, -3.2), (-X - 7, y1, 10.8), (-X - 7, y0, 10.8)], 'view', (0, 0, 1, 1) if k % 2 == 0 else (1, 0, 0, 1))
 
-    # 天井。木の格天井に、ゆるく波うつ反響板を浮かべる
-    quad(a, [(-X, Y0, H), (-X, Y1, H), (X, Y1, H), (X, Y0, H)], 'ceiling')
-    for i in range(7):
-        y = Y0 + 1.3 + i * 2.6
-        a.box(-X, X, y - .09, y + .09, H - .22, H, 'wood_dark', bevel=.01, seg=1, grain='x')
-    for x in (-5.3, 5.3):
-        a.box(x - .09, x + .09, Y0, Y1, H - .20, H, 'wood_dark', bevel=.01, seg=1, grain='y')
-    for k, (y, w, z, tilt) in enumerate(((6.2, 2.0, 5.55, -14), (3.6, 2.0, 5.72, -8), (1.0, 2.0, 5.85, -3), (-1.6, 2.0, 5.92, 0), (-4.2, 2.0, 5.92, 0))):
-        for s, x in ((-1, -2.45), (1, 2.45)):
-            m = T(x, y, z) @ R(tilt, 'X')
-            a.sweep([(0, -w / 2), (0, w / 2)], [(-2.3 + 4.6 * i / 14, -.16 * sin(pi * i / 14)) for i in range(15)] + [(2.3 - 4.6 * i / 14, .05 - .16 * sin(pi * (14 - i) / 14)) for i in range(15)], 'birch', m=m)
-            for q in (-1.8, 1.8):
-                g.cyl((x + q, y, z), (x + q, y, H), .008, 'brass', seg=5)
-    # つり下げた丸い灯り
-    for x in (-5.3, 5.3):
-        for y in (-7.0, -3.65, -.3, 3.05):
-            z = 4.35 + (.0 if y < 0 else 0)
-            g.cyl((x, y, z + .2), (x, y, H - .2), .010, 'brass', seg=6)
-            g.lathe([(0, .17), (.05, .17), (.06, .21), (.02, .25), (0, .26)], 'brass', m=T(x, y, z), seg=16)
-            g.lathe([(.19 * cos(radians(t)), .19 * sin(radians(t))) for t in range(-90, 91, 15)], 'shade', m=T(x, y, z), seg=20)
-            SPOTS[R_].append(dict(t='POINT', pos=(x, y, z - .32), power=95, r=.19, color=(1, .74, .48)))
-    for x, y in [(x, y) for x in (-2.45, 0, 2.45) for y in (-5.5, -2.9, -.3, 2.3)]:
-        spot(R_, (x, y, 5.5), (x, y, 0), 170, 84, .8, .1, (1, .80, .58))
-    for i in range(9):                                   # 舞台を照らす灯り
-        x = -4 + i
-        q = (x, 2.15, 5.35)
-        g.box(x - .07, x + .07, 2.05, 2.25, 5.36, 5.6, 'black', bevel=.01)
-        g.lathe([(.07, 0), (.085, .16), (.078, .16), (0, .12)], 'black', m=T(*q) @ R(140, 'X'), seg=14)
-        g.lathe([(0, .155), (.076, .155)], 'lamp', m=T(*q) @ R(140, 'X'), seg=14)
-        spot(R_, (x, 2.3, 5.18), (x * .55, 6.1, .9), 330 if i % 2 else 430, 46, .8, .1, (1, .84, .64))
-    g.cyl((-4.5, 2.15, 5.62), (4.5, 2.15, 5.62), .025, 'black', seg=8)
-    spot(R_, (0, 5.9, 6.3), (0, 5.9, 0), 260, 80, .9, .2, (1, .84, .64))
+    # 前の壁: 五線の黒板、時計、拡声器、本棚、換気口
+    BY = Y1
+    g.box(-4.08, 2.88, BY - .07, BY, 1.52, 3.56, 'alumi', bevel=.014, grain='x')
+    quad(g, [(-4.0, BY - .074, 1.60), (2.8, BY - .074, 1.60), (2.8, BY - .074, 3.48), (-4.0, BY - .074, 3.48)], 'board', UV(4, 4, 2044, 568))
+    g.box(-4.0, 2.8, BY - .18, BY - .06, 1.49, 1.53, 'alumi', bevel=.008, grain='x')
+    for x, c in ((-1.3, 'line_w'), (-1.16, 'hoop'), (.9, 'line_w'), (1.06, 'mat_blue')):
+        g.cyl((x, BY - .12, 1.542), (x + .10, BY - .125, 1.542), .009, c, seg=8)
+    for x in (.1, 1.9):
+        g.box(x, x + .24, BY - .16, BY - .08, 1.53, 1.59, 'mat_blue', bevel=.01)
+    m = T(-.62, BY, 4.10)
+    g.lathe([(.37, 0), (.37, .05), (.345, .065), (.335, .05)], 'alumi', m=m @ R(90, 'X'), seg=40)
+    g.cyl((-.62, BY - .046, 4.10), (-.62, BY, 4.10), .34, 'line_w', seg=40)
+    e = .335
+    quad(g, [(-.62 - e * .98, BY - .050, 4.10 - e * .98), (-.62 + e * .98, BY - .050, 4.10 - e * .98), (-.62 + e * .98, BY - .050, 4.10 + e * .98), (-.62 - e * .98, BY - .050, 4.10 + e * .98)][:0] or
+         [(-.62 - .237, BY - .050, 4.10 - .237), (-.62 + .237, BY - .050, 4.10 - .237), (-.62 + .237, BY - .050, 4.10 + .237), (-.62 - .237, BY - .050, 4.10 + .237)], 'board', UV(192 - 136, 792 - 136, 192 + 136, 792 + 136))
+    for x in (-3.55, 2.30):
+        g.box(x - .30, x + .30, BY - .46, BY - .03, 3.72, 4.52, 'black', bevel=.03)
+        for z, r in ((3.98, .19), (4.34, .10)):
+            g.lathe([(r, .0), (r * .96, .012), (r * .5, -.03), (0, -.01)], 'leather', m=T(x, BY - .462, z) @ R(90, 'X'), seg=24)
+    for z0, z1, mt in ((2.72, 3.22, 'metal_grey'), (1.72, 2.22, 'metal_grey')):                # 換気口
+        x0, x1 = (3.35, 4.25) if z0 > 2 else (3.05, 4.25)
+        g.box(x0, x1, BY - .035, BY, z0, z1, mt, bevel=.01)
+        for k in range(8):
+            z = z0 + .07 + k * (z1 - z0 - .14) / 7
+            g.box(x0 + .06, x1 - .06, BY - .05, BY - .03, z - .012, z + .012, 'alumi', bevel=0, grain='x')
+    for i in range(8):                                   # 黒板の下の物入れ
+        x = -4.05 + i * .865
+        a.box(x + .008, x + .857, BY - .10, BY, .14, 1.36, 'cab_white', bevel=.01, seg=1)
+        g.box(x + .76 if i % 2 == 0 else x + .07, x + .80 if i % 2 == 0 else x + .11, BY - .115, BY - .10, .68, .86, 'alumi', bevel=.004)
+    for k in range(7):
+        g.box(-.45, .25, BY - .115, BY - .098, .86 + k * .05, .878 + k * .05, 'metal_grey', bevel=0, grain='x')
+    a.box(-4.08, 2.90, BY - .14, BY, 1.36, 1.40, 'cab_white', bevel=.008, grain='x')
+    solid(R_, -4.1, 2.9, BY - .14, BY + 1, 1.4)
 
-    # 肖像画
-    for i in range(5):
-        y = 1.35 - i * 1.72
-        x = X - .02
-        m = T(x, y, 3.45) @ R(90, 'Z')
-        g.box(-.56, .56, 0, .05, -.80, .80, 'gold', bevel=.02, m=m)
-        g.box(-.50, .50, .04, .075, -.74, .74, 'gold', bevel=.02, m=m)
-        g.box(-.455, .455, .07, .078, -.695, .695, 'wood_dark', bevel=0, m=m)
-        quad(g, [(x - .081, y + .42, 2.78), (x - .081, y - .42, 2.78), (x - .081, y - .42, 4.12), (x - .081, y + .42, 4.12)], 'school', ((i * 320 + 4) / 2048, .5 + 4 / 1024, (i * 320 + 316) / 2048, 1 - 4 / 1024))
-        g.box(-.16, .16, .05, .07, -.93, -.85, 'brass', bevel=.005, m=m)
-        g.cyl((x, y, 4.42), (x - .30, y, 4.52), .012, 'brass', seg=8)
-        g.cyl((x - .30, y - .22, 4.52), (x - .30, y + .22, 4.52), .03, 'brass', seg=10)
-        spot(R_, (x - .32, y, 4.46), (x, y, 3.2), 16, 120, .9, .05, (1, .78, .50))
+    COL = ('line_r', 'mat_blue', 'cloth_cream', 'mat_green', 'book_o', 'line_b', 'line_w', 'book_p')
 
-    # 客席。学校の木の椅子に、赤いビロードの座ぶとん
-    for (f, r, z), rows in zip(TIERS, (1, 1, 1, 1)):
-        y = (f + r) / 2 - (.35 if z == 0 else 0) if z < .7 else f - 1.15
+    def books(x0, x1, y, z, h, out, seed, m=None, dep=.24):
+        """背表紙を out(-y 向き) にそろえて並べる"""
+        x, k = x0, seed
+        while x < x1 - .05:
+            w = .032 + .028 * ((k * 7) % 5) / 4
+            t = h * (.74 + .24 * ((k * 5) % 4) / 3)
+            g.box(x, x + w, y + .01 * (k % 3), y + dep, z, z + t, COL[(k * 3 + k // 4) % 8], bevel=0, m=m)
+            x += w + .003
+            k += 1
+
+    def shelf(x0, x1, y0, y1, z1, rows, mat, m=None, seed=0, full=True):
+        """前が開いた本棚。前は -y"""
+        for q in ((x0, x0 + .045), (x1 - .045, x1)):
+            g.box(*q, y0, y1, 0, z1, mat, bevel=.008, seg=1, m=m)
+        g.box(x0, x1, y1 - .03, y1, 0, z1, mat, bevel=0, m=m)
+        for i in range(rows + 1):
+            z = .08 + (z1 - .125) * i / rows
+            g.box(x0 + .02, x1 - .02, y0 + .004, y1, z, z + .04, mat, bevel=.005, seg=1, m=m, grain='x')
+            if i < rows:
+                books(x0 + .07, x1 - (.07 if (i + seed) % 3 else .35), y0 + .07, z + .04, (z1 - .125) / rows - .06, 0, seed + i * 11, m=m, dep=y1 - y0 - .14)
+    shelf(-5.85, -4.25, 6.02, 6.46, 3.05, 5, 'birch', seed=2)
+    for i in range(6):                                   # 本棚の上の、そろいのファイル
+        g.box(-5.78 + i * .245, -5.55 + i * .245, 6.06, 6.42, 3.05, 3.48, 'mat_blue' if i % 2 else 'line_b', bevel=.01)
+        g.box(-5.72 + i * .245, -5.61 + i * .245, 6.052, 6.062, 3.24, 3.38, 'line_w', bevel=0)
+    solid(R_, -5.9, -4.2, 6.0, 8, 3.1, tall=True)
+    # 窓ぎわの低い本棚と、譜面の引き出し
+    m = T(-X + .02, -3.2, 0) @ R(90, 'Z')
+    shelf(-1.4, 1.4, -.50, -.02, 1.15, 2, 'birch', m=m, seed=5)
+    solid(R_, -X - 1, -X + .54, -4.65, -1.75, 1.15)
+    for k in range(2):
+        y = 3.05 + k * .92
+        g.box(-X + .02, -X + .50, y, y + .90, .02, 1.16, 'metal_grey', bevel=.015)
+        for i in range(6):
+            for j in range(2):
+                g.box(-X + .495, -X + .512, y + .04 + j * .42, y + .44 + j * .42, .07 + i * .18, .225 + i * .18, 'paint_grey', bevel=.006, seg=1)
+                g.box(-X + .51, -X + .52, y + .18 + j * .42, y + .30 + j * .42, .13 + i * .18, .15 + i * .18, 'alumi', bevel=0)
+    solid(R_, -X - 1, -X + .54, 3.0, 4.95, 1.16)
+
+    # 右の壁: 教室の引き戸、掲示板、背の高い戸棚
+    def door(m, lit):
+        """引き戸。壁は y=0、手前が -y"""
+        g.box(-1.02, 1.02, -.10, 0, 0, 3.42, 'metal_grey', bevel=.014, m=m)
         for s in (-1, 1):
-            for i in range(7):
-                x = s * (1.62 + i * .86)
-                an = degrees(atan2(-x, 6.0 - y)) * .8
-                m = T(x, y + .05 * (i * .86) ** 1.5 * .35, z) @ R(an, 'Z') @ S(1.12, 1.12, 1.12)
-                for px in (-.19, .19):
-                    g.box(px - .018, px + .018, .15, .186, 0, .42, 'birch', bevel=.005, seg=1, m=m)
-                    g.box(px - .018, px + .018, -.20, -.164, 0, .84, 'birch', bevel=.005, seg=1, m=m)
-                    g.box(px - .012, px + .012, -.17, .16, .16, .19, 'birch', bevel=0, m=m, grain='y')
-                g.box(-.215, .215, -.20, .21, .415, .44, 'birch', bevel=.008, seg=1, m=m, grain='x')
-                g.box(-.195, .195, -.155, .195, .44, .485, 'velvet', bevel=.018, seg=2, m=m, grain='x')
-                g.box(-.20, .20, -.188, -.172, .56, .66, 'birch', bevel=.006, seg=1, m=m, grain='x')
-                g.box(-.20, .20, -.188, -.172, .70, .84, 'birch', bevel=.006, seg=1, m=m, grain='x')
-            solid(R_, *sorted((s * 1.3, s * 7.15)), y - .30, y + .36, z + .94, z)
+            x0, x1 = sorted((s * .02, s * .94))
+            y = -.145 if s > 0 else -.125
+            g.box(x0, x1, y, y + .04, .03, 2.62, 'door_tan', bevel=.01, m=m)
+            g.box(x0 + .20, x1 - .20, y - .006, y + .002, 1.25, 2.28, 'metal_grey', bevel=.006, m=m)
+            g.box(x0 + .24, x1 - .24, y - .010, y, 1.29, 2.24, lit, bevel=0, m=m)
+            g.box(*sorted((s * .80, s * .86)), y - .012, y + .002, 1.00, 1.24, 'alumi', bevel=.004, m=m)
+            g.box(x0 + .03, x1 - .03, -.118, -.10, 2.78, 3.30, lit, bevel=0, m=m)
+        g.box(-1.02, 1.02, -.15, -.02, 2.62, 2.74, 'metal_grey', bevel=.01, m=m, grain='x')
+    door(T(X, 4.75, 0) @ R(-90, 'Z'), 'frost')
+    door(T(4.5, Y0, 0) @ R(180, 'Z'), 'frost')
+    m = T(X, -.55, 0) @ R(-90, 'Z')                      # 手前(-y)が部屋の中
+    for i in range(3):
+        x0 = -1.5 + i * 1.0
+        g.box(x0 + .005, x0 + .995, -.60, 0, .04, 2.95, 'birch', bevel=.012, m=m)
+        for z0, z1 in ((.10, 1.05), (1.12, 2.88)):
+            for j in range(2):
+                q0 = x0 + .03 + j * .475
+                g.box(q0, q0 + .465, -.625, -.60, z0, z1, 'paint_cream', bevel=.008, m=m)
+                if z0 > 1:
+                    g.box(q0 + .07, q0 + .395, -.630, -.622, z0 + .1, z1 - .1, 'frost', bevel=0, m=m)
+                g.box(q0 + (.42 if j == 0 else .025), q0 + (.44 if j == 0 else .045), -.645, -.622, z0 + .35, z0 + .60, 'alumi', bevel=.004, m=m)
+    solid(R_, X - .64, X + 1, -2.08, .98, 3, tall=True)
+    g.box(X - .05, X, -5.7, -2.55, 1.35, 3.35, 'birch', bevel=.014)
+    quad(g, [(X - .052, -2.63, 1.43), (X - .052, -5.62, 1.43), (X - .052, -5.62, 3.27), (X - .052, -2.63, 3.27)], 'board', UV(1604, 604, 2044, 1020))
+    for i in range(4):
+        y = -2.80 - i * .70
+        quad(g, [(X - .058, y, 1.92 - .05 * (i % 2)), (X - .058, y - .60, 1.92 - .05 * (i % 2)), (X - .058, y - .60, 2.78 - .05 * (i % 2)), (X - .058, y, 2.78 - .05 * (i % 2))], 'board', UV(401 + i * 300, 601, 679 + i * 300, 999))
+    g.box(X - .62, X - .04, -5.5, -4.1, .62, .70, 'black', bevel=.012)                         # 電子オルガン
+    for y in (-5.4, -4.2):
+        g.box(X - .55, X - .1, y - .03, y + .03, 0, .62, 'black', bevel=.008)
+    g.box(X - .60, X - .30, -5.42, -4.18, .70, .735, 'line_w', bevel=.004)
+    for i in range(24):
+        if i % 7 not in (2, 6):
+            g.box(X - .50, X - .30, -5.39 + i * .0505, -5.36 + i * .0505, .735, .755, 'black', bevel=.002, seg=1)
+    g.box(X - .30, X - .05, -5.45, -4.15, .70, .90, 'black', bevel=.015)
+    solid(R_, X - .66, X + 1, -5.6, -4.0, .95)
 
-    # 楽器。ティンパニ、木琴、譜面台、指揮台
-    for x, y, r in ((-5.15, 6.75, .44), (-4.05, 7.35, .40)):
-        m = T(x, y, SH)
-        g.lathe([(.04, .22), (r * .55, .30), (r * .88, .50), (r, .74), (r, .80)], 'copper', m=m, seg=32)
-        g.lathe([(r + .012, .78), (r + .025, .79), (r + .025, .84), (r, .845)], 'steel', m=m, seg=32)
-        g.lathe([(r + .004, .838), (r * .5, .842), (0, .842)], 'cloth_ivory', m=m, seg=32, mode='box')
-        for k in range(6):
-            t = 2 * pi * k / 6
-            g.cyl(((r + .03) * cos(t), (r + .03) * sin(t), .48), ((r + .03) * cos(t), (r + .03) * sin(t), .84), .009, 'steel', seg=6, m=m)
-            if k % 2:
-                g.cyl((r * cos(t), r * sin(t), 0), (r * .9 * cos(t), r * .9 * sin(t), .56), .016, 'steel', seg=8, m=m)
-        solid(R_, x - r, x + r, y - r, y + r, SH + .85, SH)
-    m = T(4.75, 6.7, SH) @ R(-28, 'Z')
-    for i in range(19):
-        t = i / 18
-        x = -.95 + 1.9 * t
-        l = .30 - .15 * t
-        g.box(x - .042, x + .042, -l, l * .55, .80, .822, 'wood_dark', bevel=.005, seg=1, m=m, grain='y')
-        g.cyl((x, -.12, .76), (x, -.12, .76 - (.58 - .40 * t)), .030, 'brass', seg=10, m=m)
-    for y0_, y1_ in ((-.24, -.12), (.14, .07)):
-        g.cyl((-1.0, y0_, .775), (1.0, y1_, .775), .014, 'black', seg=6, m=m)
-    for x in (-1.0, 1.0):
-        for y in (-.24, .15) if x < 0 else (-.13, .08):
-            g.box(x - .02, x + .02, y - .02, y + .02, .05, .78, 'wood', bevel=.004, m=m)
-            g.lathe([(0, -.03), (.03, -.02), (.03, .02), (0, .03)], 'black', m=m @ T(x, y, .035) @ R(90, 'Y'), seg=10)
-        g.box(x - .015, x + .015, -.24 if x < 0 else -.13, .15 if x < 0 else .08, .22, .26, 'wood', bevel=.004, m=m)
-    g.box(-1.0, 1.0, -.03, .0, .24, .28, 'wood', bevel=.004, m=m, grain='x')
-    solid(R_, 3.95, 5.6, 6.15, 7.3, SH + .85, SH)
-    for x, y, an in ((3.9, 4.1, 150), (4.9, 4.45, 140), (-5.7, 4.9, 215)):
-        m = T(x, y, SH) @ R(an, 'Z')
+    # うしろの壁: 白い戸棚と、その上の楽器ケース
+    for i in range(8):
+        x0 = -6.15 + i * 1.06
+        g.box(x0, x0 + .045, Y0, Y0 + .58, .05, 2.60, 'cab_white', bevel=.006, seg=1)
+        g.box(x0 + 1.015, x0 + 1.06, Y0, Y0 + .58, .05, 2.60, 'cab_white', bevel=.006, seg=1)
+        g.box(x0 + .04, x0 + 1.02, Y0, Y0 + .03, .05, 2.60, 'paint_cream', bevel=0)
+        for k, z in enumerate((.05, .60, 1.12, 1.24, 1.70, 2.14, 2.55)):
+            g.box(x0 + .04, x0 + 1.02, Y0, Y0 + .54, z, z + .04, 'cab_white', bevel=.004, seg=1, grain='x')
+        mm = T(x0 + .53, Y0 + .58, 0) @ R(180, 'Z')
+        for k, (z, h) in enumerate(((.64, .44), (1.28, .38), (1.74, .36), (2.18, .33), (.09, .46))):
+            books(-.46, .46 - .2 * ((i * 3 + k) % 4 == 0), .12, z, h, 0, i * 5 + k * 3, m=mm, dep=.30)
+        for j in range(2):                               # 枠だけの戸
+            q = x0 + .02 + j * .51
+            for z0, z1 in ((.07, 1.17), (1.21, 2.58)):
+                for b0, b1, c0, c1 in ((q, q + .055, z0, z1), (q + .455, q + .51, z0, z1), (q, q + .51, z0, z0 + .06), (q, q + .51, z1 - .06, z1)):
+                    g.box(b0, b1, Y0 + .58, Y0 + .605, c0, c1, 'cab_white', bevel=.005, seg=1)
+                g.box(*((q + .47, q + .49) if j == 0 else (q + .02, q + .04)), Y0 + .603, Y0 + .625, (z0 + z1) / 2 - .09, (z0 + z1) / 2 + .09, 'alumi', bevel=.004)
+    a.box(-6.17, 2.35, Y0, Y0 + .62, 2.60, 2.65, 'cab_white', bevel=.008, grain='x')
+    a.box(-6.17, 2.35, Y0, Y0 + .54, 0, .06, 'metal_grey', bevel=0, grain='x')
+    solid(R_, -7, 2.37, Y0 - 1, Y0 + .64, 2.7, tall=True)
+    for i, (x, k) in enumerate(((-5.5, 1.22), (-4.75, 1.0), (-4.1, 1.12), (-3.45, .86), (-2.0, .78), (-1.45, .9), (-.2, 1.0))):      # ギターの形のケース
+        pts = [(.30 * k * (1 if t > 180 else .92) * cos(radians(t)), .32 * k * sin(radians(t)) + .32 * k) for t in range(190, 351, 16)]
+        pts += [(.20 * k, .62 * k), (.25 * k, .80 * k), (.19 * k, 1.0 * k), (.09 * k, 1.08 * k), (.11 * k, 1.42 * k), (-.11 * k, 1.42 * k), (-.09 * k, 1.08 * k), (-.19 * k, 1.0 * k), (-.25 * k, .80 * k), (-.20 * k, .62 * k)]
+        g.prism([(u, v) for u, v in pts], -.11, .11, 'leather', bevel=.03, seg=2, m=T(x, Y0 + .30, 2.66) @ R(90, 'X') @ R((-3, 4, -2, 3, 0, -4, 2)[i], 'Z'))
+    for x, w, h in ((.75, .62, .62), (1.55, .70, .74)):
+        g.box(x - w / 2, x + w / 2, Y0 + .08, Y0 + .52, 2.65, 2.65 + h, 'leather', bevel=.04, seg=3)
+        for s in (-1, 1):
+            g.box(x + s * w * .3 - .03, x + s * w * .3 + .03, Y0 + .515, Y0 + .53, 2.65 + h * .45, 2.65 + h * .58, 'chrome', bevel=.004)
+    g.box(4.0, 5.0, Y0, Y0 + .05, 3.62, 4.12, 'line_b', bevel=.012)
+    for k in range(3):
+        g.box(4.1, 4.9 - .25 * (k == 2), Y0 + .05, Y0 + .054, 3.96 - k * .11, 3.99 - k * .11, 'line_w', bevel=0)
+
+    # 天井の蛍光灯
+    for x in (-3.3, 0, 3.3):
+        for y in (-4.2, -.9, 2.4):
+            g.box(x - .17, x + .17, y - 1.02, y + 1.02, H - .10, H, 'paint_white', bevel=.02, grain='y')
+            g.box(x - .125, x + .125, y - .96, y + .96, H - .125, H - .095, 'tube', bevel=.012, grain='y')
+            area(R_, (x, y, H - .14), (x, y, 0), .26, 1.95, 36, (1, .92, .84))
+
+    # 折りたたみいす。黒板の方を向ける
+    for y, xs in ((-1.55, [-3.0 + i * 1.02 for i in range(5)]), (-3.05, [-2.49 + i * 1.02 for i in range(5)])):
+        for i, x in enumerate(xs):
+            m = T(x, y, 0) @ R((-3, 2, -1, 3, -2)[i], 'Z') @ S(1.28, 1.28, 1.28)
+            g.box(-.215, .215, -.18, .21, .42, .455, 'seat_blue', bevel=.016, seg=2, m=m)
+            g.box(-.205, .205, -.245, -.222, .63, .82, 'seat_blue', bevel=.016, seg=2, m=m @ T(0, 0, 0))
+            for q in (-.225, .225):
+                g.cyl((q, .25, .012), (q, -.245, .845), .012, 'chrome', seg=6, m=m)
+                g.cyl((q * .94, -.27, .012), (q * .94, .17, .43), .012, 'chrome', seg=6, m=m)
+                for yy in (.25, -.27):
+                    g.cyl((q, yy - .02, .012), (q, yy + .02, .012), .018, 'black', seg=6, m=m)
+            g.cyl((-.225, -.245, .845), (.225, -.245, .845), .012, 'chrome', seg=6, m=m)
+            for yy, z in ((.25, .03), (-.27, .03)):
+                g.cyl((-.215, yy, z), (.215, yy, z), .010, 'chrome', seg=6, m=m)
+        solid(R_, xs[0] - .32, xs[-1] + .32, y - .34, y + .32, 1.10)
+
+    # 譜面台
+    for x, y, an in ((-5.75, 1.9, 205), (1.28, 2.55, 172), (5.55, 1.55, 130)):
+        m = T(x, y, 0) @ R(an, 'Z') @ S(1.18, 1.18, 1.18)
         for k in range(3):
             t = 2 * pi * k / 3 + .5
-            g.cyl((0, 0, .16), (.24 * cos(t), .24 * sin(t), .01), .010, 'black', seg=6, m=m)
-        g.cyl((0, 0, .10), (0, 0, 1.06), .012, 'black', seg=8, m=m)
-        q = m @ T(0, .03, 1.16) @ R(-22, 'X')
-        g.box(-.25, .25, -.006, .006, -.15, .17, 'black', bevel=.006, m=q)
-        g.box(-.25, .25, -.05, 0, -.155, -.14, 'black', bevel=.004, m=q)
-        g.box(-.20, .20, -.014, -.008, -.13, .14, 'line_w', bevel=0, m=q)
-        solid(R_, x - .2, x + .2, y - .2, y + .2, SH + 1.3, SH)
-    # 窓ぎわの低い棚と、そろえて立てた楽譜、地球儀がわりのメトロノーム
-    for y0_ in (-.10,):
-        g.box(-X + .07, -X + .52, 1.3, 3.1, 0, .86, 'birch', bevel=.012, grain='y')
-        for z in (.10, .48):
-            g.box(-X + .50, -X + .525, 1.36, 3.04, z, z + .32, 'wood_dark', bevel=0)
-            y = 1.40
-            k = 0
-            while y < 2.96:
-                w = .025 + .02 * ((k * 7) % 5) / 4
-                g.box(-X + .30, -X + .535 - .01 * (k % 3), y, y + w, z + .005, z + .22 + .07 * ((k * 5) % 4) / 3, ('line_r', 'mat_blue', 'cloth_cream', 'mat_green', 'wood')[(k * 3) % 5], bevel=.003, seg=1)
-                y += w + .003
-                k += 1
-        q = [(-.075, -.06), (.075, -.06), (.075, .06), (-.075, .06)]
-        mm = T(-X + .30, 2.75, .86)
-        g.lathe([(.13, 0), (.13, .02), (.115, .03), (.05, .30), (0, .31)], 'wood', m=mm @ R(45, 'Z'), seg=4)
-        g.cyl((-X + .37, 2.75, .93), (-X + .33, 2.80, 1.14), .004, 'brass', seg=5)
-        solid(R_, -X, -X + .6, 1.25, 3.15, .9)
+            g.cyl((0, 0, .17), (.26 * cos(t), .26 * sin(t), .012), .011, 'black', seg=6, m=m)
+        g.cyl((0, 0, .10), (0, 0, 1.06), .014, 'black', seg=8, m=m)
+        q = m @ T(0, .03, 1.17) @ R(-24, 'X')
+        g.box(-.27, .27, -.006, .006, -.16, .19, 'black', bevel=.008, m=q)
+        g.box(-.27, .27, -.055, 0, -.168, -.15, 'black', bevel=.004, m=q)
+        for i in range(5):
+            for j in range(3):
+                g.cyl((-.2 + i * .1, -.0065, -.06 + j * .08), (-.2 + i * .1, -.009, -.06 + j * .08), .012, 'paint_grey', seg=6, m=q)
+        solid(R_, x - .2, x + .2, y - .2, y + .2, 1.4)
 
-    for h in HOLES:
-        area(R_, (-X - .05, (h[0] + h[1]) / 2, 3.4), (0, (h[0] + h[1]) / 2, 1.4), 1.7, 3.2, 190, (1, .88, .72))
-    SPOTS[R_].append(dict(t='SUN', dir=(.80, .30, -.52), power=10, color=(1, .74, .42)))
+    # ---- ドラムセット ----
+    K = T(KX, KY, 0)
+    a.box(KX - 1.62, KX + 1.62, KY - 1.08, KY + 1.52, 0, .014, 'rug_grey', bevel=.004, seg=1)
+    PARTS = {}
+
+    def shell(name, m, r, h, lugs, hoopy=.022, deep='drum_red', front=False):
+        """たいこ。m は打つ面の真ん中で、+z が表"""
+        g.lathe([(r * .97, -h), (r, -h), (r, 0), (r * .97, 0)], deep, m=m, seg=40)
+        for z0 in (-.028, -h + .006):
+            g.lathe([(r + .002, z0), (r + hoopy, z0), (r + hoopy, z0 + .022), (r + .002, z0 + .022)], 'chrome', m=m, seg=40)
+            g.lathe([(r + .012, z0 + .020), (r + hoopy, z0 + .020), (r + hoopy, z0 + .034), (r + .008, z0 + .034)], 'chrome', m=m, seg=40)
+        g.lathe([(r + .006, -.004), (r * .97, .006), (r * .5, .008), (0, .008)], 'skin_w', m=m, seg=40)
+        g.lathe([(0, -h - .004), (r, -h - .004)][::1], 'skin_w', m=m, seg=40)
+        for k in range(lugs):
+            q = m @ R(360 * (k + .5) / lugs, 'Z')
+            g.box(r - .004, r + .022, -.014, .014, -h * .5 - .045, -h * .5 + .045, 'chrome', bevel=.006, m=q)
+            g.cyl((r + .016, 0, -h + .01), (r + .016, 0, .012), .005, 'chrome', seg=6, m=q)
+        if name:
+            c = m @ Vector((0, 0, .008))
+            n_ = (m.to_3x3() @ Vector((0, 0, 1))).normalized()
+            PARTS[name] = dict(at=[round(v, 4) for v in (c.x, c.z, -c.y)], up=[round(v, 4) for v in (n_.x, n_.z, -n_.y)], r=r)
+
+    def leg3(x, y, z0, r, top):
+        """三脚。top まで棒を立てる"""
+        for k in range(3):
+            t = 2 * pi * k / 3 + .6
+            e = (x + r * cos(t), y + r * sin(t), .03)
+            g.cyl((x, y, z0), e, .013, 'chrome', seg=8, m=K)
+            g.cyl((x + r * .55 * cos(t), y + r * .55 * sin(t), z0 * .46), (x, y, z0 * .42), .009, 'chrome', seg=6, m=K)
+            g.cyl((e[0] - .035 * cos(t), e[1] - .035 * sin(t), .045), (e[0] + .02 * cos(t), e[1] + .02 * sin(t), .022), .022, 'black', seg=8, m=K)
+        g.cyl((x, y, z0 * .35), (x, y, top * .62), .017, 'chrome', seg=10, m=K)
+        g.cyl((x, y, top * .60), (x, y, top), .011, 'chrome', seg=8, m=K)
+        g.cyl((x, y, top * .58), (x, y, top * .63), .024, 'chrome', seg=10, m=K)
+
+    # バスドラム。打つ面は奥、飾りの面は客席側
+    BR, BZ = .47, .50
+    fr, bk = -.66, -.12
+    kk = K @ T(0, bk, BZ) @ R(-90, 'X')
+    shell('kick', kk, BR, bk - fr, 10, .0)
+    for yy in (fr - .004, bk - .036):
+        g.sweep([((BR + .012) * cos(2 * pi * k / 48), (BR + .012) * sin(2 * pi * k / 48)) for k in range(48)], [(-.022, 0), (.022, 0), (.022, .04), (-.022, .04)], 'drum_red', closed=True, m=K @ T(0, yy + .04, BZ) @ R(90, 'X'))
+    for s in (-1, 1):
+        g.cyl((s * .40, fr + .16, .30), (s * .66, fr + .02, .03), .014, 'chrome', seg=8, m=K)
+        g.cyl((s * .64, fr + .03, .05), (s * .675, fr + .01, .018), .022, 'black', seg=8, m=K)
+    # ペダル
+    g.box(-.055, .055, bk + .08, bk + .44, .03, .045, 'chrome', bevel=.004, m=K @ T(0, 0, .02) @ R(0, 'X'))
+    for s in (-1, 1):
+        g.cyl((s * .07, bk + .10, .02), (s * .07, bk + .10, .34), .010, 'chrome', seg=8, m=K)
+    g.cyl((-.08, bk + .10, .34), (.08, bk + .10, .34), .010, 'chrome', seg=8, m=K)
+    g.cyl((0, bk + .10, .33), (0, bk + .055, .56), .007, 'chrome', seg=6, m=K)
+    g.cyl((0, bk + .075, .57), (0, bk + .012, .565), .032, 'skin_w', seg=12, m=K)
+    # タム2つ。奥(たたく人)へ傾ける
+    for name, x, r, h in (('tom1', .255, .215, .24), ('tom2', -.265, .235, .27)):
+        m = K @ T(x, -.19, 1.235) @ R(-4 if x > 0 else 4, 'Y') @ R(-24, 'X')
+        shell(name, m, r, h, 6)
+        g.cyl((x * .32, -.36, BZ + BR - .02), (x * .32, -.33, 1.06), .018, 'chrome', seg=10, m=K)
+        g.cyl((x * .32, -.33, 1.05), (x * .62, -.27, 1.07), .014, 'chrome', seg=8, m=K)
+    # スネア(右きき: 左ひざの前 = +x)
+    shell('snare', K @ T(.40, .36, .87) @ R(-5, 'X'), .245, .19, 8)
+    leg3(.40, .36, .42, .30, .67)
+    for k in range(3):
+        t = 2 * pi * k / 3 + .2
+        g.cyl((.40, .36, .60), (.40 + .24 * cos(t), .36 + .24 * sin(t), .69), .010, 'chrome', seg=6, m=K)
+    # フロアタム
+    shell('floor', K @ T(-.66, .34, .82) @ R(-4, 'X') @ R(4, 'Y'), .305, .48, 8)
+    for k in range(3):
+        t = 2 * pi * k / 3 + .5
+        x, y = -.66 + .335 * cos(t), .34 + .335 * sin(t)
+        g.cyl((x, y, .03), (x, y, .66), .011, 'chrome', seg=8, m=K)
+        g.cyl((x, y, 0), (x, y, .05), .020, 'black', seg=8, m=K)
+        g.box(x - .025, x + .025, y - .025, y + .025, .50, .56, 'chrome', bevel=.006, m=K)
+    # シンバルの台。シンバルそのものは、ゆれるようにゲームの中で作る(ここでは影だけ)
+    def cymbal(name, x, y, z, r, tilt, turn, base, two=False):
+        leg3(x, y, .50, .31, z - .02)
+        m = K @ T(x, y, z) @ R(turn, 'Z') @ R(tilt, 'X')
+        g.cyl((0, 0, -.03), (0, 0, .075), .008, 'chrome', seg=8, m=m)
+        g.cyl((0, 0, .045), (0, 0, .068), .020, 'black', seg=10, m=m)
+        dark.lathe([(r, 0), (r * .3, .03), (0, .05)], 'black', m=m, seg=32)
+        c, n_ = m @ Vector((0, 0, .02)), (m.to_3x3() @ Vector((0, 0, 1))).normalized()
+        PARTS[name] = dict(at=[round(v, 4) for v in (c.x, c.z, -c.y)], up=[round(v, 4) for v in (n_.x, n_.z, -n_.y)], r=r, cymbal=1)
+    cymbal('hat', .93, .22, 1.10, .245, 0, 0, 0)
+    g.box(.93 - .045, .93 + .045, .30, .58, .03, .045, 'black', bevel=.004, m=K)
+    cymbal('crash', .80, -.40, 1.62, .37, -18, 24, 0)
+    cymbal('ride', -.84, -.34, 1.50, .43, -16, -26, 0)
+    # いす
+    m = K @ T(0, 1.00, 0)
+    g.lathe([(0, .52), (.24, .52), (.255, .54), (.255, .595), (.235, .62), (0, .625)], 'leather', m=m, seg=32)
+    g.cyl((0, 1.0, .25), (0, 1.0, .53), .022, 'chrome', seg=10, m=K)
+    leg3(0, 1.0, .36, .27, .50)
+    INFO[R_]['drums'] = dict(seat=[KX, .625, -(KY + 1.0)], leave=[KX - 1.55, 0, -(KY + .55)], at=[KX, 0, -KY], parts=PARTS)
+    solid(R_, KX - 1.05, KX + 1.12, KY - .68, KY + .62, 1.28)
+    solid(R_, KX - .25, KX + .25, KY + .75, KY + 1.25, .64)
+    g.box(4.62, 5.35, 5.80, 6.30, .02, .78, 'black', bevel=.03)                                # アンプ
+    g.box(4.67, 5.30, 5.79, 5.805, .07, .60, 'carpet', bevel=0)
+    for i in range(6):
+        g.cyl((4.74 + i * .09, 5.80, .68), (4.74 + i * .09, 5.775, .68), .016, 'chrome', seg=10)
+    solid(R_, 4.55, 5.4, 5.7, 7, .8)
+
+    # 光: 窓からの朝の日ざしと青空、天井の蛍光灯
+    for y0, y1, h0, h1 in HOLES:
+        area(R_, (-X - .24, (y0 + y1) / 2, (h0 + h1) / 2), (0, (y0 + y1) / 2, 1.2), y1 - y0 - .1, h1 - h0 - .1, 205, (.84, .91, 1))
+    SPOTS[R_].append(dict(t='SUN', dir=(.80, -.22, -.47), power=17, color=(1, .76, .46)))
+    BLOCK[:] = [dark]
     return [a, g], p
 
 
@@ -686,6 +800,7 @@ def cycles(spp):
 def one(name, build, size, spp):
     bpy.ops.wm.read_factory_settings(use_empty=True)
     mats = materials.make()
+    BLOCK.clear()
     parts, panes = build()
     obs = []
     for b in [*parts, panes]:
@@ -705,6 +820,8 @@ def one(name, build, size, spp):
     for m in mats.values():                              # 焼き込みでは、灯り自身は光らせない(光は別に置いてある)
         m.node_tree.nodes['Principled BSDF'].inputs['Emission Strength'].default_value = 0
     piano_block(name)
+    for b in BLOCK:
+        b.finish(mats, 38)
     lamps(name)
     sc = cycles(spp)
     sc.world = bpy.data.worlds.new('w')
@@ -730,14 +847,13 @@ def one(name, build, size, spp):
         print(f'BAKED {o.name} {n}px top={top:.2f} {time.time() - t:.0f}s', flush=True)
 
 
-names = [n for n in ('gym', 'music') if n in ARGS] or ['gym', 'music']
+names = [n for n in ('gym', 'classroom') if n in ARGS] or ['gym', 'classroom']
 spp, full = int(os.environ.get('SPP', 256)), int(os.environ.get('SIZE', 4096))
-path = os.path.join(ASSETS, 'school.json')
-read = lambda: json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
-for n in names:
-    one(n, dict(gym=gym, music=music)[n], (full, full // 2), spp)
+for n in names:                                          # 公開した後は同じ名前で書きかえられないので、音楽室は別のファイルにした
+    path = os.path.join(ASSETS, dict(gym='school.json', classroom='classroom.json')[n])
+    old = json.load(open(path, encoding='utf-8')) if os.path.exists(path) else {}
+    one(n, dict(gym=gym, classroom=classroom)[n], (full, full // 2), spp)
     INFO[n].pop('lights', None)
-    old = read()                                         # もう片方を同時に焼いていても、消さないように読み直す
     INFO[n].setdefault('light', old.get(n, {}).get('light', {}))
     old[n] = INFO[n]
     json.dump(old, open(path, 'w', encoding='utf-8'), separators=(',', ':'))

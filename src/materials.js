@@ -40,7 +40,7 @@ patch('envmap_physical_pars_fragment', 'vec4 envMapColor = textureLod( envMap, e
   'reflectVec = boxProject( reflectVec );\n vec4 envMapColor = textureLod( envMap, envMapRotation * reflectVec, roughnessToMip( roughness ) );');
 
 // 1枚が覆う実寸(m)。blender/textures.py の TILE と同じ値
-const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1 };
+const TILE = { floor: 2.4, stage: 2.4, wood: 1.2, slat: [0.48, 1.92], fabric: 0.16, carpet: 0.6, plaster: 1.5, leaf: 1, gym: 2.4, birch: 1.2, school: 1, parquet: 2.4, tiles: .9, view: 1, board: 1 };
 
 // tex: [色, 法線, 粗さ] のテクスチャ名 / c: 色(リニア) / r: 粗さ / m: 金属 / n: 凹凸の強さ / e: 発光
 // 色と粗さは blender/materials.py と揃える
@@ -93,6 +93,26 @@ const SPEC = {
   copper: { c: [0.5, 0.21, 0.1], r: 0.3, m: 1 },
   pane: { c: [0, 0, 0], r: 0.6, e: [1.35, 1.6, 1.85] },
   pane_dusk: { c: [0, 0, 0], r: 0.6, e: [1.7, 1.25, 0.78] },
+  wall_cream: { tex: [0, 'plaster', 0], c: [.84, .75, .65], r: 0.85, n: 0.5 },
+  metal_grey: { c: [.56, .52, .49], r: 0.5 },
+  door_tan: { c: [.50, .37, .29], r: 0.55 },
+  cab_white: { c: [.80, .75, .68], r: 0.5 },
+  alumi: { c: [.60, .60, .61], r: 0.35, m: 1 },
+  chrome: { c: [.72, .72, .74], r: 0.16, m: 1 },
+  drum_red: { c: [.46, .012, .020], r: 0.14 },
+  skin_w: { c: [.86, .84, .80], r: 0.45 },
+  seat_blue: { c: [.075, .105, .23], r: 0.5 },
+  frost: { c: [.50, .56, .60], r: 0.22 },
+  book_o: { c: [.66, .30, .08], r: 0.6 },
+  book_p: { c: [.34, .13, .30], r: 0.6 },
+  parquet: { tex: ['parquet', 0, 0], c: [.95, .81, .65], r: .27 },
+  tiles: { tex: ['tiles', 0, 0], c: [1, 1, 1], r: .95 },
+  board: { tex: ['board', 0, 0], c: [1, 1, 1], r: .75 },
+  view: { tex: ['view', 0, 0], c: [0, 0, 0], r: 1, e: [1.05, 1.05, 1.05], lit: true },
+  rail_out: { c: [0, 0, 0], r: 1, e: [.85, .87, .90] },
+  sheer: { tex: ['fabric', 'fabric', 0], c: [.86, .82, .76], r: .95, n: .4, two: true },
+  rug_grey: { tex: ['carpet', 'carpet', 0], c: [.62, .62, .70], r: 1, n: 1 },
+  tube: { c: [0, 0, 0], r: .5, e: [2.6, 2.45, 2.2] },
   highbay: { c: [0, 0, 0], r: 0.5, e: [5, 4.6, 4] },
 };
 
@@ -144,6 +164,7 @@ export class Materials {
     if (r) m.roughnessMap = this.map(r, 'r');
     if (s.two) m.side = THREE.DoubleSide;
     if (s.e) m.emissive.setRGB(...s.e);
+    if (s.lit) { m.emissiveMap = m.map; m.map = null; }      // 絵そのものが光る(窓の外の景色)
     if (group) m.lightMap = this.light(group);
     if (group) m.lightMapIntensity = Math.PI * this.tops[group] * (name === 'leaf' ? 1.8 : 1);   // 葉は裏からも光が透ける
     m.envMap = this.env[group] ?? this.env.hall;
