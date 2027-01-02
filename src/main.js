@@ -613,6 +613,7 @@ async function boot() {
     if (!phone) input.lock();
   } });
   const boast = new Boast({ avatar, noise: fishing.noise, warm: meadow.warm });
+  boast.failed = () => note('魚を取り出せませんでした。通信を確かめて、もう一度押してください');
   function angle() {
     if (fishing.on || busy || contest) return;
     boast.stop();
@@ -650,7 +651,7 @@ async function boot() {
   function look(id, stage) {
     if (!id) { if (showcase.on) { showcase.close(); still.remove(); still.width = still.height = 1; } return; }
     const v = renderer.domElement; scenery(); still.width = v.width; still.height = v.height; still.getContext('2d').drawImage(v, 0, 0);
-    $('mobile').prepend(still); showcase.open(id, stage, bag.get(id)?.crown > 0);
+    $('mobile').prepend(still); const crown = bag.get(id)?.crown > 0; showcase.open(id, stage, crown).then(() => { if (showcase.on && showcase.stage === stage) boast.prepare(id, crown); });
   }
   const mobile = new Phone({ button: $('phone'), pack: $('bag'), root: $('mobile'), bag, phone, on: {
     spots: () => [['piano', 'ピアノの切り株', '草原の真ん中の舞台'], ['lake', LAKE.name, LAKE.about], ['river', '川の岸', RIVER.about], ['tree', '大きな木の前', '扉のある秘密基地'], ['den', '木の中の部屋', '暖炉のある小さな部屋'], ...Object.entries(VENUES).map(([id, v]) => [id, v.name, v.about]), ['hall', '音楽ホール', '客席と舞台のある建物']],
@@ -874,7 +875,7 @@ async function boot() {
       m.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2);
       scene.add(m);
     }
-    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, get room() { return room; }, meadow, walker, fishing, mobile, showcase, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
+    window.hall = { get audience() { return audience; }, get judge() { return judge; }, best, box, composer, get player() { return player; }, get door() { return door; }, get place() { return place; }, get den() { return den; }, get room() { return room; }, boast, meadow, walker, fishing, mobile, showcase, bag, travel, sit, stand, piano, avatar, avatarReady, stage, notes, sound, steps, guide, dream, renderer, camera, cull: () => world?.cull(camera.position, door.t === 0), scene, layout, stats: () => ({ scale, fps: Math.round(1000 / avg), ...renderer.info.render, tex: renderer.info.memory.textures }) };
     mat.visible = query.get('debug') === 'box';
   }
 

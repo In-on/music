@@ -345,3 +345,13 @@ body:has(#mobile:not([hidden])) :is(#tour, #tourring) { visibility: hidden; }   
 #got { position: absolute; left: max(calc(var(--long) * .08), var(--l)); top: 50%; transform: translateY(-50%); width: 270px; padding: 16px 18px; border-radius: 18px; text-align: center; color: #2b241f; background: #fffaf0; box-shadow: 0 8px 34px rgb(0 20 30 / .45); pointer-events: auto; animation: rise .4s cubic-bezier(.2, 1.3, .4, 1); }
 #gottag { display: inline-block; padding: 3px 12px; border-radius: 99px; background: #e0632a; color: #fff; font-size: 12px; font-weight: 700; } #gotname { margin-top: 6px; font-size: 24px; font-weight: 700; } #got p:has(#gotcm) { font-weight: 700; } #gotcm { font-size: 36px; color: #1f7588; font-variant-numeric: tabular-nums; } #gotbest { font-size: 12px; color: #6f6258; }
 #got div { display: flex; gap: 8px; margin-top: 12px; } #got button { flex: 1; min-height: 46px; font-size: 15px; } #gotend { background: #e4d9c8; }
+
+/* 図鑑は横に6個 */
+#mobile .page.book .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; padding: 5px 5px 10px; } #mobile .page.book .cards button { font-size: 12.5px; } #mobile .page.book .cards [data-fish] { padding: 24px 4px 9px; gap: 5px; } #mobile .page.book .crown { left: 7px; top: 6px; width: 25px; height: 20px; }
+
+/* 押せる所は、ふちを黄色く光らせる。音を弾くボタンは、オクターブの色で光るのでそのまま */
+:root { --glow: 0 0 0 2px #ffd24a, 0 0 11px 2px rgb(255 196 40 / .60); }
+button:not(#pads *, .keys *, #mobile .home, #mobile .apps *), #result .row a, #mobile .apps .icon { box-shadow: var(--glow); }
+#mobile header button { border-radius: 13px; background: #fffdf6; width: 36px; height: 36px; }
+#mobile header { padding: 0 8px; gap: 12px; }
+button:disabled:not(#pads *, .keys *) { box-shadow: none; }

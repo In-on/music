@@ -32,7 +32,7 @@ export class Showcase {
     stage.addEventListener('pointerdown', (e) => { if (this.from) return; e.preventDefault(); stage.setPointerCapture?.(e.pointerId); this.from = { id: e.pointerId, x: this.point(e)[0], at: e.timeStamp }; this.idle = false; this.speed = 0; stage.classList.add('held', 'known'); });
     stage.addEventListener('pointermove', (e) => { const f = this.from; if (f?.id !== e.pointerId) return; const x = this.point(e)[0], a = spin(x - f.x, stage.offsetWidth), dt = Math.max(.004, (e.timeStamp - f.at) / 1000); this.yaw += a; this.speed += (Math.max(-9, Math.min(9, a / dt)) - this.speed) * .5; f.x = x; f.at = e.timeStamp; });
     for (const k of ['pointerup', 'pointercancel', 'lostpointercapture']) stage.addEventListener(k, (e) => { if (this.from?.id !== e.pointerId) return; if (e.timeStamp - this.from.at > 90) this.speed = 0; this.from = null; stage.classList.remove('held'); });
-    this.fish.top(crown); this.fish.wear(id).then((ok) => {
+    this.fish.top(crown); return this.fish.wear(id).then((ok) => {
       if (!ok || !this.on || this.stage !== stage) return;
       // 体のまん中を軸にして回す
       const { root } = this.fish; root.visible = true; root.position.set(0, 0, 0); this.turn.rotation.y = 0; this.turn.updateMatrixWorld(true);
